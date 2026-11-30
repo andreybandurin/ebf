@@ -1,3 +1,11 @@
+<<<<<<< HEAD
+/*
+ * IEBFSMBase.cpp
+ *
+ *  Created on: May 20, 2017
+ *      Author: ABandurin-ST
+ */
+=======
 /*****************************************************************************
  * CEBFSM.cpp - EBF State Machine implementation
  * Copyright (C) 2026 Andrey Bandurin <Andrey.Bandurin@gmail.com>
@@ -16,6 +24,7 @@
  * along with this program.  If not, see <https://gnu.org>.
  *****************************************************************************/
 
+>>>>>>> 6f5a95d (Initial creation)
 
 #include "IEBFLogger.hpp"
 #include "sm/TEBFSM.hpp"
