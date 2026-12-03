@@ -1,0 +1,54 @@
+/*****************************************************************************
+ * CEBFServiceEvent.hpp - EBF Internal service events classes declaration
+ * Copyright (C) 2026 Andrey Bandurin <Andrey.Bandurin@gmail.com>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://gnu.org>.
+ *****************************************************************************/
+
+#ifndef CEBFSERVICEEVENT_H
+#define CEBFSERVICEEVENT_H
+
+#include <string>
+
+#include "TEBFEvent.hpp"
+
+enum EEBFServiceEvent : unsigned {
+    EEBFServiceEventCmdNope = 0,
+    EEBFServiceEventCmdPause,
+    EEBFServiceEventCmdResume,
+    EEBFServiceEventCmdExit,
+    EEBFServiceEventMax
+};
+
+EBF_DECLARE_DATA_EVENT(CEBFTimerEvent, IEBFTimerEventConsumer, std::string)
+EBF_DECLARE_DATA_EVENT(CEBFTimoutExpiredEvent, IEBFTimerExpiredEventConsumer,
+                       std::string)
+EBF_DECLARE_DATA_EVENT(CEBFServiceEvent, IEBFServiceEventConsumer,
+                       EEBFServiceEvent)
+
+class IEBFramework;
+
+class CEBFServiceEventConsumer : public IEBFServiceEventConsumer {
+public:
+    CEBFServiceEventConsumer(IEBFramework& aParent);
+    virtual ~CEBFServiceEventConsumer();
+
+    void HandleEvent(const CEBFServiceEvent&) override;
+
+protected:
+    IEBFramework& mEBF;
+    static const char* StrEEBFServiceEvent[];
+};
+
+#endif /* CEBFSERVICEEVENT_H */
