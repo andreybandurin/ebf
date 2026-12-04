@@ -25,8 +25,8 @@
 
 #include <time.h>
 
-#include "CEBFLogger.hpp"
 #include "CEBFLogChannelUART.hpp"
+#include "CEBFLogger.hpp"
 
 using namespace std;
 
@@ -250,8 +250,8 @@ EEBFResult CEBFLogger::AddLogChannel(EEBFLogChannel aType,
 }
 
 EEBFResult CEBFLogger::AddLogChannel(EEBFLogChannel aType,
-                                 const char* aPortName,
-                                 uint32_t aBaudRate) {
+                                     const char* aPortName,
+                                     uint32_t aBaudRate) {
     EEBFResult ret = EEBFResNotSupported;
 
     {

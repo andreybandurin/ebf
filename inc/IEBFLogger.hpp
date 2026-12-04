@@ -68,8 +68,7 @@ public:
     virtual EEBFResult AddLogChannel(EEBFLogChannel Type,
                                      const char* aFilePathname,
                                      char aSeparator) = 0;
-    virtual EEBFResult AddLogChannel(EEBFLogChannel Type,
-                                     const char* aPortName,
+    virtual EEBFResult AddLogChannel(EEBFLogChannel Type, const char* aPortName,
                                      uint32_t aBaudRate) = 0;
     virtual EEBFResult AddLogChannel(
         std::shared_ptr<IEBFLogChannel> aChannel) = 0;

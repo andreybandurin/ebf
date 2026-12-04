@@ -19,9 +19,9 @@
 #include <time.h>
 #include <chrono>
 
+#include "CEBFLogger.hpp"
 #include "CEBFServiceEvent.hpp"
 #include "CEBFTimerMgr.hpp"
-#include "CEBFLogger.hpp"
 #include "IEBFramework.hpp"
 
 #define CUT_EPOCH_YEAR 1900

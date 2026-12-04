@@ -82,7 +82,7 @@ protected:
         }                                                                     \
         EVENT& operator=(EVENT&& aInstance) {                                 \
             if (&aInstance != this) {                                         \
-                IEBFEvent::operator=(std::move(aInstance));                \
+                IEBFEvent::operator=(std::move(aInstance));                   \
             }                                                                 \
             return *this;                                                     \
         }                                                                     \
@@ -119,7 +119,9 @@ protected:
             } catch (...) {}                                                  \
         }                                                                     \
         virtual void HandleEvent(const EVENT&) = 0;                           \
-        std::string const& Type() const override { return mType; }            \
+        std::string const& Type() const override {                            \
+            return mType;                                                     \
+        }                                                                     \
                                                                               \
     private:                                                                  \
         const std::string mType;                                              \
@@ -144,8 +146,7 @@ protected:
         }                                                                     \
         EVENT& operator=(EVENT&& aInstance) {                                 \
             if (&aInstance != this) {                                         \
-                TEBFDataEvent<DATA>::operator=(                               \
-                    std::move(aInstance));                          \
+                TEBFDataEvent<DATA>::operator=(std::move(aInstance));         \
             }                                                                 \
             return *this;                                                     \
         }                                                                     \
@@ -182,7 +183,9 @@ protected:
             } catch (...) {}                                                  \
         }                                                                     \
         virtual void HandleEvent(const EVENT&) = 0;                           \
-        std::string const& Type() const override { return mType; }            \
+        std::string const& Type() const override {                            \
+            return mType;                                                     \
+        }                                                                     \
                                                                               \
     private:                                                                  \
         const std::string mType;                                              \

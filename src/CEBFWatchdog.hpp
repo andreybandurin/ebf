@@ -55,25 +55,9 @@ public:
     virtual ~CEBFWatcher() { AbortWatchedThread(); }
 
     CEBFWatcher(const CEBFWatcher&) = delete;
-    CEBFWatcher(CEBFWatcher&& aInstance)
-        : mName(std::move(aInstance.mName)),
-          mTimeoutMs(std::move(aInstance.mTimeoutMs)),
-          mIsWatched(aInstance.mIsWatched),
-          mWatchedThread(std::move(aInstance.mWatchedThread)) {
-        aInstance.mIsWatched = false;
-        aInstance.mWatchedThread = 0;
-    }
+    CEBFWatcher(CEBFWatcher&& aInstance) = delete;
     CEBFWatcher& operator=(const CEBFWatcher&) = delete;
-    CEBFWatcher& operator=(CEBFWatcher&& aInstance) {
-        if (this != &aInstance) {
-            mName = std::move(aInstance.mName);
-            mTimeoutMs = std::move(aInstance.mTimeoutMs);
-            mIsWatched = aInstance.mIsWatched;
-            mWatchedThread = std::move(aInstance.mWatchedThread);
-            aInstance.mIsWatched = false;
-            aInstance.mWatchedThread = 0;
-        }
-    }
+    CEBFWatcher& operator=(CEBFWatcher&& aInstance)  = delete;
 
     bool operator==(const std::string& aName) const { return mName == aName; }
     bool operator==(const CEBFTimoutExpiredEvent& aEvent) const {

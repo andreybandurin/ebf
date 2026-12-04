@@ -75,7 +75,8 @@ public:
     bool operator==(CEBFTimer const& aInstance) const {
         return mName == aInstance.mName && mConsumer == aInstance.mConsumer;
     }
-    friend IsEqual(CEBFTimer const& aTimer, const std::string& aName, const IEBFTimerEventConsumer* aConsumer) {
+    friend bool IsEqual(CEBFTimer const& aTimer, const std::string& aName,
+                        const IEBFTimerEventConsumer* aConsumer) {
         return aTimer.mName == aName && aTimer.mConsumer == aConsumer;
     }
 
