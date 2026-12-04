@@ -17,8 +17,8 @@
  *****************************************************************************/
 
 //#include <string.h>
-#include <iostream>
 #include <algorithm>
+#include <iostream>
 
 #if defined(__unix__)
 #include <signal.h>
@@ -155,24 +155,25 @@ EEBFResult CEBFWatchdog::WatchMe(uint32_t aTimeoutMs) {
         (void)lock;
 
         if (find_if(mWatherList))
-        if (EWDStateIdle == mState) {
-            std::unique_lock<std::mutex> lock(mStartedVarMtx);
+            if (EWDStateIdle == mState) {
+                std::unique_lock<std::mutex> lock(mStartedVarMtx);
 
-            mTimeoutMs = aTimeoutMs;
-            mWatchedThread = getNativeHandle();
-            EBF_LOG_DEBUG_NA("Trying to start watching...");
+                mTimeoutMs = aTimeoutMs;
+                mWatchedThread = getNativeHandle();
+                EBF_LOG_DEBUG_NA("Trying to start watching...");
 
-            mStarted = true;
-            mSpuriousWakeup = false;
-            mCondVar.notify_one();
+                mStarted = true;
+                mSpuriousWakeup = false;
+                mCondVar.notify_one();
 
-            while (mStarted) {
-                mStartedVar.wait(lock);
+                while (mStarted) {
+                    mStartedVar.wait(lock);
+                }
+            } else {
+                ret = EEBFResInvalidState;
+                EBF_LOG_WARNING("@rong state: %s!",
+                                StrEWDState[(int)old_state]);
             }
-        } else {
-            ret = EEBFResInvalidState;
-            EBF_LOG_WARNING("@rong state: %s!", StrEWDState[(int)old_state]);
-        }
 
         EBF_LOG_DEBUG("State %s => %s, result: %s", StrEWDState[(int)old_state],
                       StrEWDState[(int)mState], StrEEBFResult[(int)ret]);

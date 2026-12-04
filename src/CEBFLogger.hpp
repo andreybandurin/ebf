@@ -43,6 +43,9 @@ public:
     EEBFResult AddLogChannel(EEBFLogChannel Type, const char* aFilePathname,
                              char aSeparator) override;
     EEBFResult AddLogChannel(std::shared_ptr<IEBFLogChannel> aChannel) override;
+    EEBFResult AddLogChannel(EEBFLogChannel Type,
+                                     const char* aPortName,
+                                     uint32_t aBaudRate) override;
     EEBFResult RemoveLogChannel(EEBFLogChannel aType) override;
 
     EEBFResult SetComponentSeverity(const char* aComponent,

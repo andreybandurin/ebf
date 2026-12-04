@@ -21,7 +21,7 @@
 
 #include "CEBFServiceEvent.hpp"
 #include "CEBFTimerMgr.hpp"
-#include "IEBFLogger.hpp"
+#include "CEBFLogger.hpp"
 #include "IEBFramework.hpp"
 
 #define CUT_EPOCH_YEAR 1900
@@ -31,8 +31,8 @@ char const* CEBFTimerMgr::StrETMState[] = {
     "ETMStateActive",         "ETMStateClosing", "ETMStateMax"};
 
 CEBFTimerMgr::CEBFTimerMgr(IEBFramework& aParent)
-    : mEBF(aParent), mState(ETMStateNotInitialized), mThread(NULL) {
-    mEBF.Logger().LogInfo(EBF_COMPONENT, "CEBFTimerMgr::%s", __FUNCTION__);
+    : mEBF(aParent), mState(ETMStateNotInitialized), mThread(nullptr) {
+    EBF_TRACE_FUNC();
     static_assert(
         sizeof(StrETMState) / sizeof(StrETMState[0]) == ETMStateMax + 1,
         "StrETMState & ETMState size mismatch");
@@ -86,7 +86,7 @@ EEBFResult CEBFTimerMgr::StartTimer(const char* aName, uint32_t aTimeoutMs,
                                     uint32_t aRepeat,
                                     IEBFTimerEventConsumer* aConsumer) {
     EEBFResult ret = EEBFResOk;
-    std::lock_guard<std::mutex> lock(mVectorMutex);
+    std::lock_guard<std::mutex> lock(mListMutex);
     CEBFTimer timer(aName, aTimeoutMs, aRepeat, aConsumer);
     uint32_t i = 0;
 
@@ -125,12 +125,12 @@ EEBFResult CEBFTimerMgr::StartTimer(const char* aName, uint32_t aTimeoutMs,
 
 EEBFResult CEBFTimerMgr::StopTimer(const char* aName) {
     EEBFResult ret = EEBFResNoEntity;
-    std::lock_guard<std::mutex> lock(mVectorMutex);
+    std::lock_guard<std::mutex> lock(mListMutex);
 }
 
 EEBFResult CEBFTimerMgr::StopTimer(IEBFTimerEventConsumer* aConsumer) {
     EEBFResult ret = EEBFResNoEntity;
-    std::lock_guard<std::mutex> lock(mVectorMutex);
+    std::lock_guard<std::mutex> lock(mListMutex);
     CEBFTimer timer(0, 0, aConsumer);
 
     for (uint32_t i = 0; i < mTimerVector.size(); ++i) {
@@ -164,14 +164,14 @@ void CEBFTimerMgr::exec(CEBFTimerMgr* aThis) {
         int32_t size = 0;
         CEBFTimer timer;
 
-        aThis->mVectorMutex.lock();
+        aThis->mListMutex.lock();
         size = aThis->mTimerVector.size();
 
         if (size > 0) {
             timer = aThis->mTimerVector[0];
         }
 
-        aThis->mVectorMutex.unlock();
+        aThis->mListMutex.unlock();
 
         aThis->mEBF.Logger().LogDebug(
             EBF_COMPONENT, "CEBFTimerMgr::%s: state: %s, size: %d",
@@ -264,7 +264,7 @@ void CEBFTimerMgr::checkAndStartIfAny() {
 }
 
 void CEBFTimerMgr::checkAndSendEvent() {
-    std::lock_guard<std::mutex> lock(mVectorMutex);
+    std::lock_guard<std::mutex> lock(mListMutex);
     std::chrono::time_point<std::chrono::system_clock> now(
         std::chrono::system_clock::now());
     std::time_t now_tt(std::chrono::system_clock::to_time_t(now));

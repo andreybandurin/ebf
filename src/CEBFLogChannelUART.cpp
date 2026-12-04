@@ -16,309 +16,251 @@
  * along with this program.  If not, see <https://gnu.org>.
  *****************************************************************************/
 
-#include "CEBFLogChannelUART.hpp"
-
-#include <cstring>
 #include <cerrno>
+#include <cstring>
 
-#ifdef __WIN32
+#if defined(__WIN32) || defined(__WIN64)
 #include <windows.h>
 #elif defined(__unix__) || defined(__APPLE__)
-#include <unistd.h>
 #include <fcntl.h>
-#include <termios.h>
-#include <sys/types.h>
 #include <sys/stat.h>
+#include <sys/types.h>
+#include <termios.h>
+#include <unistd.h>
 #endif
 
-CEBFLogChannelUART::CEBFLogChannelUART()
-    : mIsOpen(false)
-#ifdef __WIN32
-      , handle_(INVALID_HANDLE_VALUE)
-#elif defined(__unix__) || defined(__APPLE__)
-      , mFd(-1)
-#endif
-{
-}
+#include "CEBFLogChannelUART.hpp"
+#include "CEBFLogger.hpp"
 
-CEBFLogChannelUART::~CEBFLogChannelUART()
-{
-    close();
-}
+using namespace std;
 
-bool CEBFLogChannelUART::setError(const std::string& error)
-{
-    lastError_ = error;
-    return false;
-}
+EEBFResult CEBFLogChannelUART::Init() {
+    EEBFResult ret = EEBFResOk;
 
-bool CEBFLogChannelUART::open(const std::string& portName,
-                unsigned int baudRate)
-{
-    close();
-    lastError_.clear();
+    while (!mReady) {
+        DCB dcb;
+        string deviceName = mPortName;
+        HANDLE h = INVALID_HANDLE_VALUE;
 
 #ifdef __WIN32
+        // For COM10 and higher the next format must be used:  \\.\COM10.
+        if (deviceName.find("COM") == 0 && deviceName.size() > 4) {
+            deviceName = "\\\\.\\" + deviceName;
+        }
 
-    // Для COM10 и выше необходим формат \\.\COM10.
-    std::string deviceName = portName;
+        h = CreateFileA(deviceName.c_str(), GENERIC_READ | GENERIC_WRITE, 0,
+                        NULL, OPEN_EXISTING, 0, NULL);
 
-    if (deviceName.find("COM") == 0 &&
-        deviceName.size() > 4)
-    {
-        deviceName = "\\\\.\\" + deviceName;
-    }
+        if (h == INVALID_HANDLE_VALUE) {
+            EBF_LOG_ERROR("CreateFile failed: %s", to_string(GetLastError()));
+            ret = EEBFResIOError;
+            break;
+        }
 
-    HANDLE h = CreateFileA(
-        deviceName.c_str(),
-        GENERIC_READ | GENERIC_WRITE,
-        0,
-        NULL,
-        OPEN_EXISTING,
-        0,
-        NULL
-        );
+        mHandle = h;
+        memset(&dcb, 0, sizeof(dcb));
+        dcb.DCBlength = sizeof(dcb);
 
-    if (h == INVALID_HANDLE_VALUE)
-    {
-        return setError("CreateFile failed: " +
-                        std::to_string(GetLastError()));
-    }
+        if (!GetCommState(h, &dcb)) {
+            EBF_LOG_ERROR("GetCommState failed: %s", to_string(GetLastError()));
+            ret = EEBFResIOError;
+            break;
+        }
 
-    handle_ = h;
+        dcb.BaudRate = mBaudRate;
+        dcb.ByteSize = 8;
+        dcb.Parity = NOPARITY;
+        dcb.StopBits = ONESTOPBIT;
 
-    DCB dcb;
-    std::memset(&dcb, 0, sizeof(dcb));
-    dcb.DCBlength = sizeof(dcb);
+        dcb.fBinary = TRUE;
+        dcb.fParity = FALSE;
 
-    if (!GetCommState(h, &dcb))
-    {
-        DWORD error = GetLastError();
-        close();
-        return setError("GetCommState failed: " +
-                        std::to_string(error));
-    }
+        dcb.fOutxCtsFlow = FALSE;
+        dcb.fOutxDsrFlow = FALSE;
+        dcb.fDtrControl = DTR_CONTROL_DISABLE;
+        dcb.fRtsControl = RTS_CONTROL_DISABLE;
 
-    dcb.BaudRate = baudRate;
-    dcb.ByteSize = 8;
-    dcb.Parity   = NOPARITY;
-    dcb.StopBits = ONESTOPBIT;
+        dcb.fOutX = FALSE;
+        dcb.fInX = FALSE;
 
-    dcb.fBinary = TRUE;
-    dcb.fParity = FALSE;
+        if (!SetCommState(h, &dcb)) {
+            EBF_LOG_ERROR("SetCommState failed: %s", to_string(GetLastError()));
+            ret = EEBFResIOError;
+            break;
+        }
 
-    dcb.fOutxCtsFlow = FALSE;
-    dcb.fOutxDsrFlow = FALSE;
-    dcb.fDtrControl = DTR_CONTROL_DISABLE;
-    dcb.fRtsControl = RTS_CONTROL_DISABLE;
+        COMMTIMEOUTS timeouts;
+        memset(&timeouts, 0, sizeof(timeouts));
 
-    dcb.fOutX = FALSE;
-    dcb.fInX = FALSE;
+        // Wrinig will wait transfer complete
+        timeouts.WriteTotalTimeoutConstant = 5000;
 
-    if (!SetCommState(h, &dcb))
-    {
-        DWORD error = GetLastError();
-        close();
-        return setError("SetCommState failed: " +
-                        std::to_string(error));
-    }
-
-    COMMTIMEOUTS timeouts;
-    std::memset(&timeouts, 0, sizeof(timeouts));
-
-    // Запись будет ждать завершения передачи.
-    timeouts.WriteTotalTimeoutConstant = 5000;
-
-    if (!SetCommTimeouts(h, &timeouts))
-    {
-        DWORD error = GetLastError();
-        close();
-        return setError("SetCommTimeouts failed: " +
-                        std::to_string(error));
-    }
-
-    // Очистка входного и выходного буферов.
-    PurgeComm(h, PURGE_RXCLEAR | PURGE_TXCLEAR);
-
-    isOpen_ = true;
-    return true;
-
+        if (!SetCommTimeouts(h, &timeouts)) {
+            EBF_LOG_ERROR("SetCommTimeouts failed: %s",
+                          to_string(GetLastError()));
+            ret = EEBFResIOError;
+            break;
+        }
+        PurgeComm(h, PURGE_RXCLEAR | PURGE_TXCLEAR);
 #elif defined(__unix__) || defined(__APPLE__)
+        mFd = ::open(mPortName.c_str(), O_RDWR | O_NOCTTY | O_SYNC);
 
-    mFd = ::open(portName.c_str(), O_RDWR | O_NOCTTY | O_SYNC);
+        if (mFd < 0) {
+            EBF_LOG_ERROR("open failed: %s", to_string(GetLastError()));
+            ret = EEBFResIOError;
+            break;
+        }
 
-    if (mFd < 0)
-    {
-        return setError("open failed: " +
-                        std::string(std::strerror(errno)));
-    }
+        struct termios tty;
 
-    struct termios tty;
+        if (tcgetattr(mFd, &tty) != 0) {
+            EBF_LOG_ERROR("tcgetattr failed: %s", strerror(errno));
+            ret = EEBFResIOError;
+            break;
+        }
 
-    if (tcgetattr(mFd, &tty) != 0)
-    {
-        int error = errno;
-        close();
-        return setError("tcgetattr failed: " +
-                        std::string(std::strerror(error)));
-    }
+        speed_t speed;
 
-    speed_t speed;
-
-    switch (baudRate)
-    {
-        case 9600:   speed = B9600;   break;
-        case 19200:  speed = B19200;  break;
-        case 38400:  speed = B38400;  break;
-        case 57600:  speed = B57600;  break;
-        case 115200: speed = B115200; break;
+        switch (mBaudRate) {
+            case 9600:
+                speed = B9600;
+                break;
+            case 19200:
+                speed = B19200;
+                break;
+            case 38400:
+                speed = B38400;
+                break;
+            case 57600:
+                speed = B57600;
+                break;
+            case 115200:
+                speed = B115200;
+                break;
 #ifdef B230400
-        case 230400: speed = B230400; break;
+            case 230400:
+                speed = B230400;
+                break;
 #endif
-        default:
-            close();
-            return setError("Unsupported baud rate");
+            default:
+                EBF_LOG_ERROR("Invalid baud rate: %u", mBaudRate);
+                ret = EEBFResInvalidArgument;
+                break;
+        }
+
+        cfsetispeed(&tty, speed);
+        cfsetospeed(&tty, speed);
+
+        // 8N1.
+        tty.c_cflag &= ~CSIZE;
+        tty.c_cflag |= CS8;
+        tty.c_cflag &= ~PARENB;
+        tty.c_cflag &= ~CSTOPB;
+        tty.c_cflag &= ~CRTSCTS;
+
+        tty.c_cflag |= CLOCAL | CREAD;
+
+        // Disable software flow control
+        tty.c_iflag &= ~(IXON | IXOFF | IXANY);
+
+        // Raw mode
+        tty.c_lflag &= ~(ICANON | ECHO | ECHOE | ISIG);
+        tty.c_oflag &= ~OPOST;
+
+        // No read timeout needed
+        tty.c_cc[VMIN] = 0;
+        tty.c_cc[VTIME] = 0;
+
+        if (tcsetattr(mFd, TCSANOW, &tty) != 0) {
+            EBF_LOG_ERROR("tcsetattr failed: %s", strerror(errno));
+            ret = EEBFResIOError;
+            break;
+        }
+        tcflush(mFd, TCIOFLUSH);
+#endif
+        mRead = true;
+        break;
     }
 
-    cfsetispeed(&tty, speed);
-    cfsetospeed(&tty, speed);
-
-    // 8N1.
-    tty.c_cflag &= ~CSIZE;
-    tty.c_cflag |= CS8;
-    tty.c_cflag &= ~PARENB;
-    tty.c_cflag &= ~CSTOPB;
-    tty.c_cflag &= ~CRTSCTS;
-
-    tty.c_cflag |= CLOCAL | CREAD;
-
-    // Отключаем программное управление потоком.
-    tty.c_iflag &= ~(IXON | IXOFF | IXANY);
-
-    // Работаем в raw mode.
-    tty.c_lflag &= ~(ICANON | ECHO | ECHOE | ISIG);
-    tty.c_oflag &= ~OPOST;
-
-    // Таймауты чтения (чтение в данном классе не реализовано).
-    tty.c_cc[VMIN]  = 0;
-    tty.c_cc[VTIME] = 0;
-
-    if (tcsetattr(mFd, TCSANOW, &tty) != 0)
-    {
-        int error = errno;
+    if (ret != EEBFResOk) {
+        mReady = false;
         close();
-        return setError("tcsetattr failed: " +
-                        std::string(std::strerror(error)));
     }
 
-    // Сброс буферов.
-    tcflush(mFd, TCIOFLUSH);
-
-    mIsOpen = true;
-    return true;
-
-#endif
+    return ret;
 }
 
-bool CEBFLogChannelUART::write(const std::string& data)
-{
-    if (!mIsOpen)
-    {
-        return setError("UART port is not open");
-    }
+EEBFResult CEBFLogChannelUART::out(const char* aStr) {
+    EEBFResult ret = EEBFResOk;
 
-    const char* buffer = data.data();
-    std::size_t remaining = data.size();
+    if (mReady) {
+        size_t remaining = strlen(aStr);
 
-#ifdef __WIN32
+#if defined(__WIN32) || defined(__WIN64)
+        HANDLE h = static_cast<HANDLE>(mHandle);
 
-    HANDLE h = static_cast<HANDLE>(handle_);
+        while (remaining > 0) {
+            DWORD written = 0;
 
-    while (remaining > 0)
-    {
-        DWORD written = 0;
+            DWORD chunk = static_cast<DWORD>(
+                remaining > 0x7FFFFFFF ? 0x7FFFFFFF : remaining);
 
-        DWORD chunk = static_cast<DWORD>(
-            remaining > 0x7FFFFFFF
-                ? 0x7FFFFFFF
-                : remaining
-            );
+            if (!WriteFile(h, aStr, chunk, &written, NULL)) {
+                EBF_LOG_ERROR("WriteFile failed: %s",
+                              to_string(GetLastError()));
+                ret = EEBFResIOError;
+                break;
+            }
 
-        if (!WriteFile(h, buffer, chunk, &written, NULL))
-        {
-            return setError("WriteFile failed: " +
-                            std::to_string(GetLastError()));
+            if (written == 0) {
+                EBF_LOG_ERROR_NA("WriteFile: no data written");
+                ret = EEBFResIOError;
+                break;
+            }
+
+            buffer += written;
+            remaining -= written;
         }
-
-        if (written == 0)
-        {
-            return setError("WriteFile: no data written");
-        }
-
-        buffer += written;
-        remaining -= written;
-    }
-
-    return true;
 
 #elif defined(__unix__) || defined(__APPLE__)
+        while (remaining > 0) {
+            ssize_t written = ::write(mFd, buffer, remaining);
 
-    while (remaining > 0)
-    {
-        ssize_t written = ::write(mFd, buffer, remaining);
+            if (written < 0) {
+                if (errno == EINTR)
+                    continue;
 
-        if (written < 0)
-        {
-            if (errno == EINTR)
-                continue;
+                EBF_LOG_ERROR("write failed: %s", strerror(errno));
+                ret = EEBFResIOError;
+                break;
+            }
 
-            return setError("write failed: " +
-                            std::string(std::strerror(errno)));
+            if (written == 0) {
+                EBF_LOG_ERROR_NA("No data written");
+                ret = EEBFResIOError;
+                break;
+            }
+
+            buffer += written;
+            remaining -= static_cast<size_t>(written);
         }
-
-        if (written == 0)
-        {
-            return setError("write: no data written");
-        }
-
-        buffer += written;
-        remaining -= static_cast<std::size_t>(written);
+#endif
     }
 
-    return true;
-
-#endif
+    return ret;
 }
 
-void CEBFLogChannelUART::close()
-{
-#ifdef __WIN32
-
-    if (handle_ != INVALID_HANDLE_VALUE)
-    {
-        CloseHandle(static_cast<HANDLE>(handle_));
-        handle_ = INVALID_HANDLE_VALUE;
+void CEBFLogChannelUART::close() {
+#if defined(__WIN32) || defined(__WIN64)
+    if (mHandle != INVALID_HANDLE_VALUE) {
+        CloseHandle(static_cast<HANDLE>(mHandle));
+        mHandle = INVALID_HANDLE_VALUE;
     }
-
 #elif defined(__unix__) || defined(__APPLE__)
-
-    if (mFd >= 0)
-    {
+    if (mFd >= 0) {
         ::close(mFd);
         mFd = -1;
     }
-
 #endif
-
-    mIsOpen = false;
-}
-
-bool CEBFLogChannelUART::isOpen() const
-{
-    return mIsOpen;
-}
-
-std::string CEBFLogChannelUART::getLastError() const
-{
-    return lastError_;
+    mReady = false;
 }

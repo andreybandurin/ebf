@@ -23,7 +23,7 @@
 #include <condition_variable>
 #include <mutex>
 #include <thread>
-#include <vector>
+#include <list>
 
 #include "EBFGeneral.hpp"
 
@@ -65,9 +65,9 @@ protected:
     IEBFramework& mEBF;
     std::atomic<ETMState> mState;
     static char const* StrETMState[];
-    std::vector<CEBFTimer> mTimerVector;
+    std::list<CEBFTimer> mTimerVector;
     std::thread* mThread;
-    std::mutex mVectorMutex;
+    std::mutex mListMutex;
     std::mutex mMutex;
     std::condition_variable mCondVar;
 };

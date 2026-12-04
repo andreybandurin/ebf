@@ -54,11 +54,11 @@ public:
     }
     CEBFTimer& operator=(CEBFTimer&& aInstance) {
         if (&aInstance != this) {
-            mName = std::forward(aInstance.mName);
-            mConsumer = std::forward(aInstance.mConsumer);
-            mTimeoutMs = std::forward(aInstance.mTimeoutMs);
-            mRepeat = std::forward(aInstance.mRepeat);
-            mEndTime = std::forward(aInstance.mEndTime);
+            mName = std::move(aInstance.mName);
+            mConsumer = std::move(aInstance.mConsumer);
+            mTimeoutMs = std::move(aInstance.mTimeoutMs);
+            mRepeat = std::move(aInstance.mRepeat);
+            mEndTime = std::move(aInstance.mEndTime);
         }
 
         return *this;
@@ -73,11 +73,12 @@ public:
     }
 
     bool operator==(CEBFTimer const& aInstance) const {
-        return mName == aInstance.mName && mConsumer == aInstance.mConsumer &&
-               mEndTime == aInstance.mEndTime;
+        return mName == aInstance.mName && mConsumer == aInstance.mConsumer;
+    }
+    friend IsEqual(CEBFTimer const& aTimer, const std::string& aName, const IEBFTimerEventConsumer* aConsumer) {
+        return aTimer.mName == aName && aTimer.mConsumer == aConsumer;
     }
 
-    //    bool IsEmpty() const { return (nullptr == mConsumer); }
     bool IsActive() const { return (mRepeat > 0); }
 
     const std::string& Name() const { return mName; }

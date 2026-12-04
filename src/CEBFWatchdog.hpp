@@ -52,24 +52,24 @@ class CEBFWatcher {
 public:
     CEBFWatcher(const std::string& aName, uint32_t aTimeoutMs)
         : mName(aName), mTimeoutMs(aTimeoutMs), mIsWatched(false) {}
-    virtual ~CEBFWatcher() { Abort(); }
+    virtual ~CEBFWatcher() { AbortWatchedThread(); }
 
     CEBFWatcher(const CEBFWatcher&) = delete;
     CEBFWatcher(CEBFWatcher&& aInstance)
-        : mName(std::forward(aInstance.mName)),
-          mTimeoutMs(std::forward(aInstance.mTimeoutMs)),
-          mIsWatched(std::forward(aInstance.mIsWatched)),
-          mWatchedThread(std::forward(aInstance.mWatchedThread)) {
+        : mName(std::move(aInstance.mName)),
+          mTimeoutMs(std::move(aInstance.mTimeoutMs)),
+          mIsWatched(aInstance.mIsWatched),
+          mWatchedThread(std::move(aInstance.mWatchedThread)) {
         aInstance.mIsWatched = false;
         aInstance.mWatchedThread = 0;
     }
     CEBFWatcher& operator=(const CEBFWatcher&) = delete;
     CEBFWatcher& operator=(CEBFWatcher&& aInstance) {
         if (this != &aInstance) {
-            mName = std::forward(aInstance.mName);
-            mTimeoutMs = std::forward(aInstance.mTimeoutMs);
-            mIsWatched = std::forward(aInstance.mIsWatched);
-            mWatchedThread = std::forward(aInstance.mWatchedThread);
+            mName = std::move(aInstance.mName);
+            mTimeoutMs = std::move(aInstance.mTimeoutMs);
+            mIsWatched = aInstance.mIsWatched;
+            mWatchedThread = std::move(aInstance.mWatchedThread);
             aInstance.mIsWatched = false;
             aInstance.mWatchedThread = 0;
         }

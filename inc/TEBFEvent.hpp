@@ -22,6 +22,7 @@
 #include <iostream>
 #include <memory>
 #include <stdexcept>
+#include <utility>
 
 #include "IEBFConsumer.hpp"
 #include "IEBFEvent.hpp"
@@ -32,13 +33,13 @@ public:
     TEBFDataEvent(const char* aType, const T& aData)
         : IEBFEvent(aType), mData(aData) {}
     TEBFDataEvent(const char* aType, T&& aData)
-        : IEBFEvent(aType), mData(std::forward(aData)) {}
+        : IEBFEvent(aType), mData(std::move(aData)) {}
     TEBFDataEvent(const char* aType, const T& aData,
                   const IEBFEventConsumer* aConsumer)
         : IEBFEvent(aType, aConsumer), mData(aData) {}
     TEBFDataEvent(const char* aType, T&& aData,
                   const IEBFEventConsumer* aConsumer)
-        : IEBFEvent(aType, aConsumer), mData(std::forward(aData)) {}
+        : IEBFEvent(aType, aConsumer), mData(std::move(aData)) {}
     TEBFDataEvent(const TEBFDataEvent&) = default;
     TEBFDataEvent(TEBFDataEvent&&) = default;
     TEBFDataEvent& operator=(const TEBFDataEvent& aInstance) {
@@ -51,7 +52,7 @@ public:
     TEBFDataEvent& operator=(TEBFDataEvent&& aInstance) {
         if (&aInstance != this) {
             IEBFEvent::operator=(aInstance);
-            mData = std::forward(aInstance.mData);
+            mData = std::move(aInstance.mData);
         }
         return *this;
     }
@@ -81,7 +82,7 @@ protected:
         }                                                                     \
         EVENT& operator=(EVENT&& aInstance) {                                 \
             if (&aInstance != this) {                                         \
-                IEBFEvent::operator=(std::forward(aInstance));                \
+                IEBFEvent::operator=(std::move(aInstance));                \
             }                                                                 \
             return *this;                                                     \
         }                                                                     \
@@ -118,9 +119,7 @@ protected:
             } catch (...) {}                                                  \
         }                                                                     \
         virtual void HandleEvent(const EVENT&) = 0;                           \
-        std::string const& Type() const override {                            \
-            return mType;                                                     \
-        }                                                                     \
+        std::string const& Type() const override { return mType; }            \
                                                                               \
     private:                                                                  \
         const std::string mType;                                              \
@@ -145,7 +144,8 @@ protected:
         }                                                                     \
         EVENT& operator=(EVENT&& aInstance) {                                 \
             if (&aInstance != this) {                                         \
-                TEBFDataEvent<DATA>::operator=(std::forward(aInstance));      \
+                TEBFDataEvent<DATA>::operator=(                               \
+                    std::move(aInstance));                          \
             }                                                                 \
             return *this;                                                     \
         }                                                                     \
@@ -182,9 +182,7 @@ protected:
             } catch (...) {}                                                  \
         }                                                                     \
         virtual void HandleEvent(const EVENT&) = 0;                           \
-        std::string const& Type() const override {                            \
-            return mType;                                                     \
-        }                                                                     \
+        std::string const& Type() const override { return mType; }            \
                                                                               \
     private:                                                                  \
         const std::string mType;                                              \

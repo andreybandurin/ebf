@@ -16,7 +16,6 @@
  * along with this program.  If not, see <https://gnu.org>.
  *****************************************************************************/
 
-
 #include "IEBFLogger.hpp"
 #include "sm/TEBFSM.hpp"
 

@@ -19,34 +19,50 @@
 #ifndef CEBFLOGCHANNELUART_HPP
 #define CEBFLOGCHANNELUART_HPP
 
-#include <string>
 #include <cstddef>
+#include <string>
+#if defined(__WIN32) || defined(__WIN64)
+#include <windows.h>
+#endif
 
 #include "IEBFLogger.hpp"
 
 class CEBFLogChannelUART : public IEBFLogChannel {
 public:
-    CEBFLogChannelUART();
-
-        CEBFLogChannelUART(const CEBFLogChannelUART&) = delete;
-        CEBFLogChannelUART& operator=(const CEBFLogChannelUART&) = delete;
-
-        bool Open(const std::string& portName, uint32_t aBaudRate);
-        bool Write(const std::string& data);
-        void Close();
-
-        bool isOpen() const;
-        std::string getLastError() const;
-
-    protected:
-#ifdef __WIN32
-        void* mHandle = nullptr;
+    CEBFLogChannelUART(const std::string& aPortName, uint32_t aBaudRate)
+        : IEBFLogChannel(EEBFLogChannelUART),
+          mPortName(aPortName),
+          mBaudRate(aBaudRate),
+#if defined(__WIN32) || defined(__WIN64)
+          mHandle(INVALID_HANDLE_VALUE)
 #elif defined(__unix__) || defined(__APPLE__)
-        int mFd = 0;
+          mFd(-1)
+#endif
+    {
+    }
+    virtual ~CEBFLogChannelUART() { close(); }
+
+    EEBFResult Init() override;
+    bool operator==(const CEBFLogChannelUART& aInstance) const {
+        return IEBFLogChannel::operator==(aInstance) &&
+               mPortName == aInstance.mPortName;
+    }
+    const std::string& PortName() const { return mPortName; }
+
+protected:
+    EEBFResult out(const char* aStr) override;
+    void close();
+
+protected:
+    std::string mPortName;
+    uint32_t mBaudRate = 0;
+#ifdef __WIN32
+    void* mHandle = nullptr;
+#elif defined(__unix__) || defined(__APPLE__)
+    int mFd = 0;
 #else
 #error "Unsupported operating system"
 #endif
-        bool mIsOpen;
 };
 
 #endif  // CEBFLOGCHANNELUART_HPP

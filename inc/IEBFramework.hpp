@@ -19,6 +19,12 @@
 #ifndef IEBFRAMEWORK_HPP_
 #define IEBFRAMEWORK_HPP_
 
+#if defined(__WIN32) || defined(__WIN64)
+#define EBF_API __declspec(dllexport)
+#else
+#define EBF_API __attribute__((visibility("default")))
+#endif
+
 #include <memory>
 
 #include "EBFGeneral.hpp"
