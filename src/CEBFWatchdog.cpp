@@ -59,15 +59,23 @@ static void thread_exit_handler(int) {
     pthread_exit(0);
 }
 #elif defined(_WIN32) || defined(_WIN64)
-native_handle_type CEBFWatchedThread::getNativeHandle() {
+native_handle_type CEBFWatcher::getNativeHandle() {
     return (native_handle_type)(intptr_t)GetThreadId(mWatchedThread);
 }
 
-void CEBFWatchedThread::killWatchedThread() {
+void CEBFWatcher::killWatchedThread() {
     TerminateThread(mWatchedThread, 0);
 }
 #else
 #error "Unsupported operating system"
+#endif
+
+#ifdef CALL_WATCHDOG_DIRECTLY
+void CEBFWatcher::HandleEvent(const CEBFWDTimerExpiredEvent& aEvent) {
+    if (aEvent.Name() == mName) {
+        mWatchdog.HandleTimerExpired(mName);
+    }
+}
 #endif
 
 CEBFWatchdog::CEBFWatchdog(CEBFramework& aEBF, uint32_t aDefaultTimeoutMs)
@@ -254,10 +262,9 @@ void CEBFWatchdog::exec(CEBFWatchdog* aThis) {
 
                 status = aThis->mCondVar.wait_for(
                     lock, chrono::milliseconds(timeout));
-                elapsed =
-                    chrono::duration_cast<chrono::milliseconds>(
-                        chrono::system_clock::now() - aThis->mStartTime)
-                        .count();
+                elapsed = chrono::duration_cast<chrono::milliseconds>(
+                              chrono::system_clock::now() - aThis->mStartTime)
+                              .count();
 
                 if (timeout <= elapsed) {
                     status = cv_status::timeout;
@@ -295,12 +302,10 @@ void CEBFWatchdog::exec(CEBFWatchdog* aThis) {
 
 void CEBFWatchdog::handleTimeoutExpired() {
     if (EWDStateWatch == mState) {
-        if (mStartTime !=
-            chrono::time_point<chrono::system_clock>()) {
-            int32_t elapsed =
-                chrono::duration_cast<chrono::milliseconds>(
-                    chrono::system_clock::now() - mStartTime)
-                    .count();
+        if (mStartTime != chrono::time_point<chrono::system_clock>()) {
+            int32_t elapsed = chrono::duration_cast<chrono::milliseconds>(
+                                  chrono::system_clock::now() - mStartTime)
+                                  .count();
 
             EBF_LOG_ERROR(
                 EBF_COMPONENT,
@@ -335,8 +340,7 @@ void CEBFWatchdog::handleCondVarNotify() {
                       __FUNCTION__, StrEWDState[(int)mState]);
         mState = EWDStateWatch;
     } else if (EWDStateWatch == mState) {
-        if (mStartTime !=
-            chrono::time_point<chrono::system_clock>()) {
+        if (mStartTime != chrono::time_point<chrono::system_clock>()) {
             EBF_LOG_DEBUG(
                 EBF_COMPONENT,
                 "CEBFWatchdog::%s: operation completed, elapsed time: %d ms, "

@@ -16,6 +16,9 @@ endif()
 if(NOT DEFINED ENABLE_USE_COMPONENT_LOG_SEVERITY)
   set(ENABLE_USE_COMPONENT_LOG_SEVERITY TRUE)
 endif()
+if(NOT DEFINED ENABLE_CALL_WATCHDOG_DIRECTLY)
+  set(ENABLE_CALL_WATCHDOG_DIRECTLY TRUE)
+endif()
 
 message(STATUS "EBF logging enabled: ${ENABLE_EBF_LOGGING}")
 message(STATUS "Do not kill main thread: ${EBF_DO_NOT_KILL_MAIN_THREAD}")
@@ -31,12 +34,13 @@ file(GLOB EBF_INCLUDE_FILES "inc/*.h*" "src/*.h*")
 file(GLOB EBF_SM_INCLUDE_FILES "inc/sm/*.h*")
 set(EBF_SOURCE_FILES
     src/CEBFEventProcessor.cpp
-    src/CEBFLogger.cpp
     src/CEBFramework.cpp
+    src/CEBFLogChannelUART.cpp
+    src/CEBFLogger.cpp
     src/CEBFServiceEvent.cpp
     src/CEBFTimerMgr.cpp
     src/CEBFWatchdog.cpp
-    src/CEBFLogChannelUART.cpp
+    src/TEBFTimerEvent.cpp
     # src/EBFSM.cpp
     # src/IEBFFramework.cpp
 )
@@ -44,13 +48,14 @@ set(EBF_SOURCE_FILES
 if(ENABLE_EBF_LOGGING)
   add_definitions(-DENABLE_EBF_LOGGING)
 endif()
-
 if(EBF_DO_NOT_KILL_MAIN_THREAD)
   add_definitions(-DEBF_DO_NOT_KILL_MAIN_THREAD)
 endif()
-
 if(USE_COMPONENT_LOG_SEVERITY)
-  add_definitions(-DENABLE_USE_COMPONENT_LOG_SEVERITY)
+  add_definitions(-DUSE_COMPONENT_LOG_SEVERITY)
+endif()
+if(ENABLE_CALL_WATCHDOG_DIRECTLY)
+  add_definitions(-DCALL_WATCHDOG_DIRECTLY)
 endif()
 
 include_directories(${EBF_INCLUDES} ${DEFAULT_INLUDE_DIRS} "./src")

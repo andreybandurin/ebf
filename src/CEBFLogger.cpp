@@ -51,15 +51,15 @@ static_assert(sizeof(IEBFLogger::StrEEBFLogChannel) /
                   EEBFLogChannelMax + 1,
               "IEBFLogger::StrEEBFLogChannel & EEBFLogChannel size mismatch");
 
-#define EBF_LOG_INTERNAL_COMPONENT_CHECK_MACRO(comp)             \
-    if (0 == strcmp(comp, EBF_COMPONENT)) {                      \
-        lock_guard<mutex> lock(mComponentSeverityMtx); \
-        (void)lock;                                              \
-                                                                 \
-        if (mComponentSeverity.find(string(comp)) !=        \
-            mComponentSeverity.end()) {                          \
-            severity = mComponentSeverity[aComponent];           \
-        }                                                        \
+#define EBF_LOG_COMPONENT_CHECK_MACRO(comp)                             \
+    {                                                                   \
+        lock_guard<mutex> lockComponentSeverity(mComponentSeverityMtx); \
+        (void)lockComponentSeverity;                                    \
+                                                                        \
+        auto it = mComponentSeverity.find(string(comp); \
+        if (it != mComponentSeverity.end()) {                \
+            severity = it->second; \
+        }                                                               \
     }
 
 #define EBF_LOG_INTERNAL_PARAMS_UNPACK_MACRO(S, F)                           \

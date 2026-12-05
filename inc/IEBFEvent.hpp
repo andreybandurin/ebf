@@ -23,32 +23,38 @@
 
 #include "EBFGeneral.hpp"
 
-class IEBFEventConsumer;
+class IEBFEvent;
+
+class IEBFEventConsumer {
+public:
+    IEBFEventConsumer(const char* aType) : mType(aType) {}
+    virtual ~IEBFEventConsumer() = default;
+
+    IEBFEventConsumer(IEBFEventConsumer const&) = default;
+    IEBFEventConsumer(IEBFEventConsumer&&) = default;
+    IEBFEventConsumer& operator=(IEBFEventConsumer const&) = default;
+    IEBFEventConsumer& operator=(IEBFEventConsumer&&) = default;
+
+    virtual void HandleEvent(const IEBFEvent&) = 0;
+
+    const std::string& Type() const { return mType; }
+
+protected:
+    std::string mType;
+};
 
 class IEBFEvent {
 protected:
     IEBFEvent(const char* aType) : mType(aType) {}
     IEBFEvent(const char* aType, const IEBFEventConsumer* aConsumer)
         : mType(aType), mConsumer(aConsumer) {}
-    virtual ~IEBFEvent() {}
+    virtual ~IEBFEvent() = default;
 
 public:
     IEBFEvent(const IEBFEvent&) = default;
     IEBFEvent(IEBFEvent&&) = default;
-    IEBFEvent& operator=(const IEBFEvent& aInstance) {
-        if (&aInstance != this) {
-            mType = aInstance.mType;
-            mConsumer = aInstance.mConsumer;
-        }
-        return *this;
-    }
-    IEBFEvent& operator=(IEBFEvent&& aInstance) {
-        if (&aInstance != this) {
-            mType = aInstance.mType;
-            mConsumer = aInstance.mConsumer;
-        }
-        return *this;
-    }
+    IEBFEvent& operator=(const IEBFEvent&) = default;
+    IEBFEvent& operator=(IEBFEvent&&) = default;
 
     virtual std::shared_ptr<IEBFEvent> Clone() const = 0;
 

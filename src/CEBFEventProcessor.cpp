@@ -21,7 +21,6 @@
 
 #include "CEBFEventProcessor.hpp"
 #include "CEBFLogger.hpp"
-#include "IEBFConsumer.hpp"
 #include "IEBFEvent.hpp"
 #include "IEBFramework.hpp"
 

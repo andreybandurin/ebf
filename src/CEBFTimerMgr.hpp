@@ -25,28 +25,26 @@
 #include <mutex>
 #include <thread>
 
+#include "CEBFTimer.hpp"
 #include "EBFGeneral.hpp"
 
-#include "CEBFTimer.hpp"
-
-class IEBFramework;
+class CEBFramework;
 class IEBFTimerEventConsumer;
 
 class CEBFTimerMgr {
 public:
-    CEBFTimerMgr(IEBFramework& aEBF);
+    CEBFTimerMgr(CEBFramework& aEBF);
     virtual ~CEBFTimerMgr();
 
-    CEBFTimerMgr(const CEBFTimerMgr&);
-    CEBFTimerMgr(CEBFTimerMgr&&);
+    CEBFTimerMgr(const CEBFTimerMgr&) = delete;
+    CEBFTimerMgr(CEBFTimerMgr&&) = delete;
     CEBFTimerMgr& operator=(const CEBFTimerMgr&) = delete;
     CEBFTimerMgr& operator=(CEBFTimerMgr&&) = delete;
 
     EEBFResult Init();
     EEBFResult StartTimer(const char* aName, uint32_t aTimeoutMs,
-                          uint32_t aRepeat, IEBFTimerEventConsumer* aConsumer);
+                          uint32_t aRepeat);
     EEBFResult StopTimer(const char* aName);
-    EEBFResult StopTimer(IEBFTimerEventConsumer* aConsumer);
 
 protected:
     static void exec(CEBFTimerMgr* aThis);
@@ -54,7 +52,7 @@ protected:
     void checkAndSendEvent();
 
 protected:
-    IEBFramework& mEBF;
+    CEBFramework& mEBF;
     std::atomic_bool mQuit;
     std::shared_ptr<std::thread> mThread;
 

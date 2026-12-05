@@ -44,25 +44,31 @@ public:
     EEBFResult Abort() override;
     EEBFResult Exit() override;
 
-    /*
-     * Loggers management
-     */
     const IEBFLogger& Logger() const override { return *mLogger; }
+    IEBFLogger& Logger() override { return *mLogger; }
+
+    EEBFResult SubscribeConsumer(IEBFEventConsumer* aConsumer) override;
+    EEBFResult UnsubscribeConsumer(IEBFEventConsumer* aConsumer) override;
 
     /*
      * Events
      */
     void SendEvent(const IEBFEvent& aEvent) override;
+    void SendEvent(EEBFServiceEvent aCommand);
 
     EEBFResult StartTimer(const char* aName, uint32_t aTimeoutMs,
-                          uint32_t aRepeat,
-                          IEBFTimerEventConsumer* aConsumer) override;
+                          uint32_t aRepeat) override;
     EEBFResult StopTimer(const char* aName) override;
-    EEBFResult StopTimer(IEBFTimerEventConsumer* aConsumer) override;
+
+    EEBFResult SubscribeTimerConsumer(
+        IEBFTimerEventConsumer* aConsumer) override;
+    EEBFResult UnsubscribeTimerConsumer(
+        IEBFTimerEventConsumer* aConsumer) override;
+
+    void NotifyTimerExpired(const std::string& aName);
 
 protected:
     EEBFResult init() override;
-    void SendEvent(EEBFServiceEvent aCommand);
 
     enum EFWState {
         EFWStateIdle = 0,

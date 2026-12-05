@@ -32,7 +32,7 @@ class CEBFLogger : public IEBFLogger {
 public:
     CEBFLogger(EEBFLogSeverity aDefaultSeverity = EEBFLogSeverityInfo)
         : mDefaultSeverity(aDefaultSeverity) {}
-    virtual ~CEBFLogger() {}
+    virtual ~CEBFLogger() = default;
 
 public:
     EEBFResult Init() override;

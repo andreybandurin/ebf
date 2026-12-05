@@ -28,40 +28,18 @@ class IEBFTimerEventConsumer;
 
 class CEBFTimer {
 public:
-    CEBFTimer(const char* aName, uint32_t aTimeoutMs, uint32_t aRepeat,
-              IEBFTimerEventConsumer* aConsumer)
+    CEBFTimer(const char* aName, uint32_t aTimeoutMs, uint32_t aRepeat)
         : mName(aName)
-        , mConsumer(aConsumer)
         , mTimeoutMs(aTimeoutMs)
         , mRepeat(aRepeat)
         , mEndTime(std::chrono::system_clock::now() +
                    std::chrono::milliseconds(aTimeoutMs)) {}
-    virtual ~CEBFTimer() {}
+    virtual ~CEBFTimer() = default;
 
     CEBFTimer(const CEBFTimer&) = default;
     CEBFTimer(CEBFTimer&&) = default;
-    CEBFTimer& operator=(const CEBFTimer& aInstance) {
-        if (&aInstance != this) {
-            mName = aInstance.mName;
-            mConsumer = aInstance.mConsumer;
-            mTimeoutMs = aInstance.mTimeoutMs;
-            mRepeat = aInstance.mRepeat;
-            mEndTime = aInstance.mEndTime;
-        }
-
-        return *this;
-    }
-    CEBFTimer& operator=(CEBFTimer&& aInstance) {
-        if (&aInstance != this) {
-            mName = std::move(aInstance.mName);
-            mConsumer = std::move(aInstance.mConsumer);
-            mTimeoutMs = std::move(aInstance.mTimeoutMs);
-            mRepeat = std::move(aInstance.mRepeat);
-            mEndTime = std::move(aInstance.mEndTime);
-        }
-
-        return *this;
-    }
+    CEBFTimer& operator=(const CEBFTimer& aInstance) = default;
+    CEBFTimer& operator=(CEBFTimer&& aInstance) = default;
 
     void Complete() {
         if (mRepeat > 0) {
@@ -71,18 +49,13 @@ public:
         }
     }
 
-    bool operator==(CEBFTimer const& aInstance) const {
-        return mName == aInstance.mName && mConsumer == aInstance.mConsumer;
+    bool operator==(const CEBFTimer& aInstance) const {
+        return mName == aInstance.mName;
     }
-    static bool IsEqual(CEBFTimer const& aTimer, const std::string& aName,
-                        const IEBFTimerEventConsumer* aConsumer) {
-        return aTimer.mName == aName && aTimer.mConsumer == aConsumer;
-    }
-
+    bool operator==(const std::string& aName) const { return mName == aName; }
     bool IsActive() const { return (mRepeat > 0); }
 
     const std::string& Name() const { return mName; }
-    IEBFTimerEventConsumer const* Consumer() const { return mConsumer; }
     uint32_t Timeout() const { return mTimeoutMs; }
     uint32_t Repeat() const { return mRepeat; }
     std::chrono::time_point<std::chrono::system_clock> EndTime() const {
@@ -98,9 +71,8 @@ public:
 
 protected:
     std::string mName;
-    IEBFTimerEventConsumer* mConsumer;
-    uint32_t mTimeoutMs;
-    uint32_t mRepeat;
+    uint32_t mTimeoutMs = 0;
+    uint32_t mRepeat = 0;
     std::chrono::time_point<std::chrono::system_clock> mEndTime;
 };
 

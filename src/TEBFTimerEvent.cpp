@@ -1,5 +1,5 @@
 /******************************************************************************
- * IEBFConsumer.hpp - Abstract interface for EBF events consumer
+ * TEBFTimerEvent.cpp - Timer events classes implemenation
  * Copyright (C) 2026 Andrey Bandurin <Andrey.Bandurin@gmail.com>
  *
  * This program is free software: you can redistribute it and/or modify
@@ -16,25 +16,20 @@
  * along with this program.  If not, see <https://gnu.org>.
  *****************************************************************************/
 
-#ifndef IEBFCONSUMER_HPP_
-#define IEBFCONSUMER_HPP_
+#include "TEBFTimerEvent.hpp"
 
-#include <memory>
+void IEBFTimerEventConsumer::HandleEvent(const IEBFEvent& aEvent) {
+    try {
+        if (!aEvent.Consumer() || aEvent.Consumer() == this) {
+            HandleEvent(dynamic_cast<const IEBFTimerEvent&>(aEvent));
+        }
+    } catch (...) {}
+}
 
-class IEBFEvent;
-
-class IEBFEventConsumer {
-public:
-    IEBFEventConsumer() {}
-    virtual ~IEBFEventConsumer() {}
-
-    IEBFEventConsumer(IEBFEventConsumer const&) = default;
-    IEBFEventConsumer(IEBFEventConsumer&&) = default;
-    IEBFEventConsumer& operator=(IEBFEventConsumer const&) { return *this; }
-    IEBFEventConsumer& operator=(IEBFEventConsumer&&) { return *this; }
-
-    virtual void HandleEvent(const IEBFEvent&) = 0;
-    virtual const std::string& Type() const = 0;
-};
-
-#endif /* IEBFCONSUMER_HPP_ */
+void IEBFTimerExpiredEventConsumer::HandleEvent(const IEBFTimerEvent& aEvent) {
+    try {
+        if (!aEvent.Consumer() || aEvent.Consumer() == this) {
+            HandleEvent(dynamic_cast<const IEBFTimerExpiredEvent&>(aEvent));
+        }
+    } catch (...) {}
+}

@@ -1,29 +1,47 @@
+/******************************************************************************
+ * TEBFTimerEvent.hpp - Timer events template classes & macros
+ * Copyright (C) 2026 Andrey Bandurin <Andrey.Bandurin@gmail.com>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://gnu.org>.
+ *****************************************************************************/
+
 #ifndef TEBFTIMEREVENT_HPP
 #define TEBFTIMEREVENT_HPP
 
-#include "IEBFConsumer.hpp"
 #include "TEBFEvent.hpp"
 
 class IEBFTimerEvent;
+class IEBFTimerExpiredEvent;
+
 class IEBFTimerEventConsumer : public IEBFEventConsumer {
 public:
-    IEBFTimerEventConsumer() = default;
+    IEBFTimerEventConsumer(const char* aType, const char* aName)
+        : IEBFEventConsumer(aType), mName(aName) {}
     virtual ~IEBFTimerEventConsumer() = default;
 
-    IEBFTimerEventConsumer(IEBFTimerEventConsumer const&) = default;
+    IEBFTimerEventConsumer(const IEBFTimerEventConsumer&) = default;
     IEBFTimerEventConsumer(IEBFTimerEventConsumer&&) = default;
-    IEBFTimerEventConsumer& operator=(IEBFTimerEventConsumer const&) = default;
+    IEBFTimerEventConsumer& operator=(const IEBFTimerEventConsumer&) = default;
     IEBFTimerEventConsumer& operator=(IEBFTimerEventConsumer&&) = default;
 
-    void HandleEvent(const IEBFEvent& aEvent) final {
-        try {
-            if (!aEvent.Consumer() || aEvent.Consumer() == this) {
-                HandleEvent(dynamic_cast<const IEBFTimerEvent&>(aEvent));
-            }
-        } catch (...) {}
-    }
+    void HandleEvent(const IEBFEvent& aEvent) final;
     virtual void HandleEvent(const IEBFTimerEvent&) = 0;
-    virtual const std::string& Name() const = 0;
+
+    std::string const& Name() const { return mName; }
+
+protected:
+    std::string mName;
 };
 
 class IEBFTimerEvent : public IEBFEvent {
@@ -31,175 +49,169 @@ public:
     IEBFTimerEvent(const char* aType, const std::string& aName)
         : IEBFEvent(aType), mName(aName) {}
     IEBFTimerEvent(const char* aType, const std::string& aName,
-                   const IEBFEventConsumer* aConsumer)
+                   const IEBFTimerEventConsumer* aConsumer)
         : IEBFEvent(aType, aConsumer), mName(aName) {}
+    virtual ~IEBFTimerEvent() = default;
+
     IEBFTimerEvent(const IEBFTimerEvent&) = default;
     IEBFTimerEvent(IEBFTimerEvent&&) = default;
-    IEBFTimerEvent& operator=(const IEBFTimerEvent& aInstance) {
-        if (&aInstance != this) {
-            IEBFEvent::operator=(aInstance);
-            mName = aInstance.mName;
-        }
-        return *this;
-    }
-    IEBFTimerEvent& operator=(IEBFTimerEvent&& aInstance) {
-        if (&aInstance != this) {
-            IEBFEvent::operator=(aInstance);
-            mName = std::move(aInstance.mName);
-        }
-        return *this;
-    }
-    virtual ~CEBFTimerExpiredEvent() = default;
+    IEBFTimerEvent& operator=(const IEBFTimerEvent&) = default;
+    IEBFTimerEvent& operator=(IEBFTimerEvent&&) = default;
 
-public:
     std::string const& Name() const { return mName; }
 
 protected:
     std::string mName;
 };
 
-class CEBFTimerExpiredEvent : public IEBFEvent {
+class IEBFTimerExpiredEventConsumer : public IEBFTimerEventConsumer {
 public:
-    CEBFTimerExpiredEvent(const char* aType, const std::string& aName)
-        : IEBFEvent(aType), mName(aName) {}
-    CEBFTimerExpiredEvent(const char* aType, const std::string& aName,
-                          const IEBFTimerEventConsumer* aConsumer)
-        : IEBFTimerEvent(aType, aConsumer), mName(aName) {}
-    CEBFTimerExpiredEvent(const CEBFTimerExpiredEvent&) = default;
-    CEBFTimerExpiredEvent(CEBFTimerExpiredEvent&&) = default;
-    CEBFTimerExpiredEvent& operator=(const CEBFTimerExpiredEvent& aInstance) {
-        if (&aInstance != this) {
-            IEBFEvent::operator=(aInstance);
-            mName = aInstance.mName;
-        }
-        return *this;
-    }
-    CEBFTimerExpiredEvent& operator=(CEBFTimerExpiredEvent&& aInstance) {
-        if (&aInstance != this) {
-            IEBFEvent::operator=(aInstance);
-            mName = std::move(aInstance.mName);
-        }
-        return *this;
-    }
-    virtual ~CEBFTimerExpiredEvent() {}
+    IEBFTimerExpiredEventConsumer(const char* aType, const char* aName)
+        : IEBFTimerEventConsumer(aType, aName) {}
+    virtual ~IEBFTimerExpiredEventConsumer() = default;
 
-public:
-    std::string const& Name() const { return mName; }
-
-protected:
-    std::string mName;
-};
-
-class IEBFTimerEventConsumer : public IEBFEventConsumer {
-protected:
-    IEBFTimerEventConsumer(const char* aType) : mType(aType) {}
-
-public:
-    IEBFTimerEventConsumer() : mType("CEBFTimerExpiredEvent") {}
-    virtual ~IEBFTimerEventConsumer() {}
-    IEBFTimerEventConsumer(const IEBFTimerEventConsumer&) = default;
-    IEBFTimerEventConsumer(IEBFTimerEventConsumer&&) = default;
-    IEBFTimerEventConsumer& operator=(const IEBFTimerEventConsumer& aInstance) {
-        if (&aInstance != this) {
-            IEBFEventConsumer::operator=(*this);
-        }
-        return *this;
-    }
-    IEBFTimerEventConsumer& operator=(IEBFTimerEventConsumer&& aInstance) {
-        if (&aInstance != this) {
-            IEBFEventConsumer::operator=(*this);
-        }
-        return *this;
-    }
-    void HandleEvent(const IEBFEvent& aEvent) final {
-        try {
-            if (!aEvent.Consumer() || aEvent.Consumer() == this) {
-                HandleEvent(
-                    dynamic_cast<const IEBFTimerEventConsumer&>(aEvent));
-            }
-        } catch (...) {}
-    }
-    virtual void HandleEvent(const IEBFTimerEvent&) = 0;
-    std::string const& Type() const override { return mType; }
-
-private:
-    const std::string mType;
-};
-
-class IEBFTimerExpiredEventConsumer : public IEBFEventConsumer {
-protected:
-    IEBFTimerExpiredEventConsumer(const char* aType) : mType(aType) {}
-
-public:
-    IEBFTimerExpiredEventConsumer() : mType("CEBFTimerExpiredEvent") {}
-    virtual ~IEBFTimerExpiredEventConsumer() {}
     IEBFTimerExpiredEventConsumer(const IEBFTimerExpiredEventConsumer&) =
         default;
     IEBFTimerExpiredEventConsumer(IEBFTimerExpiredEventConsumer&&) = default;
     IEBFTimerExpiredEventConsumer& operator=(
-        const IEBFTimerExpiredEventConsumer& aInstance) {
-        if (&aInstance != this) {
-            IEBFEventConsumer::operator=(*this);
-        }
-        return *this;
-    }
-    IEBFTimerExpiredEventConsumer& operator=(
-        IEBFTimerExpiredEventConsumer&& aInstance) {
-        if (&aInstance != this) {
-            IEBFEventConsumer::operator=(*this);
-        }
-        return *this;
-    }
-    void HandleEvent(const IEBFEvent& aEvent) final {
-        try {
-            if (!aEvent.Consumer() || aEvent.Consumer() == this) {
-                HandleEvent(dynamic_cast<const CEBFTimerExpiredEvent&>(aEvent));
-            }
-        } catch (...) {}
-    }
-    virtual void HandleEvent(const CEBFTimerExpiredEvent&) = 0;
-    std::string const& Type() const override { return mType; }
+        const IEBFTimerExpiredEventConsumer&) = default;
+    IEBFTimerExpiredEventConsumer& operator=(IEBFTimerExpiredEventConsumer&&) =
+        default;
 
-private:
-    const std::string mType;
+    void HandleEvent(const IEBFTimerEvent& aEvent) final;
+    virtual void HandleEvent(const IEBFTimerExpiredEvent&) = 0;
+};
+
+class IEBFTimerExpiredEvent : public IEBFTimerEvent {
+    // For derived types only
+protected:
+    IEBFTimerExpiredEvent(const char* aType, const std::string& aName)
+        : IEBFTimerEvent(aType, aName) {}
+    IEBFTimerExpiredEvent(const char* aType, const std::string& aName,
+                          const IEBFTimerExpiredEventConsumer* aConsumer)
+        : IEBFTimerEvent(aType, aName, aConsumer) {}
+    virtual ~IEBFTimerExpiredEvent() = default;
+
+    IEBFTimerExpiredEvent(const IEBFTimerExpiredEvent&) = default;
+    IEBFTimerExpiredEvent(IEBFTimerExpiredEvent&&) = default;
+    IEBFTimerExpiredEvent& operator=(const IEBFTimerExpiredEvent&) = default;
+    IEBFTimerExpiredEvent& operator=(IEBFTimerExpiredEvent&&) = default;
 };
 
 template <typename T>
-class TEBFTimerExpiredDataEvent : public CEBFTimerExpiredEvent {
+class TEBFTimerExpiredDataEvent : public IEBFTimerExpiredEvent {
 public:
     TEBFTimerExpiredDataEvent(const char* aType, const std::string& aName,
                               const T& aData)
-        : CEBFTimerExpiredEvent(aType, aName), mData(aData) {}
+        : IEBFTimerExpiredEvent(aType, aName), mData(aData) {}
     TEBFTimerExpiredDataEvent(const char* aType, const std::string& aName,
                               const T& aData,
                               const IEBFTimerExpiredEventConsumer* aConsumer)
-        : CEBFTimerExpiredEvent(aType, aConsumer, aName), mData(aData) {}
+        : IEBFTimerExpiredEvent(aType, aName, aConsumer), mData(aData) {}
+    virtual ~TEBFTimerExpiredDataEvent() = default;
+
     TEBFTimerExpiredDataEvent(const TEBFTimerExpiredDataEvent&) = default;
     TEBFTimerExpiredDataEvent(TEBFTimerExpiredDataEvent&&) = default;
-    TEBFTimerExpiredDataEvent& operator=(
-        const TEBFTimerExpiredDataEvent& aInstance) {
-        if (&aInstance != this) {
-            CEBFTimerExpiredEvent::operator=(aInstance);
-            mData = aInstance.mData;
-        }
-        return *this;
-    }
-    TEBFTimerExpiredDataEvent& operator=(
-        TEBFTimerExpiredDataEvent&& aInstance) {
-        if (&aInstance != this) {
-            CEBFTimerExpiredEvent::operator=(aInstance);
-            mData = std::move(aInstance.mData);
-        }
-        return *this;
-    }
-    virtual ~TEBFTimerExpiredDataEvent() {}
+    TEBFTimerExpiredDataEvent& operator=(const TEBFTimerExpiredDataEvent&) =
+        default;
+    TEBFTimerExpiredDataEvent& operator=(TEBFTimerExpiredDataEvent&&) = default;
 
-public:
     T& Data() { return mData; }
     T const& Data() const { return mData; }
 
 protected:
     T mData;
 };
+
+#define EBF_DECLARE_TIMER_EXPIRED_EVENT(EVENT, CONSUMER)                     \
+    class CONSUMER;                                                          \
+    class EVENT : public IEBFTimerExpiredEvent {                             \
+    public:                                                                  \
+        EVENT(const std::string& aName)                                      \
+            : IEBFTimerExpiredEvent(#EVENT, aName) {}                        \
+        EVENT(const std::string& aName, const CONSUMER* aConsumer);          \
+        virtual ~EVENT() = default;                                          \
+                                                                             \
+        EVENT(const EVENT&) = default;                                       \
+        EVENT(EVENT&&) = default;                                            \
+        EVENT& operator=(const EVENT& aInstance) = default;                  \
+        EVENT& operator=(EVENT&& aInstance) = default;                       \
+                                                                             \
+        std::shared_ptr<IEBFEvent> Clone() const override {                  \
+            return std::make_shared<EVENT>(*this);                           \
+        }                                                                    \
+    };                                                                       \
+                                                                             \
+    class CONSUMER : public IEBFTimerExpiredEventConsumer {                  \
+    public:                                                                  \
+        CONSUMER(const char* aName)                                          \
+            : IEBFTimerExpiredEventConsumer(#EVENT, aName) {}                \
+        virtual ~CONSUMER() {}                                               \
+                                                                             \
+        CONSUMER(const CONSUMER& aInstance) = default;                       \
+        CONSUMER(CONSUMER&& aInstance) = default;                            \
+        CONSUMER& operator=(const CONSUMER&) = default;                      \
+        CONSUMER& operator=(CONSUMER&&) = default;                           \
+                                                                             \
+        void HandleEvent(const IEBFTimerExpiredEvent& aEvent) final {        \
+            try {                                                            \
+                if (!aEvent.Consumer() || aEvent.Consumer() == this) {       \
+                    HandleEvent(dynamic_cast<const EVENT&>(aEvent));         \
+                }                                                            \
+            } catch (...) {}                                                 \
+        }                                                                    \
+        virtual void HandleEvent(const EVENT&) = 0;                          \
+    };                                                                       \
+                                                                             \
+    inline EVENT::EVENT(const std::string& aName, const CONSUMER* aConsumer) \
+        : IEBFTimerExpiredEvent(#EVENT, aName, aConsumer) {}
+
+#define EBF_DECLARE_DATA_TIMER_EXPIRED_EVENT(EVENT, CONSUMER, DATA)    \
+    class CONSUMER;                                                    \
+    class EVENT : public TEBFTimerExpiredDataEvent<DATA> {             \
+    public:                                                            \
+        EVENT(const std::string& aName, const DATA& aData)             \
+            : TEBFTimerExpiredDataEvent<DATA>(#EVENT, aName, aData) {} \
+        EVENT(const std::string& aName, const DATA& aData,             \
+              const CONSUMER* aConsumer);                              \
+        virtual ~EVENT() = default;                                    \
+                                                                       \
+        EVENT(const EVENT&) = default;                                 \
+        EVENT(EVENT&&) = default;                                      \
+        EVENT& operator=(const EVENT& aInstance) = default;            \
+        EVENT& operator=(EVENT&& aInstance) = default;                 \
+                                                                       \
+        std::shared_ptr<IEBFEvent> Clone() const override {            \
+            return std::make_shared<EVENT>(*this);                     \
+        }                                                              \
+    };                                                                 \
+                                                                       \
+    class CONSUMER : public IEBFTimerExpiredEventConsumer {            \
+    public:                                                            \
+        CONSUMER(const char* aName)                                    \
+            : IEBFTimerExpiredEventConsumer(#EVENT, aName) {}          \
+        virtual ~CONSUMER() {}                                         \
+                                                                       \
+        CONSUMER(const CONSUMER& aInstance) = default;                 \
+        CONSUMER(CONSUMER&& aInstance) = default;                      \
+        CONSUMER& operator=(const CONSUMER&) = default;                \
+        CONSUMER& operator=(CONSUMER&&) = default;                     \
+                                                                       \
+        void HandleEvent(const IEBFTimerExpiredEvent& aEvent) final {  \
+            try {                                                      \
+                if (!aEvent.Consumer() || aEvent.Consumer() == this) { \
+                    HandleEvent(dynamic_cast<const EVENT&>(aEvent));   \
+                }                                                      \
+            } catch (...) {}                                           \
+        }                                                              \
+        virtual void HandleEvent(const EVENT&) = 0;                    \
+    };                                                                 \
+                                                                       \
+    inline EVENT::EVENT(const std::string& aName, const DATA& aData,   \
+                        const CONSUMER* aConsumer)                     \
+        : TEBFTimerExpiredDataEvent<DATA>(#EVENT, aName, aData, aConsumer) {}
+
+EBF_DECLARE_TIMER_EXPIRED_EVENT(CEBFTimerExpiredEvent,
+                                CEBFTimerExpiredEventConsumer)
 
 #endif  // TEBFTIMEREVENT_HPP

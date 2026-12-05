@@ -37,21 +37,31 @@ namespace std {
 typedef HANDLE native_handle_type;
 }
 #else
-namespace std {
-typedef void* native_handle_type;
-}
+#error "Unsupported operating system"
 #endif
 
-#include "CEBFServiceEvent.hpp"
 #include "EBFGeneral.hpp"
+#include "TEBFTimerEvent.hpp"
 
 class CEBFramework;
 class CEBFWatchdog;
+class CEBFServiceEvent;
+class IEBFTimerExpiredEvent;
 
+#ifdef CALL_WATCHDOG_DIRECTLY
+EBF_DECLARE_TIMER_EXPIRED_EVENT(CEBFWDTimerExpiredEvent,
+                                CEBFWDTimerExpiredEventConsumer)
+class CEBFWatcher : public CEBFWDTimerExpiredEventConsumer {
+#else
 class CEBFWatcher {
+#endif
 public:
-    CEBFWatcher(const std::string& aName, uint32_t aTimeoutMs)
-        : mName(aName), mTimeoutMs(aTimeoutMs), mIsWatched(false) {}
+    CEBFWatcher(CEBFWatchdog& aWatchdog, const std::string& aName,
+                uint32_t aTimeoutMs)
+        : mWatchdog(aWatchdog)
+        , mName(aName)
+        , mTimeoutMs(aTimeoutMs)
+        , mIsWatched(false) {}
     virtual ~CEBFWatcher() { AbortWatchedThread(); }
 
     CEBFWatcher(const CEBFWatcher&) = delete;
@@ -60,8 +70,8 @@ public:
     CEBFWatcher& operator=(CEBFWatcher&& aInstance) = delete;
 
     bool operator==(const std::string& aName) const { return mName == aName; }
-    bool operator==(const CEBFTimoutExpiredEvent& aEvent) const {
-        return *this == aEvent.Data();
+    bool operator==(const IEBFTimerExpiredEvent& aEvent) const {
+        return operator==(aEvent.Name());
     }
 
     void WatchMe() {
@@ -85,19 +95,24 @@ public:
         }
     }
 
+#ifdef CALL_WATCHDOG_DIRECTLY
+    void HandleEvent(const CEBFWDTimerExpiredEvent& aEvent) override;
+#endif
+
 protected:
     /* Platform-dependent */
     std::native_handle_type getNativeHandle();
     void killWatchedThread();
 
 protected:
+    CEBFWatchdog& mWatchdog;
     std::string mName;
     uint32_t mTimeoutMs = EBF_NO_WATCHDOG;
     std::atomic_bool mIsWatched;
     std::native_handle_type mWatchedThread = 0;
 };
 
-class CEBFWatchdog : public IEBFTimerExpiredEventConsumer {
+class CEBFWatchdog {
 public:
     CEBFWatchdog(CEBFramework& aEBF, uint32_t aDefaultTimeoutMs);
     virtual ~CEBFWatchdog();
@@ -112,7 +127,7 @@ public:
     virtual EEBFResult WatchMe(uint32_t aTimeoutMs);
     virtual EEBFResult CoolDown();
 
-    void HandleEvent(const CEBFTimoutExpiredEvent& aEvent) override;
+    void HandleTimerExpired(const std::string& aName);
 
 protected:
     enum EWDState {

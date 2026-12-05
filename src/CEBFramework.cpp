@@ -110,8 +110,8 @@ EEBFResult CEBFramework::init() {
     return ret;
 }
 
-void CEBFramework::SendEvent(EEBFServiceEvent aCommand) {
-    SendEvent(CEBFServiceEvent{aCommand});
+void CEBFramework::sendEvent(EEBFServiceEvent aCommand) {
+    sendEvent(CEBFServiceEvent{aCommand});
 }
 
 EEBFResult CEBFramework::Run() {
@@ -282,7 +282,7 @@ EEBFResult CEBFramework::Exit() {
 
     if (EFWStateIdle == mState || EFWStateRunnng == mState ||
         EFWStatePaused == mState) {
-        SendEvent(EEBFServiceEventCmdExit);
+        sendEvent(EEBFServiceEventCmdExit);
     } else {
         ret = EEBFResInvalidState;
     }
@@ -295,21 +295,16 @@ EEBFResult CEBFramework::Exit() {
     return ret;
 }
 
-void CEBFramework::SendEvent(const IEBFEvent& aEvent) {
+void CEBFramework::sendEvent(const IEBFEvent& aEvent) {
     mEventProcessor->SendEvent(aEvent);
     mEventCvr.notify_one();
 }
 
 EEBFResult CEBFramework::StartTimer(const char* aName, uint32_t aTimeoutMs,
-                                    uint32_t aRepeat,
-                                    IEBFTimerEventConsumer* aConsumer) {
-    return mTimerMgr->StartTimer(aName, aTimeoutMs, aRepeat, aConsumer);
+                                    uint32_t aRepeat) {
+    return mTimerMgr->StartTimer(aName, aTimeoutMs, aRepeat);
 }
 
 EEBFResult CEBFramework::StopTimer(const char* aName) {
     return mTimerMgr->StopTimer(aName);
-}
-
-EEBFResult CEBFramework::StopTimer(IEBFTimerEventConsumer* aConsumer) {
-    return mTimerMgr->StopTimer(aConsumer);
 }
