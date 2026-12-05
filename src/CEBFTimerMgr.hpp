@@ -34,8 +34,13 @@ class IEBFTimerEventConsumer;
 
 class CEBFTimerMgr {
 public:
-    explicit CEBFTimerMgr(IEBFramework& aParent);
+    CEBFTimerMgr(IEBFramework& aEBF);
     virtual ~CEBFTimerMgr();
+
+    CEBFTimerMgr(const CEBFTimerMgr&);
+    CEBFTimerMgr(CEBFTimerMgr&&);
+    CEBFTimerMgr& operator=(const CEBFTimerMgr&) = delete;
+    CEBFTimerMgr& operator=(CEBFTimerMgr&&) = delete;
 
     EEBFResult Init();
     EEBFResult StartTimer(const char* aName, uint32_t aTimeoutMs,
@@ -44,32 +49,21 @@ public:
     EEBFResult StopTimer(IEBFTimerEventConsumer* aConsumer);
 
 protected:
-    CEBFTimerMgr(CEBFTimerMgr const&);
-    CEBFTimerMgr& operator=(CEBFTimerMgr const&) = delete;
-
-    enum ETMState {
-        ETMStateNotInitialized = 0,
-        ETMStateIdle,
-        ETMStateChecking,
-        ETMStateActive,
-        ETMStateClosing,
-        ETMStateMax
-    };
-
     static void exec(CEBFTimerMgr* aThis);
-
-    void checkAndStartIfAny();
+    void notify();
     void checkAndSendEvent();
 
 protected:
     IEBFramework& mEBF;
-    std::atomic<ETMState> mState;
-    static char const* StrETMState[];
-    std::list<CEBFTimer> mTimerVector;
-    std::thread* mThread;
-    std::mutex mListMutex;
-    std::mutex mMutex;
-    std::condition_variable mCondVar;
+    std::atomic_bool mQuit;
+    std::shared_ptr<std::thread> mThread;
+
+    std::list<CEBFTimer> mTimerList;
+    std::mutex mTimerListMtx;
+
+    std::mutex mSleepMtx;
+    std::condition_variable mSleepVar;
+    bool mSleep = false;
 };
 
 #endif /* EBF_SRC_CEBFTIMERMGR_HPP_ */

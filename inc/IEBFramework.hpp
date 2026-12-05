@@ -38,9 +38,9 @@ class IEBFLogger;
 class IEBFramework {
 protected:
     IEBFramework(uint32_t aMainloopTimeoutMs, uint32_t aWatchdogTimeoutMs)
-        : mEBF(*this),
-          mMainloopTimeoutMs(aMainloopTimeoutMs),
-          mWatchdogTimeoutMs(aWatchdogTimeoutMs) {}
+        : mEBF(*this)
+        , mMainloopTimeoutMs(aMainloopTimeoutMs)
+        , mWatchdogTimeoutMs(aWatchdogTimeoutMs) {}
 
 public:
     IEBFramework(const IEBFramework&) = delete;
@@ -84,10 +84,16 @@ public:
      * Timers
      */
     virtual EEBFResult StartTimer(const char* aName, uint32_t aTimeoutMs,
-                                  uint32_t aRepeat,
-                                  IEBFTimerEventConsumer* aConsumer) = 0;
+                                  uint32_t aRepeat) = 0;
     virtual EEBFResult StopTimer(const char* aName) = 0;
-    virtual EEBFResult StopTimer(IEBFTimerEventConsumer* aConsumer) = 0;
+
+    /*
+     * Timer events consumers management
+     */
+    virtual EEBFResult SubscribeTimerConsumer(
+        IEBFTimerEventConsumer* aConsumer) = 0;
+    virtual EEBFResult UnsubscribeTimerConsumer(
+        IEBFTimerEventConsumer* aConsumer) = 0;
 
 protected:
     virtual EEBFResult init() = 0;

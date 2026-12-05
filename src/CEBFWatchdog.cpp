@@ -38,7 +38,7 @@ char const* CEBFWatchdog::StrEWDState[] = {"EWDStateNotInited", "EWDStateIdle",
                                            "EWDStateMax"};
 
 #ifdef __unix__
-std::native_handle_type CEBFWatcher::getNativeHandle() {
+native_handle_type CEBFWatcher::getNativeHandle() {
     return pthread_self();
 }
 
@@ -59,8 +59,8 @@ static void thread_exit_handler(int) {
     pthread_exit(0);
 }
 #elif defined(_WIN32) || defined(_WIN64)
-std::native_handle_type CEBFWatchedThread::getNativeHandle() {
-    return (std::native_handle_type)(intptr_t)GetThreadId(mWatchedThread);
+native_handle_type CEBFWatchedThread::getNativeHandle() {
+    return (native_handle_type)(intptr_t)GetThreadId(mWatchedThread);
 }
 
 void CEBFWatchedThread::killWatchedThread() {
@@ -71,19 +71,21 @@ void CEBFWatchedThread::killWatchedThread() {
 #endif
 
 CEBFWatchdog::CEBFWatchdog(CEBFramework& aEBF, uint32_t aDefaultTimeoutMs)
-    : mEBF(aEBF),
-      mState(EWDStateNotInited),
-      mDefaultTimeoutMs(aDefaultTimeoutMs),
-      mTimeoutMs(aDefaultTimeoutMs),
-      mSpuriousWakeup(true),
-      mStarted(false),
+    : mEBF(aEBF)
+    , mState(EWDStateNotInited)
+    , mDefaultTimeoutMs(aDefaultTimeoutMs)
+    , mTimeoutMs(aDefaultTimeoutMs)
+    , mSpuriousWakeup(true)
+    , mStarted(false)
+    ,
 #ifdef EBF_DO_NOT_KILL_MAIN_THREAD
-      mWorkThread(nullptr),
-      mWorkSpuriousWakeup(true),
+    mWorkThread(nullptr)
+    , mWorkSpuriousWakeup(true)
+    ,
 #endif
 #ifdef EBF_DO_NOT_KILL_MAIN_THREAD
 #endif
-      mIgnoreLogged(false) {
+    mIgnoreLogged(false) {
     EBF_TRACE_FUNC();
     static_assert(
         sizeof(StrEWDState) / sizeof(StrEWDState[0]) == EWDStateMax + 1,
@@ -110,7 +112,7 @@ EEBFResult CEBFWatchdog::Init() {
     EWDState old_state(mState);
 
     if (EWDStateNotInited == mState) {
-        std::unique_lock<std::mutex> lock(mStartedVarMtx);
+        unique_lock<mutex> lock(mStartedVarMtx);
 
         assert(!mWatchThread);
         mStarted = true;
@@ -156,7 +158,7 @@ EEBFResult CEBFWatchdog::WatchMe(uint32_t aTimeoutMs) {
 
         if (find_if(mWatherList))
             if (EWDStateIdle == mState) {
-                std::unique_lock<std::mutex> lock(mStartedVarMtx);
+                unique_lock<mutex> lock(mStartedVarMtx);
 
                 mTimeoutMs = aTimeoutMs;
                 mWatchedThread = getNativeHandle();
@@ -194,7 +196,7 @@ EEBFResult CEBFWatchdog::CoolDown() {
     } else {
 
         if (EWDStateWatch == mState) {
-            std::unique_lock<std::mutex> lock(mStartedVarMtx);
+            unique_lock<mutex> lock(mStartedVarMtx);
 
             EBF_LOG_DEBUG_NA("Trying to stop watching...");
 
@@ -233,9 +235,9 @@ void CEBFWatchdog::exec(CEBFWatchdog* aThis) {
             break;
         } else if (EWDStateWatch == aThis->mState) {
             uint32_t timeout = aThis->mTimeoutMs;
-            std::unique_lock<std::mutex> lock(aThis->mCondMutex);
+            unique_lock<mutex> lock(aThis->mCondMutex);
 
-            aThis->mStartTime = std::chrono::system_clock::now();
+            aThis->mStartTime = chrono::system_clock::now();
             aThis->EBF_LOG_DEBUG(
                 EBF_COMPONENT,
                 "CEBFWatchdog::%s, state: %s, start waiting for %d ms",
@@ -251,20 +253,20 @@ void CEBFWatchdog::exec(CEBFWatchdog* aThis) {
                 uint32_t elapsed = 0;
 
                 status = aThis->mCondVar.wait_for(
-                    lock, std::chrono::milliseconds(timeout));
+                    lock, chrono::milliseconds(timeout));
                 elapsed =
-                    std::chrono::duration_cast<std::chrono::milliseconds>(
-                        std::chrono::system_clock::now() - aThis->mStartTime)
+                    chrono::duration_cast<chrono::milliseconds>(
+                        chrono::system_clock::now() - aThis->mStartTime)
                         .count();
 
                 if (timeout <= elapsed) {
-                    status = std::cv_status::timeout;
+                    status = cv_status::timeout;
                 } else {
                     timeout -= elapsed;
                 }
             }
         } else if (EWDStateIdle == aThis->mState) {
-            std::unique_lock<std::mutex> lock(aThis->mCondMutex);
+            unique_lock<mutex> lock(aThis->mCondMutex);
 
             aThis->EBF_LOG_DEBUG(EBF_COMPONENT, "CEBFWatchdog::%s, state: %s",
                                  __FUNCTION__, StrEWDState[(int)aThis->mState]);
@@ -282,7 +284,7 @@ void CEBFWatchdog::exec(CEBFWatchdog* aThis) {
             assert(0);
         }
 
-        if (std::cv_status::no_timeout == status) {
+        if (cv_status::no_timeout == status) {
             aThis->handleCondVarNotify();
         } else {
             aThis->handleTimeoutExpired();
@@ -294,10 +296,10 @@ void CEBFWatchdog::exec(CEBFWatchdog* aThis) {
 void CEBFWatchdog::handleTimeoutExpired() {
     if (EWDStateWatch == mState) {
         if (mStartTime !=
-            std::chrono::time_point<std::chrono::system_clock>()) {
+            chrono::time_point<chrono::system_clock>()) {
             int32_t elapsed =
-                std::chrono::duration_cast<std::chrono::milliseconds>(
-                    std::chrono::system_clock::now() - mStartTime)
+                chrono::duration_cast<chrono::milliseconds>(
+                    chrono::system_clock::now() - mStartTime)
                     .count();
 
             EBF_LOG_ERROR(
@@ -334,14 +336,14 @@ void CEBFWatchdog::handleCondVarNotify() {
         mState = EWDStateWatch;
     } else if (EWDStateWatch == mState) {
         if (mStartTime !=
-            std::chrono::time_point<std::chrono::system_clock>()) {
+            chrono::time_point<chrono::system_clock>()) {
             EBF_LOG_DEBUG(
                 EBF_COMPONENT,
                 "CEBFWatchdog::%s: operation completed, elapsed time: %d ms, "
                 "state: %s => EWDStateIdle",
                 __FUNCTION__,
-                std::chrono::duration_cast<std::chrono::milliseconds>(
-                    std::chrono::system_clock::now() - mStartTime)
+                chrono::duration_cast<chrono::milliseconds>(
+                    chrono::system_clock::now() - mStartTime)
                     .count(),
                 StrEWDState[(int)mState]);
         } else {

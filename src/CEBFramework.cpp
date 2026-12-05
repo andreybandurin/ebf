@@ -27,7 +27,7 @@
 #include "CEBFramework.hpp"
 
 using namespace std;
-using namespace std::chrono;
+using namespace chrono;
 
 const char* EBF_COMPONENT = "EBF";
 
@@ -46,9 +46,9 @@ const char* CEBFramework::StrEFWState[] = {"EFWStateIdle", "EFWStateRunnng",
 CEBFramework::CEBFramework(uint32_t aMainloopTimeoutMs,
                            uint32_t aWatchdogTimeoutMs,
                            EEBFLogSeverity aDefaultSeverity)
-    : IEBFramework(aMainloopTimeoutMs, aWatchdogTimeoutMs),
-      mState(EFWStateIdle),
-      mDefaultSeverity(aDefaultSeverity) {
+    : IEBFramework(aMainloopTimeoutMs, aWatchdogTimeoutMs)
+    , mState(EFWStateIdle)
+    , mDefaultSeverity(aDefaultSeverity) {
     static_assert(
         sizeof(StrEEBFResult) / sizeof(StrEEBFResult[0]) == EEBFResMax + 1,
         "StrEEBFResult & EEBFResult size mismatch");
@@ -110,8 +110,8 @@ EEBFResult CEBFramework::init() {
     return ret;
 }
 
-void CEBFramework::SendEvent(EEBFServiceEvent command) {
-    SendEvent(CEBFServiceEvent(command));
+void CEBFramework::SendEvent(EEBFServiceEvent aCommand) {
+    SendEvent(CEBFServiceEvent{aCommand});
 }
 
 EEBFResult CEBFramework::Run() {

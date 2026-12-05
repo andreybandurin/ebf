@@ -30,13 +30,14 @@
 class CEBFLogChannelUART : public IEBFLogChannel {
 public:
     CEBFLogChannelUART(const std::string& aPortName, uint32_t aBaudRate)
-        : IEBFLogChannel(EEBFLogChannelUART),
-          mPortName(aPortName),
-          mBaudRate(aBaudRate),
+        : IEBFLogChannel(EEBFLogChannelUART)
+        , mPortName(aPortName)
+        , mBaudRate(aBaudRate)
+        ,
 #if defined(__WIN32) || defined(__WIN64)
-          mHandle(INVALID_HANDLE_VALUE)
+        mHandle(INVALID_HANDLE_VALUE)
 #elif defined(__unix__) || defined(__APPLE__)
-          mFd(-1)
+        mFd(-1)
 #endif
     {
     }

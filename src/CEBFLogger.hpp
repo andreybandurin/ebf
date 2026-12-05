@@ -99,9 +99,9 @@ class CEBFLogChannelFile : public IEBFLogChannel {
 public:
     CEBFLogChannelFile(const char* aFileName,
                        EEBFLogChannel aType = EEBFLogChannelFile)
-        : IEBFLogChannel(aType),
-          mFileName(aFileName),
-          mFile(new std::fstream) {}
+        : IEBFLogChannel(aType)
+        , mFileName(aFileName)
+        , mFile(new std::fstream) {}
     virtual ~CEBFLogChannelFile() {}
 
     const std::string& FileName() const { return mFileName; }
@@ -122,8 +122,8 @@ protected:
 class CEBFLogChannelCSVFile : public CEBFLogChannelFile {
 public:
     CEBFLogChannelCSVFile(const char* aFileName, char aSeparator)
-        : CEBFLogChannelFile(aFileName, EEBFLogChannelCSVFile),
-          mSeparator(aSeparator) {}
+        : CEBFLogChannelFile(aFileName, EEBFLogChannelCSVFile)
+        , mSeparator(aSeparator) {}
     virtual ~CEBFLogChannelCSVFile() {}
 
     EEBFResult out(char const* aStr) override;

@@ -57,7 +57,7 @@ void CEBFEventProcessor::Tick() {
             mEventMtx.unlock();
 
             if (areEvents2Process) {
-                std::lock_guard<std::mutex> lock(mConsumerMtx);
+                lock_guard<mutex> lock(mConsumerMtx);
                 (void)lock;
 
                 mState = EEPStateEventProcessing;
@@ -140,7 +140,7 @@ void CEBFEventProcessor::Tick() {
 }
 
 bool CEBFEventProcessor::NothingToDo() const {
-    std::lock_guard<std::mutex> lock(mEventMtx);
+    lock_guard<mutex> lock(mEventMtx);
 
     return (EEPStateIdle == mState && (0 == mEventQueue.size()));
 }
@@ -149,7 +149,7 @@ EEBFResult CEBFEventProcessor::SubscribeConsumer(IEBFEventConsumer* aConsumer) {
     EEBFResult ret = EEBFResOk;
 
     if (aConsumer) {
-        std::lock_guard<std::mutex> lockMgmt(mConsumerMgmtMtx);
+        lock_guard<mutex> lockMgmt(mConsumerMgmtMtx);
         (void)lockMgmt;
 
         for (auto consumer : mAddConsumerList) {
@@ -163,7 +163,7 @@ EEBFResult CEBFEventProcessor::SubscribeConsumer(IEBFEventConsumer* aConsumer) {
         }
 
         if (EEBFResOk == ret) {
-            std::lock_guard<std::mutex> lockCon(mConsumerMtx);
+            lock_guard<mutex> lockCon(mConsumerMtx);
             (void)lockCon;
 
             for (auto consumer : mConsumerList) {
@@ -192,7 +192,7 @@ EEBFResult CEBFEventProcessor::SubscribeConsumer(IEBFEventConsumer* aConsumer) {
 EEBFResult CEBFEventProcessor::UnsubscribeConsumer(
     IEBFEventConsumer* aConsumer) {
     EEBFResult ret = EEBFResOk;
-    std::lock_guard<std::mutex> lock(mConsumerMgmtMtx);
+    lock_guard<mutex> lock(mConsumerMgmtMtx);
     (void)lock;
 
     for (auto consumer : mRemoveConsumerList) {
@@ -217,8 +217,8 @@ void CEBFEventProcessor::SendEvent(const IEBFEvent& aEvent) {
     SendEvent(aEvent.Clone());
 }
 
-void CEBFEventProcessor::SendEvent(std::shared_ptr<IEBFEvent> aEvent) {
-    std::lock_guard<std::mutex> lock(mEventMtx);
+void CEBFEventProcessor::SendEvent(shared_ptr<IEBFEvent> aEvent) {
+    lock_guard<mutex> lock(mEventMtx);
     (void)lock;
 
     EBF_LOG_DEBUG("Event %s received, enqueue. Total events to process: %u",
@@ -227,8 +227,8 @@ void CEBFEventProcessor::SendEvent(std::shared_ptr<IEBFEvent> aEvent) {
 }
 
 void CEBFEventProcessor::addRemoveConsumers() {
-    std::lock_guard<std::mutex> lockMgmt(mConsumerMgmtMtx);
-    std::lock_guard<std::mutex> lockCons(mConsumerMtx);
+    lock_guard<mutex> lockMgmt(mConsumerMgmtMtx);
+    lock_guard<mutex> lockCons(mConsumerMtx);
     (void)lockMgmt;
     (void)lockCons;
 

@@ -30,13 +30,12 @@ class CEBFTimer {
 public:
     CEBFTimer(const char* aName, uint32_t aTimeoutMs, uint32_t aRepeat,
               IEBFTimerEventConsumer* aConsumer)
-        : mName(aName),
-          mConsumer(aConsumer),
-          mTimeoutMs(aTimeoutMs),
-          mRepeat(aRepeat),
-          mEndTime(std::chrono::system_clock::now() +
+        : mName(aName)
+        , mConsumer(aConsumer)
+        , mTimeoutMs(aTimeoutMs)
+        , mRepeat(aRepeat)
+        , mEndTime(std::chrono::system_clock::now() +
                    std::chrono::milliseconds(aTimeoutMs)) {}
-    //    CEBFTimer() : mConsumer(NULL), mTimeout(0), mRepeat(0), mEndTime() {}
     virtual ~CEBFTimer() {}
 
     CEBFTimer(const CEBFTimer&) = default;
@@ -75,7 +74,7 @@ public:
     bool operator==(CEBFTimer const& aInstance) const {
         return mName == aInstance.mName && mConsumer == aInstance.mConsumer;
     }
-    friend bool IsEqual(CEBFTimer const& aTimer, const std::string& aName,
+    static bool IsEqual(CEBFTimer const& aTimer, const std::string& aName,
                         const IEBFTimerEventConsumer* aConsumer) {
         return aTimer.mName == aName && aTimer.mConsumer == aConsumer;
     }

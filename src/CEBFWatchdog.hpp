@@ -57,7 +57,7 @@ public:
     CEBFWatcher(const CEBFWatcher&) = delete;
     CEBFWatcher(CEBFWatcher&& aInstance) = delete;
     CEBFWatcher& operator=(const CEBFWatcher&) = delete;
-    CEBFWatcher& operator=(CEBFWatcher&& aInstance)  = delete;
+    CEBFWatcher& operator=(CEBFWatcher&& aInstance) = delete;
 
     bool operator==(const std::string& aName) const { return mName == aName; }
     bool operator==(const CEBFTimoutExpiredEvent& aEvent) const {

@@ -58,11 +58,11 @@ void IEBFSM::onTrigger(char const* aTrigger, IEBFSMArgs const& aArgs) {
 CEBFSMTimer::CEBFSMTimer(char const* aName, IEBFSM& aSM, uint32_t aTimeout,
                          EEBFSMTimerType aTimerType,
                          EEBFSMTimerActionType aActionType)
-    : IEBFSMItem(EEBFSMItemTimer, aName),
-      mSM(aSM),
-      mTimeout(aTimeout),
-      mTimerType(aTimerType),
-      mActionType(aActionType) {
+    : IEBFSMItem(EEBFSMItemTimer, aName)
+    , mSM(aSM)
+    , mTimeout(aTimeout)
+    , mTimerType(aTimerType)
+    , mActionType(aActionType) {
     IEBFTimerEventConsumer::Subscribe(mSM.mFramework, this);
 }
 

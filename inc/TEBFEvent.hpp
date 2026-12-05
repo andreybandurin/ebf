@@ -119,9 +119,7 @@ protected:
             } catch (...) {}                                                  \
         }                                                                     \
         virtual void HandleEvent(const EVENT&) = 0;                           \
-        std::string const& Type() const override {                            \
-            return mType;                                                     \
-        }                                                                     \
+        std::string const& Type() const override { return mType; }            \
                                                                               \
     private:                                                                  \
         const std::string mType;                                              \
@@ -183,14 +181,78 @@ protected:
             } catch (...) {}                                                  \
         }                                                                     \
         virtual void HandleEvent(const EVENT&) = 0;                           \
-        std::string const& Type() const override {                            \
-            return mType;                                                     \
-        }                                                                     \
+        std::string const& Type() const override { return mType; }            \
                                                                               \
     private:                                                                  \
         const std::string mType;                                              \
     };                                                                        \
     inline EVENT::EVENT(const DATA& aData, const CONSUMER* aConsumer)         \
         : TEBFDataEvent<DATA>(#EVENT, aData, aConsumer) {}
+
+#define EBF_DECLARE_DATA_TIMER(TIMER_EXPIRED_EVENT, CONSUMER, NAME, DATA)      \
+    class CONSUMER;                                                            \
+    class TIMER_EXPIRED_EVENT : public TEBFTimerExpiredDataEvent<DATA> {       \
+    public:                                                                    \
+        TIMER_EXPIRED_EVENT(const std::string& aName, const DATA& aData)       \
+            : TEBFTimerExpiredDataEvent<DATA>(aName, aData) {}                 \
+        TIMER_EXPIRED_EVENT(const std::string& aName, const DATA& aData,       \
+                            const CONSUMER* aConsumer);                        \
+                                                                               \
+        TIMER_EXPIRED_EVENT(const TIMER_EXPIRED_EVENT&) = default;             \
+        TIMER_EXPIRED_EVENT(TIMER_EXPIRED_EVENT&&) = default;                  \
+        TIMER_EXPIRED_EVENT& operator=(const TIMER_EXPIRED_EVENT& aInstance) { \
+            if (&aInstance != this) {                                          \
+                TEBFTimerExpiredDataEvent<DATA>::operator=(aInstance);         \
+            }                                                                  \
+            return *this;                                                      \
+        }                                                                      \
+        TIMER_EXPIRED_EVENT& operator=(TIMER_EXPIRED_EVENT&& aInstance) {      \
+            if (&aInstance != this) {                                          \
+                TEBFTimerExpiredDataEvent<DATA>::operator=(                    \
+                    std::move(aInstance));                                     \
+            }                                                                  \
+            return *this;                                                      \
+        }                                                                      \
+        std::shared_ptr<IEBFEvent> Clone() const override {                    \
+            return std::make_shared<TIMER_EXPIRED_EVENT>(*this);               \
+        }                                                                      \
+    };                                                                         \
+                                                                               \
+    class CONSUMER : public IEBFTimerExpiredEventConsumer {                    \
+    public:                                                                    \
+        CONSUMER() : IEBFTimerExpiredEventConsumer(#TIMER_EXPIRED_EVENT) {}    \
+        virtual ~CONSUMER() {}                                                 \
+        CONSUMER(const CONSUMER& aInstance) = default;                         \
+        CONSUMER(CONSUMER&& aInstance) = default;                              \
+        CONSUMER& operator=(const CONSUMER& aInstance) {                       \
+            if (&aInstance != this) {                                          \
+                IEBFTimerExpiredEventConsumer::operator=(*this);               \
+            }                                                                  \
+            return *this;                                                      \
+        }                                                                      \
+        CONSUMER& operator=(CONSUMER&& aInstance) {                            \
+            if (&aInstance != this) {                                          \
+                IEBFTimerExpiredEventConsumer::operator=(*this);               \
+            }                                                                  \
+            return *this;                                                      \
+        }                                                                      \
+        void HandleEvent(const IEBFEvent& aEvent) final {                      \
+            try {                                                              \
+                if (!aEvent.Consumer() || aEvent.Consumer() == this) {         \
+                    HandleEvent(                                               \
+                        dynamic_cast<const TIMER_EXPIRED_EVENT&>(aEvent));     \
+                }                                                              \
+            } catch (...) {}                                                   \
+        }                                                                      \
+        virtual void HandleEvent(const TIMER_EXPIRED_EVENT&) = 0;              \
+        std::string const& Type() const override { return mType; }             \
+                                                                               \
+    private:                                                                   \
+        const std::string mType;                                               \
+    };                                                                         \
+    inline TIMER_EXPIRED_EVENT::TIMER_EXPIRED_EVENT(const std::string& aName,  \
+                                                    const DATA& aData,         \
+                                                    const CONSUMER* aConsumer) \
+        : TEBFTimerExpiredDataEvent<DATA>(aName, aData, aConsumer) {}
 
 #endif /* TEBFEVENT_HPP_ */

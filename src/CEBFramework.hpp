@@ -62,7 +62,7 @@ public:
 
 protected:
     EEBFResult init() override;
-    void SendEvent(EEBFServiceEvent command);
+    void SendEvent(EEBFServiceEvent aCommand);
 
     enum EFWState {
         EFWStateIdle = 0,

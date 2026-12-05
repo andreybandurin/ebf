@@ -16,10 +16,9 @@
  * along with this program.  If not, see <https://gnu.org>.
  *****************************************************************************/
 
-#include <stdio.h>
-#include <string.h>
 #include <chrono>
 #include <cstdarg>
+#include <cstdio>
 #include <ctime>
 #include <list>
 
@@ -36,12 +35,13 @@ using namespace std;
 */
 
 #define DATA_LEN 10
-#define TIMESTAMP_LEN 15
+#define TIME_LEN 15
 #define SEVERITY_LEN 3
-#define COMPONENT_MAX_LEN 12
-#define PREFIX_LEN                                                             \
-    (DATA_LEN + 1 + TIMESTAMP_LEN + 1 + SEVERITY_LEN + 1 + COMPONENT_MAX_LEN + \
-     1)
+#define COMPONENT_LEN 10
+#define SUFFIX_LEN 1
+#define PREFIX_LEN                                                    \
+    (DATA_LEN + 1 + TIME_LEN + 1 + SEVERITY_LEN + 1 + COMPONENT_LEN + \
+     SUFFIX_LEN + 1)
 
 char const* IEBFLogger::StrEEBFLogChannel[] = {
     "EEBFLogChannelDummy", "EEBFLogChannelConsole", "EEBFLogChannelUART",
@@ -53,10 +53,10 @@ static_assert(sizeof(IEBFLogger::StrEEBFLogChannel) /
 
 #define EBF_LOG_INTERNAL_COMPONENT_CHECK_MACRO(comp)             \
     if (0 == strcmp(comp, EBF_COMPONENT)) {                      \
-        std::lock_guard<std::mutex> lock(mComponentSeverityMtx); \
+        lock_guard<mutex> lock(mComponentSeverityMtx); \
         (void)lock;                                              \
                                                                  \
-        if (mComponentSeverity.find(std::string(comp)) !=        \
+        if (mComponentSeverity.find(string(comp)) !=        \
             mComponentSeverity.end()) {                          \
             severity = mComponentSeverity[aComponent];           \
         }                                                        \
@@ -312,7 +312,7 @@ EEBFResult CEBFLogger::RemoveLogChannel(EEBFLogChannel aType) {
             (void)lock;
 
             mChannel.remove_if(
-                [aType](const std::shared_ptr<IEBFLogChannel>& channel) {
+                [aType](const shared_ptr<IEBFLogChannel>& channel) {
                     return channel->Type() == aType;
                 });
             ret = EEBFResOk;
@@ -346,11 +346,11 @@ EEBFResult CEBFLogger::SetComponentSeverity(char const* aComponent,
                                             EEBFLogSeverity aSeverity) {
     EEBFResult ret = EEBFResOk;
 #ifdef ENABLE_USE_COMPONENT_LOG_SEVERITY
-    std::lock_guard<std::mutex> lock(mComponentSeverityMtx);
+    lock_guard<mutex> lock(mComponentSeverityMtx);
     (void)lock;
 
     if (!aComponent && strlen(aComponent) > 0) {
-        mComponentSeverity[std::string(aComponent)] = aSeverity;
+        mComponentSeverity[string(aComponent)] = aSeverity;
     } else {
         ret = EEBFResInvalidArgument;
     }
@@ -493,15 +493,14 @@ EEBFResult CEBFLogChannelFile::out(char const* aStr) {
 }
 
 EEBFResult CEBFLogChannelCSVFile::out(char const* aStr) {
-    std::string str(aStr);
+    string str(aStr);
     const uint32_t len = str.length();
     uint32_t offset = 0;
-    list<uint32_t> fields{DATA_LEN, TIMESTAMP_LEN, SEVERITY_LEN,
-                          COMPONENT_MAX_LEN};
+    list<uint32_t> fields{DATA_LEN, TIME_LEN, SEVERITY_LEN, COMPONENT_LEN};
 
     for (auto l : fields) {
         offset += l;
-        if (offset < len) {
+        if (offset >= len) {
             break;
         }
         str[offset++] = mSeparator;
@@ -512,19 +511,23 @@ EEBFResult CEBFLogChannelCSVFile::out(char const* aStr) {
 
 void CEBFLogHelper::prepareLogStr(char const* aComponent,
                                   EEBFLogSeverity aSeverity, char* aBuf) {
-    struct timespec tmspec = timespec();
-    tm* tt = NULL;
+    auto now = chrono::system_clock::now();
+    auto tt = chrono::system_clock::to_time_t(now);
+    auto* tm = localtime(&tt);
+    auto milliseconds =
+        chrono::duration_cast<chrono::milliseconds>(now.time_since_epoch());
     uint32_t offset = 0;
 
     memset(aBuf, 0, LOG_BUFFER_MAX_SIZE);
 
     /* Add timestamp */
-    clock_gettime(CLOCK_REALTIME, &tmspec);
-    tt = localtime(&tmspec.tv_sec);
-    sprintf(aBuf + offset, "%02d:%02d:%04d %02d:%02d:%02d:%06d ", tt->tm_mday,
-            tt->tm_mon + 1, tt->tm_year + 1900, tt->tm_hour, tt->tm_min,
-            tt->tm_sec, (int)(tmspec.tv_nsec / 1000));
+    strftime(aBuf + offset, DATA_LEN + 1 + TIME_LEN - 7, "%d:%m:%Y %H:%M:%S",
+             tm);
     offset = strlen(aBuf);
+    // Add milliseconds
+    sprintf(aBuf + offset, ":%06d", milliseconds);
+    offset = strlen(aBuf);
+    aBuf[offset++] = 0x20;
 
     /* Add severity */
     aBuf[offset++] = '[';
@@ -557,9 +560,10 @@ void CEBFLogHelper::prepareLogStr(char const* aComponent,
     offset = strlen(aBuf);
 
     /* Add component */
-    memset(aBuf + offset, 0x20, COMPONENT_MAX_LEN + 1);
-    strncpy(aBuf + offset, aComponent, COMPONENT_MAX_LEN);
+    memset(aBuf + offset, 0x20, COMPONENT_LEN + 1);
+    strncpy(aBuf + offset, aComponent, COMPONENT_LEN);
     offset = strlen(aBuf);
+    /* Add suffix */
     aBuf[offset++] = ':';
     aBuf[offset++] = 0x20;
 }

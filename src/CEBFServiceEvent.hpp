@@ -31,9 +31,6 @@ enum EEBFServiceEvent : unsigned {
     EEBFServiceEventMax
 };
 
-EBF_DECLARE_DATA_EVENT(CEBFTimerEvent, IEBFTimerEventConsumer, std::string)
-EBF_DECLARE_DATA_EVENT(CEBFTimoutExpiredEvent, IEBFTimerExpiredEventConsumer,
-                       std::string)
 EBF_DECLARE_DATA_EVENT(CEBFServiceEvent, IEBFServiceEventConsumer,
                        EEBFServiceEvent)
 
