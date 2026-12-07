@@ -45,10 +45,10 @@ using namespace std;
 
 char const* IEBFLogger::StrEEBFLogChannel[] = {
     "EEBFLogChannelDummy", "EEBFLogChannelConsole", "EEBFLogChannelUART",
-    "EEBFLogChannelFile",  "EEBFLogChannelCSVFile", "EEBFLogChannelMax"};
+    "EEBFLogChannelFile",  "EEBFLogChannelCSVFile", "EEBFLogChannelMax", "EEEBFLogChannelCustomOffset"};
 static_assert(sizeof(IEBFLogger::StrEEBFLogChannel) /
                       sizeof(IEBFLogger::StrEEBFLogChannel[0]) ==
-                  EEBFLogChannelMax + 1,
+                  EEBFLogChannelMax + 2,
               "IEBFLogger::StrEEBFLogChannel & EEBFLogChannel size mismatch");
 
 #define EBF_LOG_COMPONENT_CHECK_MACRO(comp)                             \
@@ -77,6 +77,7 @@ static_assert(sizeof(IEBFLogger::StrEEBFLogChannel) /
     }
 
 EEBFResult CEBFLogger::Init() {
+    mStream = make_shared<stringstream>();
     return EEBFResOk;
 }
 
@@ -133,7 +134,7 @@ EEBFResult CEBFLogger::AddLogChannel(EEBFLogChannel aType) {
         LogInfo(EBF_COMPONENT, "%s: log channel %s created", __func__,
                 StrEEBFLogChannel[(int)aType]);
     } else {
-        LogWarning(EBF_COMPONENT,
+        LogError(EBF_COMPONENT,
                    "%s: cannot create log channel %s, error: %s!", __func__,
                    StrEEBFLogChannel[(int)aType], StrEEBFResult[(int)ret]);
     }
@@ -156,12 +157,15 @@ EEBFResult CEBFLogger::AddLogChannel(EEBFLogChannel aType,
                 ret = EEBFResInvalidArgument;
                 break;
 
-            case EEBFLogChannelFile:
+            case EEBFLogChannelFile: {
                 for (auto const& channel : mChannel) {
+                    auto castedChannel =
+                        dynamic_pointer_cast<const CEBFLogChannelFile>(channel);
+
                     if ((EEBFLogChannelFile == channel->Type() ||
                          EEBFLogChannelCSVFile == channel->Type()) &&
-                        dynamic_pointer_cast<const CEBFLogChannelFile>(channel)
-                                ->FileName() == aFilePathname) {
+                        castedChannel &&
+                        castedChannel->FileName() == aFilePathname) {
                         ret = EEBFResAlreadyExists;
                         break;
                     }
@@ -172,7 +176,7 @@ EEBFResult CEBFLogger::AddLogChannel(EEBFLogChannel aType,
                         new CEBFLogChannelFile(aFilePathname));
                     ret = mChannel.back()->Init();
                 }
-                break;
+            } break;
 
             case EEBFLogChannelUART:
             case EEBFLogChannelMax:
@@ -186,7 +190,7 @@ EEBFResult CEBFLogger::AddLogChannel(EEBFLogChannel aType,
         LogInfo(EBF_COMPONENT, "%s: log channel %s created", __func__,
                 StrEEBFLogChannel[(int)aType]);
     } else {
-        LogWarning(EBF_COMPONENT,
+        LogError(EBF_COMPONENT,
                    "%s: cannot create log channel %s, error: %s!", __func__,
                    StrEEBFLogChannel[(int)aType], StrEEBFResult[(int)ret]);
     }
@@ -211,12 +215,15 @@ EEBFResult CEBFLogger::AddLogChannel(EEBFLogChannel aType,
                 ret = EEBFResInvalidArgument;
                 break;
 
-            case EEBFLogChannelCSVFile:
+            case EEBFLogChannelCSVFile: {
                 for (auto const& channel : mChannel) {
+                    auto castedChannel =
+                        dynamic_pointer_cast<const CEBFLogChannelFile>(channel);
+
                     if ((EEBFLogChannelFile == channel->Type() ||
                          EEBFLogChannelCSVFile == channel->Type()) &&
-                        dynamic_pointer_cast<const CEBFLogChannelFile>(channel)
-                                ->FileName() == aFilePathname) {
+                        castedChannel &&
+                        castedChannel->FileName() == aFilePathname) {
                         ret = EEBFResAlreadyExists;
                         break;
                     }
@@ -227,7 +234,7 @@ EEBFResult CEBFLogger::AddLogChannel(EEBFLogChannel aType,
                         new CEBFLogChannelCSVFile(aFilePathname, aSeparator));
                     ret = mChannel.back()->Init();
                 }
-                break;
+            } break;
 
             case EEBFLogChannelMax:
             default:
@@ -240,7 +247,7 @@ EEBFResult CEBFLogger::AddLogChannel(EEBFLogChannel aType,
         LogInfo(EBF_COMPONENT, "%s: log channel %s created, file: %s", __func__,
                 StrEEBFLogChannel[(int)aType], aFilePathname);
     } else {
-        LogWarning(EBF_COMPONENT,
+        LogError(EBF_COMPONENT,
                    "%s: cannot create log channel %s, file: %s, error: %s!",
                    __func__, StrEEBFLogChannel[(int)aType], aFilePathname,
                    StrEEBFResult[(int)ret]);
@@ -249,6 +256,42 @@ EEBFResult CEBFLogger::AddLogChannel(EEBFLogChannel aType,
     return ret;
 }
 
+EEBFResult CEBFLogger::AddLogChannel(std::shared_ptr<IEBFLogChannel> aChannel) {
+    EEBFResult ret = EEBFResOk;
+
+    if (!aChannel) {
+        ret = EEBFResInvalidArgument;
+        LogError(EBF_COMPONENT, "%s: empty channel!", __func__);
+    } else
+
+    {
+        lock_guard<mutex> lock(mMutex);
+        (void)lock;
+
+        for (auto const& channel : mChannel) {
+            if (*aChannel == *channel) {
+                ret = EEBFResAlreadyExists;
+                break;
+            }
+        }
+
+        if (ret != EEBFResAlreadyExists) {
+            mChannel.emplace_back(aChannel);
+            ret = mChannel.back()->Init();
+        }
+    }
+
+    if (EEBFResOk == ret) {
+        LogInfo(EBF_COMPONENT, "%s: log channel %s created", __func__,
+                StrEEBFLogChannel[(int)aChannel->Type()]);
+    } else if (aChannel) {
+        LogError(EBF_COMPONENT,
+                   "%s: cannot create log channel %s, error: %s!", __func__,
+                   StrEEBFLogChannel[(int)aChannel->Type()], StrEEBFResult[(int)ret]);
+    }
+
+    return ret;
+}
 EEBFResult CEBFLogger::AddLogChannel(EEBFLogChannel aType,
                                      const char* aPortName,
                                      uint32_t aBaudRate) {
@@ -266,11 +309,14 @@ EEBFResult CEBFLogger::AddLogChannel(EEBFLogChannel aType,
                 ret = EEBFResInvalidArgument;
                 break;
 
-            case EEBFLogChannelUART:
+            case EEBFLogChannelUART: {
                 for (auto const& channel : mChannel) {
+                    auto castedChannel =
+                        dynamic_pointer_cast<const CEBFLogChannelUART>(channel);
+
                     if (EEBFLogChannelUART == channel->Type() &&
-                        dynamic_pointer_cast<const CEBFLogChannelUART>(channel)
-                                ->PortName() == aPortName) {
+                        castedChannel &&
+                        castedChannel->PortName() == aPortName) {
                         ret = EEBFResAlreadyExists;
                         break;
                     }
@@ -281,7 +327,7 @@ EEBFResult CEBFLogger::AddLogChannel(EEBFLogChannel aType,
                         new CEBFLogChannelUART(aPortName, aBaudRate));
                     ret = mChannel.back()->Init();
                 }
-                break;
+            } break;
 
             case EEBFLogChannelMax:
             default:
@@ -294,7 +340,7 @@ EEBFResult CEBFLogger::AddLogChannel(EEBFLogChannel aType,
         LogInfo(EBF_COMPONENT, "%s: log channel %s created", __func__,
                 StrEEBFLogChannel[(int)aType]);
     } else {
-        LogWarning(EBF_COMPONENT,
+        LogError(EBF_COMPONENT,
                    "%s: cannot create log channel %s, error: %s!", __func__,
                    StrEEBFLogChannel[(int)aType], StrEEBFResult[(int)ret]);
     }
@@ -334,7 +380,7 @@ EEBFResult CEBFLogger::RemoveLogChannel(EEBFLogChannel aType) {
         LogInfo(EBF_COMPONENT, "%s: log channel %s removed", __func__,
                 StrEEBFLogChannel[(int)aType]);
     } else {
-        LogWarning(EBF_COMPONENT,
+        LogError(EBF_COMPONENT,
                    "%s: cannot remove log channel %s, error: %s!", __func__,
                    StrEEBFLogChannel[(int)aType], StrEEBFResult[(int)ret]);
     }
@@ -454,12 +500,16 @@ EEBFResult CEBFLogger::LogPanic(char const* aComponent, char const* aFormat,
     return ret;
 }
 
+std::ostream& CEBFLogger::LogStream() const {
+    return *mStream;
+}
+
 EEBFResult CEBFLogger::logString(char const* aStr) const {
     EEBFResult ret = EEBFResOk;
 
     for (auto& channel : mChannel) {
         if (channel->IsReady()) {
-            EEBFResult res = channel->out(aStr);
+            EEBFResult res = channel->Out(aStr);
 
             ret = (EEBFResOk == ret) ? res : ret;
         }
@@ -481,7 +531,7 @@ EEBFResult CEBFLogChannelFile::Init() {
     return ret;
 }
 
-EEBFResult CEBFLogChannelFile::out(char const* aStr) {
+EEBFResult CEBFLogChannelFile::Out(char const* aStr) {
     EEBFResult ret = EEBFResOk;
 
     if (mFile->is_open()) {
@@ -492,7 +542,7 @@ EEBFResult CEBFLogChannelFile::out(char const* aStr) {
     return ret;
 }
 
-EEBFResult CEBFLogChannelCSVFile::out(char const* aStr) {
+EEBFResult CEBFLogChannelCSVFile::Out(char const* aStr) {
     string str(aStr);
     const uint32_t len = str.length();
     uint32_t offset = 0;
@@ -506,7 +556,7 @@ EEBFResult CEBFLogChannelCSVFile::out(char const* aStr) {
         str[offset++] = mSeparator;
     }
 
-    return CEBFLogChannelFile::out(str.c_str());
+    return CEBFLogChannelFile::Out(str.c_str());
 }
 
 void CEBFLogHelper::prepareLogStr(char const* aComponent,

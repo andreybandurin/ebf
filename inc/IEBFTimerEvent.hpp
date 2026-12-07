@@ -67,7 +67,8 @@ protected:
 
 class IEBFTimerExpiredEventConsumer : public IEBFTimerEventConsumer {
 public:
-    IEBFTimerExpiredEventConsumer(const std::string& aType, const std::string& aName)
+    IEBFTimerExpiredEventConsumer(const std::string& aType,
+                                  const std::string& aName)
         : IEBFTimerEventConsumer(aType, aName) {}
     virtual ~IEBFTimerExpiredEventConsumer() = default;
 
@@ -130,6 +131,10 @@ public:
     CEBFTimerExpiredEvent(CEBFTimerExpiredEvent&&) = default;
     CEBFTimerExpiredEvent& operator=(const CEBFTimerExpiredEvent&) = default;
     CEBFTimerExpiredEvent& operator=(CEBFTimerExpiredEvent&&) = default;
+
+    std::shared_ptr<IEBFEvent> Clone() const override {
+        return std::make_shared<CEBFTimerExpiredEvent>(*this);
+    }
 };
 
 #endif  // IEBFTIMEREVENT_H

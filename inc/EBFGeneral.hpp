@@ -64,7 +64,7 @@ enum EEBFLogChannel : uint32_t {
     EEBFLogChannelFile,
     EEBFLogChannelCSVFile,
     EEBFLogChannelMax,
-    UIEBFLogChannelCustomOffset = 0x100
+    EEEBFLogChannelCustomOffset = 0x100
 };
 
 extern char const* StrEEBFResult[];

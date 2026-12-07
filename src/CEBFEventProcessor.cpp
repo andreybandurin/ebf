@@ -32,8 +32,8 @@ auto isEqual = [](const IEBFEventConsumer* consumer1, const string& type1,
 };
 
 const char* CEBFEventProcessor::StrEEPState[] = {
-    "EEPStateIdle", "EEPStateEventProcessing", "EEPStateConsumerMgmt",
-    "EEPStateMax"};
+    "EEPStateNotInitialized", "EEPStateIdle", "EEPStateEventProcessing",
+    "EEPStateConsumerMgmt", "EEPStateMax"};
 
 CEBFEventProcessor::CEBFEventProcessor(IEBFramework& aParent)
     : mEBF(aParent), mState(EEPStateIdle), mConsumerIt(mConsumerList.cend()) {
@@ -44,6 +44,20 @@ CEBFEventProcessor::CEBFEventProcessor(IEBFramework& aParent)
 }
 
 CEBFEventProcessor::~CEBFEventProcessor() {}
+
+EEBFResult CEBFEventProcessor::Init() {
+    EEBFResult ret = EEBFResOk;
+
+    if (EEPStateNotInitialized == mState) {
+        mState = EEPStateIdle;
+        EBF_LOG_INFO_NA("Event processor inited");
+    } else {
+        ret = EEBFResInvalidState;
+        EBF_LOG_ERROR("Wrong state: %s!", StrEEPState[(int)mState]);
+    }
+
+    return ret;
+}
 
 void CEBFEventProcessor::Tick() {
     EEPState old_state(mState);
@@ -194,7 +208,7 @@ EEBFResult CEBFEventProcessor::UnsubscribeConsumer(
     lock_guard<mutex> lock(mConsumerMgmtMtx);
     (void)lock;
 
-    for (auto consumer : mRemoveConsumerList) {
+    for (const auto& consumer : mRemoveConsumerList) {
         if (isEqual(consumer.second, consumer.first, aConsumer,
                     aConsumer->Type())) {
             EBF_LOG_ERROR("Consumer %s already unsubscribed",
@@ -213,10 +227,10 @@ EEBFResult CEBFEventProcessor::UnsubscribeConsumer(
 }
 
 void CEBFEventProcessor::SendEvent(const IEBFEvent& aEvent) {
-    SendEvent(aEvent.Clone());
+    sendEvent(aEvent.Clone());
 }
 
-void CEBFEventProcessor::SendEvent(shared_ptr<IEBFEvent> aEvent) {
+void CEBFEventProcessor::sendEvent(shared_ptr<IEBFEvent> aEvent) {
     lock_guard<mutex> lock(mEventMtx);
     (void)lock;
 
@@ -236,7 +250,7 @@ void CEBFEventProcessor::addRemoveConsumers() {
     }
     mAddConsumerList.clear();
 
-    for (auto consumer : mRemoveConsumerList) {
+    for (const auto& consumer : mRemoveConsumerList) {
         mConsumerList.remove_if([consumer](IEBFEventConsumer* c) {
             return consumer.second == c && consumer.first == c->Type();
         });

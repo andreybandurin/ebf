@@ -18,6 +18,7 @@
 
 #include <fstream>
 #include <iostream>
+#include <sstream>
 #include <list>
 #include <mutex>
 
@@ -61,7 +62,7 @@ public:
                         ...) const override;
     EEBFResult LogPanic(const char* aComponent, char const* aFormat,
                         ...) const override;
-    std::istream& LogStream(const char* aComponent) const override;
+    std::ostream& LogStream() const override;
 
 protected:
     virtual EEBFResult logString(const char* aStr) const;
@@ -74,6 +75,7 @@ protected:
     std::map<std::string, EEBFLogSeverity> mComponentSeverity;
     mutable std::mutex mComponentSeverityMtx;
 #endif
+    std::shared_ptr<std::stringstream> mStream;
 };
 
 class CEBFLogChannelDummy : public IEBFLogChannel {
@@ -81,7 +83,11 @@ public:
     CEBFLogChannelDummy() : IEBFLogChannel(EEBFLogChannelDummy) {}
     virtual ~CEBFLogChannelDummy() {}
 
-    EEBFResult out(const char*) override { return EEBFResOk; }
+    std::ostream& LogStream() { mSs.clear(); return mSs; }
+    EEBFResult Out(const char*) override { return EEBFResOk; }
+
+protected:
+    std::stringstream mSs;
 };
 
 class CEBFLogChannelConsole : public IEBFLogChannel {
@@ -89,7 +95,8 @@ public:
     CEBFLogChannelConsole() : IEBFLogChannel(EEBFLogChannelConsole) {}
     virtual ~CEBFLogChannelConsole() {}
 
-    EEBFResult out(const char* aStr) override {
+    std::ostream& LogStream() { return std::cout; }
+    EEBFResult Out(const char* aStr) override {
         std::cout << aStr;
         return EEBFResOk;
     }
@@ -105,14 +112,24 @@ public:
         , mFile(new std::fstream) {}
     virtual ~CEBFLogChannelFile() {}
 
+    EEBFResult Init() override;
     const std::string& FileName() const { return mFileName; }
-    bool operator==(const CEBFLogChannelFile& aInstance) const {
-        return IEBFLogChannel::operator==(aInstance) &&
-               mFileName == aInstance.mFileName;
+    bool operator==(const IEBFLogChannel& aInstance) const override {
+        bool ret = false;
+
+        try {
+            const auto& castedChannel =
+                dynamic_cast<const CEBFLogChannelFile&>(aInstance);
+
+            ret = IEBFLogChannel::operator==(aInstance) &&
+                  mFileName == castedChannel.FileName();
+        } catch (...) {}
+
+        return ret;
     }
 
-    EEBFResult Init() override;
-    EEBFResult out(char const* aStr) override;
+    std::ostream& LogStream() { return *mFile; }
+    EEBFResult Out(char const* aStr) override;
 
 protected:
     const std::string mFileName;
@@ -127,10 +144,8 @@ public:
         , mSeparator(aSeparator) {}
     virtual ~CEBFLogChannelCSVFile() {}
 
-    EEBFResult out(char const* aStr) override;
-    bool operator==(const CEBFLogChannelCSVFile& aInstance) const {
-        return CEBFLogChannelFile::operator==(aInstance);
-    }
+protected:
+    EEBFResult Out(char const* aStr) override;
 
 protected:
     const char mSeparator;

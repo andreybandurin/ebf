@@ -24,11 +24,11 @@
 template <typename T>
 class TEBFTimerExpiredDataEvent : public IEBFTimerExpiredEvent {
 public:
-    TEBFTimerExpiredDataEvent(const std::string& aType, const std::string& aName,
-                              const T& aData)
+    TEBFTimerExpiredDataEvent(const std::string& aType,
+                              const std::string& aName, const T& aData)
         : IEBFTimerExpiredEvent(aType, aName), mData(aData) {}
-    TEBFTimerExpiredDataEvent(const std::string& aType, const std::string& aName,
-                              const T& aData,
+    TEBFTimerExpiredDataEvent(const std::string& aType,
+                              const std::string& aName, const T& aData,
                               const IEBFTimerExpiredEventConsumer* aConsumer)
         : IEBFTimerExpiredEvent(aType, aName, aConsumer), mData(aData) {}
     virtual ~TEBFTimerExpiredDataEvent() = default;
@@ -67,7 +67,7 @@ protected:
                                                                              \
     class CONSUMER : public IEBFTimerExpiredEventConsumer {                  \
     public:                                                                  \
-        CONSUMER(const std::string& aName)                                          \
+        CONSUMER(const std::string& aName)                                   \
             : IEBFTimerExpiredEventConsumer(#EVENT, aName) {}                \
         virtual ~CONSUMER() {}                                               \
                                                                              \
@@ -111,7 +111,7 @@ protected:
                                                                        \
     class CONSUMER : public IEBFTimerExpiredEventConsumer {            \
     public:                                                            \
-        CONSUMER(const std::string& aName)                                    \
+        CONSUMER(const std::string& aName)                             \
             : IEBFTimerExpiredEventConsumer(#EVENT, aName) {}          \
         virtual ~CONSUMER() {}                                         \
                                                                        \

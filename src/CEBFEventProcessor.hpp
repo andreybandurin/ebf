@@ -48,11 +48,12 @@ public:
     void SendEvent(const IEBFEvent& aEvent) override;
 
 protected:
-    void SendEvent(std::shared_ptr<IEBFEvent> aEvent);
+    void sendEvent(std::shared_ptr<IEBFEvent> aEvent);
 
 protected:
     enum EEPState {
-        EEPStateIdle = 0,
+        EEPStateNotInitialized = 0,
+        EEPStateIdle,
         EEPStateEventProcessing,
         EEPStateConsumerMgmt,
         EEPStateMax

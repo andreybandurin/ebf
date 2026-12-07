@@ -299,6 +299,14 @@ EEBFResult CEBFramework::Exit() {
     return ret;
 }
 
+EEBFResult CEBFramework::SubscribeConsumer(IEBFEventConsumer* aConsumer) {
+    return mEventProcessor->SubscribeConsumer(aConsumer);
+}
+
+EEBFResult CEBFramework::UnsubscribeConsumer(IEBFEventConsumer* aConsumer) {
+    return mEventProcessor->UnsubscribeConsumer(aConsumer);
+}
+
 void CEBFramework::SendEvent(const IEBFEvent& aEvent) {
     mEventProcessor->SendEvent(aEvent);
     mEventCvr.notify_one();
@@ -311,4 +319,13 @@ EEBFResult CEBFramework::StartTimer(const char* aName, uint32_t aTimeoutMs,
 
 EEBFResult CEBFramework::StopTimer(const char* aName) {
     return mTimerMgr->StopTimer(aName);
+}
+
+void CEBFramework::NotifyTimerExpired(const std::string& aName) {
+#ifdef EBF_CALL_WATCHDOG_DIRECTLY
+    mWatchdog->NotifyTimerExpired(aName);
+#else
+    SendEvent(CEBFWDTimerExpiredEvent(aName));
+#endif
+    SendEvent(CEBFTimerExpiredEvent(aName));
 }

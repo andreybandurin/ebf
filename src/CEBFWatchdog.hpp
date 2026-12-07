@@ -19,7 +19,6 @@
 #ifndef CEBFWATCHDOG_HPP_
 #define CEBFWATCHDOG_HPP_
 
-
 #ifdef __unix__
 #include <pthread.h>
 namespace std {
@@ -35,11 +34,11 @@ typedef HANDLE native_handle_type;
 #endif
 
 #include <unistd.h>
-#include <sstream>
 #include <atomic>
 #include <condition_variable>
 #include <list>
 #include <mutex>
+#include <sstream>
 #include <thread>
 
 //namespace std {
@@ -109,7 +108,8 @@ protected:
     const std::string mName;
     uint32_t mTimeoutMs = EBF_NO_WATCHDOG;
     std::atomic_bool mIsWatched;
-    std::native_handle_type mWatchedThread = static_cast<std::native_handle_type>(0);
+    std::native_handle_type mWatchedThread =
+        static_cast<std::native_handle_type>(0);
 };
 
 class CEBFWatchdog {

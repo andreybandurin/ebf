@@ -16,8 +16,8 @@
  * along with this program.  If not, see <https://gnu.org>.
  *****************************************************************************/
 
-#ifndef IEBFEVENTPROCESSOR_HPP_
-#define IEBFEVENTPROCESSOR_HPP_
+#ifndef IEBFEVENTPROCESSOR_H
+#define IEBFEVENTPROCESSOR_H
 
 #include <memory>
 
@@ -25,13 +25,14 @@
 
 class IEBFEvent;
 class IEBFEventConsumer;
+class IEBFTimerEventConsumer;
 
 class IEBFEventProcessor {
 public:
     IEBFEventProcessor() {}
     IEBFEventProcessor(const IEBFEventProcessor&) = delete;
     IEBFEventProcessor(IEBFEventProcessor&&) = delete;
-    virtual ~IEBFEventProcessor() {}
+    virtual ~IEBFEventProcessor() = default;
 
     IEBFEventProcessor& operator=(const IEBFEventProcessor&) = delete;
     IEBFEventProcessor& operator=(IEBFEventProcessor&&) = delete;
@@ -46,4 +47,4 @@ public:
     virtual void SendEvent(const IEBFEvent& aEvent) = 0;
 };
 
-#endif /* IEBFEVENTPROCESSOR_HPP_ */
+#endif /* IEBFEVENTPROCESSOR_H */

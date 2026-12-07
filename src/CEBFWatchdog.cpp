@@ -86,7 +86,8 @@ void CEBFWatcher::CoolDown() {
 
 void CEBFWatcher::AbortWatchedThread() {
     if (mIsWatched) {
-        EBF_LOG_INFO("Kill %s thread: %p", mName.c_str(), to_string(mWatchedThread).c_str());
+        EBF_LOG_INFO("Kill %s thread: %p", mName.c_str(),
+                     to_string(mWatchedThread).c_str());
         mEBF.UnsubscribeConsumer(this);
         mIsWatched = false;
         killWatchedThread(mWatchedThread);
@@ -134,14 +135,6 @@ void CEBFWatcher::killWatchedThread(native_handle_type aHandle) {
 }
 #else
 #error "Unsupported operating system"
-#endif
-
-#ifdef EBF_CALL_WATCHDOG_DIRECTLY
-void CEBFWatcher::HandleEvent(const CEBFWDTimerExpiredEvent& aEvent) {
-    if (aEvent.Name() == mName) {
-        mEBF.Watchdog().HandleTimerExpired(mName);
-    }
-}
 #endif
 
 CEBFWatchdog::CEBFWatchdog(CEBFramework& aEBF, uint32_t aMainThreadTimeoutMs)
@@ -198,9 +191,8 @@ EEBFResult CEBFWatchdog::WatchMe(uint32_t aTimeoutMs) {
         auto name = CEBFWatcher::ConstructName();
         lock_guard<mutex> lockWatcher(mWatcherListMtx);
         (void)lockWatcher;
-        auto it =
-            find_if(mWatcherList.begin(), mWatcherList.end(),
-                    [&](CEBFWatcher& item) { return item == name; });
+        auto it = find_if(mWatcherList.begin(), mWatcherList.end(),
+                          [&](CEBFWatcher& item) { return item == name; });
 
         if (it == mWatcherList.cend()) {
             EBF_LOG_DEBUG("No watcher %s found, create", name.c_str());
@@ -210,8 +202,7 @@ EEBFResult CEBFWatchdog::WatchMe(uint32_t aTimeoutMs) {
             EBF_LOG_WARNING("Watcher %s already exists & active!",
                             name.c_str());
         } else {
-            EBF_LOG_DEBUG("Watcher %s already exists, activate",
-                          name.c_str());
+            EBF_LOG_DEBUG("Watcher %s already exists, activate", name.c_str());
             it->WatchMe();
         }
     }
@@ -221,20 +212,22 @@ EEBFResult CEBFWatchdog::WatchMe(uint32_t aTimeoutMs) {
 
 EEBFResult CEBFWatchdog::CoolDown(native_handle_type aThread) {
     EEBFResult ret = EEBFResOk;
-    native_handle_type thread = ((native_handle_type)0 == aThread) ? CEBFWatcher::GetNativeHandle() : aThread;
-    const auto* name = to_string(thread).c_str();
+    native_handle_type thread = ((native_handle_type)0 == aThread)
+                                    ? CEBFWatcher::GetNativeHandle()
+                                    : aThread;
+    auto name = to_string(thread);
     lock_guard<mutex> lockWatcher(mWatcherListMtx);
     (void)lockWatcher;
     auto it = find_if(mWatcherList.begin(), mWatcherList.end(),
                       [&](CEBFWatcher& item) { return item == thread; });
 
     if (it == mWatcherList.cend()) {
-        EBF_LOG_WARNING("No watcher %s is found!", name);
+        EBF_LOG_WARNING("No watcher %s is found!", name.c_str());
         ret = EEBFResNoEntity;
     } else if (!it->IsWatched()) {
-        EBF_LOG_WARNING("Watcher %s is not active!", name);
+        EBF_LOG_WARNING("Watcher %s is not active!", name.c_str());
     } else {
-        EBF_LOG_DEBUG("Watcher %s found, deactivate", name);
+        EBF_LOG_DEBUG("Watcher %s found, deactivate", name.c_str());
         it->CoolDown();
     }
 
@@ -295,17 +288,15 @@ void CEBFWatchdog::doExec() {
                 (void)lockDone;
 
                 for (const auto& done : mDoneTimerList) {
-                    mWatcherList.remove_if([&](CEBFWatcher& watcher) {
-                                          return watcher == done;
-                                      });
+                    mWatcherList.remove_if(
+                        [&](CEBFWatcher& watcher) { return watcher == done; });
                 }
             }
 
             {
                 unique_lock<mutex> lockSleep(mSleepMtx);
 
-                mSleepVar.wait(lockSleep, [this](){
-                    return mSleep; });
+                mSleepVar.wait(lockSleep, [this]() { return mSleep; });
             }
         }
         EBF_LOG_DEBUG_NA("Worker thread exited");

@@ -21,6 +21,7 @@
 
 #include <cstddef>
 #include <string>
+#include <sstream>
 #if defined(__WIN32) || defined(__WIN64)
 #include <windows.h>
 #endif
@@ -44,14 +45,29 @@ public:
     virtual ~CEBFLogChannelUART() { close(); }
 
     EEBFResult Init() override;
+    const std::string& PortName() const { return mPortName; }
+    bool operator==(const IEBFLogChannel& aInstance) const override {
+        bool ret = false;
+
+        try {
+            const auto& castedChannel =
+                dynamic_cast<const CEBFLogChannelUART&>(aInstance);
+
+            ret = IEBFLogChannel::operator==(aInstance) &&
+                  mPortName == castedChannel.PortName();
+        } catch (...) {}
+
+        return ret;
+    }
     bool operator==(const CEBFLogChannelUART& aInstance) const {
         return IEBFLogChannel::operator==(aInstance) &&
                mPortName == aInstance.mPortName;
     }
-    const std::string& PortName() const { return mPortName; }
+
+    std::ostream& LogStream() { mSs.clear(); return mSs; }
+    EEBFResult Out(const char* aStr) override;
 
 protected:
-    EEBFResult out(const char* aStr) override;
     void close();
 
 protected:
@@ -64,6 +80,7 @@ protected:
 #else
 #error "Unsupported operating system"
 #endif
+    std::stringstream mSs;
 };
 
 #endif  // CEBFLOGCHANNELUART_HPP

@@ -37,13 +37,14 @@ public:
         mReady = true;
         return EEBFResOk;
     }
-    virtual EEBFResult out(const char* aStr) = 0;
-
     virtual bool operator==(const IEBFLogChannel& aInstance) const {
         return mType == aInstance.mType;
     }
     bool IsReady() const { return mReady; }
     EEBFLogChannel Type() const { return mType; }
+
+    virtual std::ostream& LogStream() = 0;
+    virtual EEBFResult Out(const char* aStr) = 0;
 
 protected:
     const EEBFLogChannel mType;
@@ -88,7 +89,7 @@ public:
                                 ...) const = 0;
     virtual EEBFResult LogPanic(const char* aComponent, const char* aFormat,
                                 ...) const = 0;
-    virtual std::istream& LogStream(const char* aComponent) const = 0;
+    virtual std::ostream& LogStream() const = 0;
 
 public:
     static const char* StrEEBFLogChannel[];

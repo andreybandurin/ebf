@@ -164,11 +164,13 @@ void CEBFTimerMgr::doExec() {
 
             if (!mSleep || until <= now) {
                 EBF_LOG_DEBUG("Waiting for %d ms",
-                          (until > now)
-                              ? chrono::duration_cast<chrono::milliseconds>(until - now)
-                              : chrono::milliseconds(0));
+                              (until > now)
+                                  ? chrono::duration_cast<chrono::milliseconds>(
+                                        until - now)
+                                  : chrono::milliseconds(0));
                 status = mSleepVar.wait_until(lockSleep, until);
-                EBF_LOG_DEBUG("mSleepVar.wait_until() completed, reason: %s",
+                EBF_LOG_DEBUG(
+                    "mSleepVar.wait_until() completed, reason: %s",
                     (cv_status::no_timeout == status) ? "notified" : "timeout");
             } else {
                 EBF_LOG_DEBUG_NA("No sleep required");

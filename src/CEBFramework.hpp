@@ -60,11 +60,6 @@ public:
                           uint32_t aRepeat) override;
     EEBFResult StopTimer(const char* aName) override;
 
-    EEBFResult SubscribeTimerConsumer(
-        IEBFTimerEventConsumer* aConsumer) override;
-    EEBFResult UnsubscribeTimerConsumer(
-        IEBFTimerEventConsumer* aConsumer) override;
-
     void NotifyTimerExpired(const std::string& aName);
 
     const CEBFWatchdog& Watchdog() const { return *mWatchdog; }

@@ -181,7 +181,7 @@ EEBFResult CEBFLogChannelUART::Init() {
     return ret;
 }
 
-EEBFResult CEBFLogChannelUART::out(const char* aStr) {
+EEBFResult CEBFLogChannelUART::Out(const char* aStr) {
     EEBFResult ret = EEBFResOk;
 
     if (mReady) {
