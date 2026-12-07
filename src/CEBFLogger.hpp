@@ -22,6 +22,7 @@
 #include <mutex>
 
 #include "IEBFLogger.hpp"
+#include "IEBFramework.hpp"
 
 #ifndef CEBFLOGGER_HPP_
 #define CEBFLOGGER_HPP_

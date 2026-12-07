@@ -33,16 +33,82 @@
 
 using namespace std;
 
-char const* CEBFWatchdog::StrEWDState[] = {"EWDStateNotInited", "EWDStateIdle",
-                                           "EWDStateWatch", "EWDStateClosing",
-                                           "EWDStateMax"};
+::std::string to_string(native_handle_type aVal) {
+    stringstream ss;
+    ss << aVal;
+    return ss.str();
+}
+
+CEBFWatcher::CEBFWatcher(CEBFramework& aEBF, uint32_t aTimeoutMs)
+#ifndef EBF_CALL_WATCHDOG_DIRECTLY
+    : CEBFWDTimerExpiredEventConsumer(ConstructName())
+    , mEBF(aEBF)
+#else
+    : mEBF(aEBF)
+#endif
+    , mName(ConstructName())
+    , mTimeoutMs(aTimeoutMs)
+    , mIsWatched(false) {
+    EBF_LOG_DEBUG("New watcher %s created", mName.c_str());
+}
+
+CEBFWatcher::~CEBFWatcher() {
+    AbortWatchedThread();
+    EBF_LOG_DEBUG("Watcher %s destroyed", mName.c_str());
+}
+
+string CEBFWatcher::ConstructName() {
+    stringstream ss;
+
+    ss << GetNativeHandle();
+    return ss.str();
+}
+
+void CEBFWatcher::WatchMe() {
+    if (!mIsWatched) {
+        mIsWatched = true;
+        mWatchedThread = GetNativeHandle();
+        mEBF.SubscribeConsumer(this);
+        EBF_LOG_DEBUG("Watchdog %s activated, thread: %s", mName.c_str(),
+                      to_string(mWatchedThread).c_str());
+    }
+}
+
+void CEBFWatcher::CoolDown() {
+    if (mIsWatched && mWatchedThread == GetNativeHandle()) {
+        EBF_LOG_DEBUG("Watchdog %s desactivated, thread: %p", mName.c_str(),
+                      to_string(mWatchedThread).c_str());
+        mEBF.UnsubscribeConsumer(this);
+        mIsWatched = false;
+        mWatchedThread = static_cast<native_handle_type>(0);
+    }
+}
+
+void CEBFWatcher::AbortWatchedThread() {
+    if (mIsWatched) {
+        EBF_LOG_INFO("Kill %s thread: %p", mName.c_str(), to_string(mWatchedThread).c_str());
+        mEBF.UnsubscribeConsumer(this);
+        mIsWatched = false;
+        killWatchedThread(mWatchedThread);
+        mWatchedThread = static_cast<native_handle_type>(0);
+        mEBF.Watchdog().HandleWatcherDone(mName);
+    }
+}
+
+void CEBFWatcher::HandleEvent(const CEBFWDTimerExpiredEvent& aEvent) {
+    if ((aEvent.Consumer() == nullptr || aEvent.Consumer() == this) &&
+        mName == aEvent.Name() && IsWatched()) {
+        EBF_LOG_INFO("Watchdog %s timer expired", mName.c_str());
+        AbortWatchedThread();
+    }
+}
 
 #ifdef __unix__
-native_handle_type CEBFWatcher::getNativeHandle() {
+native_handle_type CEBFWatcher::GetNativeHandle() {
     return pthread_self();
 }
 
-void CEBFWatcher::killWatchedThread() {
+void CEBFWatcher::killWatchedThread(native_handle_type aHandle) {
     struct sigaction actions;
 
     memset(&actions, 0, sizeof(actions));
@@ -51,64 +117,50 @@ void CEBFWatcher::killWatchedThread() {
     actions.sa_handler = thread_exit_handler;
     sigaction(SIGUSR1, &actions, NULL);
 
-    pthread_kill(mWatchedThread, SIGUSR1);
-    pthread_detach(mWatchedThread);
+    pthread_kill(aHandle, SIGUSR1);
+    pthread_detach(aHandle);
 }
 
-static void thread_exit_handler(int) {
+void CEBFWatcher::thread_exit_handler(int) {
     pthread_exit(0);
 }
 #elif defined(_WIN32) || defined(_WIN64)
-native_handle_type CEBFWatcher::getNativeHandle() {
-    return (native_handle_type)(intptr_t)GetThreadId(mWatchedThread);
+native_handle_type CEBFWatcher::GetNativeHandle() {
+    return static_cast<native_handle_type>(::GetCurrentThread());
 }
 
-void CEBFWatcher::killWatchedThread() {
-    TerminateThread(mWatchedThread, 0);
+void CEBFWatcher::killWatchedThread(native_handle_type aHandle) {
+    ::TerminateThread(static_cast<HANDLE>(aHandle), static_cast<DWORD>(0));
 }
 #else
 #error "Unsupported operating system"
 #endif
 
-#ifdef CALL_WATCHDOG_DIRECTLY
+#ifdef EBF_CALL_WATCHDOG_DIRECTLY
 void CEBFWatcher::HandleEvent(const CEBFWDTimerExpiredEvent& aEvent) {
     if (aEvent.Name() == mName) {
-        mWatchdog.HandleTimerExpired(mName);
+        mEBF.Watchdog().HandleTimerExpired(mName);
     }
 }
 #endif
 
-CEBFWatchdog::CEBFWatchdog(CEBFramework& aEBF, uint32_t aDefaultTimeoutMs)
+CEBFWatchdog::CEBFWatchdog(CEBFramework& aEBF, uint32_t aMainThreadTimeoutMs)
     : mEBF(aEBF)
-    , mState(EWDStateNotInited)
-    , mDefaultTimeoutMs(aDefaultTimeoutMs)
-    , mTimeoutMs(aDefaultTimeoutMs)
-    , mSpuriousWakeup(true)
-    , mStarted(false)
+    , mQuit(false)
+    , mMainThreadTimeoutMs(aMainThreadTimeoutMs)
     ,
-#ifdef EBF_DO_NOT_KILL_MAIN_THREAD
-    mWorkThread(nullptr)
-    , mWorkSpuriousWakeup(true)
-    ,
+#ifndef EBF_DO_NOT_KILL_MAIN_THREAD
+    mMainThread(CEBFWatcher::GetNativeHandle())
 #endif
-#ifdef EBF_DO_NOT_KILL_MAIN_THREAD
-#endif
-    mIgnoreLogged(false) {
+{
     EBF_TRACE_FUNC();
-    static_assert(
-        sizeof(StrEWDState) / sizeof(StrEWDState[0]) == EWDStateMax + 1,
-        "StrEWDState & EWDState size mismatch");
 }
-
-static void thread_exit_handler(int sig);
 
 CEBFWatchdog::~CEBFWatchdog() {
     if (mWatchThread) {
-
-        mState = EWDStateClosing;
-
-        mSpuriousWakeup = false;
-        mCondVar.notify_one();
+        EBF_LOG_INFO_NA("Destroing the worker thread...");
+        mQuit = true;
+        notify();
         mWatchThread->join();
     }
 
@@ -117,253 +169,155 @@ CEBFWatchdog::~CEBFWatchdog() {
 
 EEBFResult CEBFWatchdog::Init() {
     EEBFResult ret = EEBFResOk;
-    EWDState old_state(mState);
 
-    if (EWDStateNotInited == mState) {
-        unique_lock<mutex> lock(mStartedVarMtx);
-
-        assert(!mWatchThread);
-        mStarted = true;
-        EBF_LOG_DEBUG_NA("Trying to init the watchdog...");
-        mWatchThread = make_shared(CEBFWatchdog::exec, this);
+    if (!mWatchThread && !mQuit) {
+        EBF_LOG_INFO_NA("Initing the worker thread...");
+        mWatchThread = make_shared<thread>(CEBFWatchdog::exec, this);
 
         if (mWatchThread) {
-
-            while (mStarted) {
-                mStartedVar.wait(lock);
-            }
-            EBF_LOG_DEBUG_NA("Watchdog started!");
+            notify();
         } else {
             ret = EEBFResNoMemory;
             EBF_LOG_ERROR_NA("Cannot create watchdog: no memory!");
         }
     } else {
         ret = EEBFResInvalidState;
-        EBF_LOG_WARNING("Wrong state: %s!", StrEWDState[(int)old_state]);
+        EBF_LOG_ERROR_NA(
+            "Either the watchdog already initialized or is closing!");
     }
 
     return ret;
-}
-
-EEBFResult CEBFWatchdog::WatchMe() {
-    return WatchMe(mDefaultTimeoutMs);
 }
 
 EEBFResult CEBFWatchdog::WatchMe(uint32_t aTimeoutMs) {
     EEBFResult ret = EEBFResOk;
 
     if (EBF_NO_WATCHDOG == aTimeoutMs) {
-        mTimeoutMs = aTimeoutMs;
-
-        if (!mIgnoreLogged) {
-            EBF_LOG_DEBUG_NA("Timeout is EBF_NO_WATCHDOG, ignore");
-            mIgnoreLogged = true;
-        }
+        EBF_LOG_DEBUG_NA("Timeout is EBF_NO_WATCHDOG, ignore");
     } else {
-        EWDState old_state(mState);
-        lock_guard<mutex> lock(mWatcherMtx);
-        (void)lock;
+        auto name = CEBFWatcher::ConstructName();
+        lock_guard<mutex> lockWatcher(mWatcherListMtx);
+        (void)lockWatcher;
+        auto it =
+            find_if(mWatcherList.begin(), mWatcherList.end(),
+                    [&](CEBFWatcher& item) { return item == name; });
 
-        if (find_if(mWatherList))
-            if (EWDStateIdle == mState) {
-                unique_lock<mutex> lock(mStartedVarMtx);
-
-                mTimeoutMs = aTimeoutMs;
-                mWatchedThread = getNativeHandle();
-                EBF_LOG_DEBUG_NA("Trying to start watching...");
-
-                mStarted = true;
-                mSpuriousWakeup = false;
-                mCondVar.notify_one();
-
-                while (mStarted) {
-                    mStartedVar.wait(lock);
-                }
-            } else {
-                ret = EEBFResInvalidState;
-                EBF_LOG_WARNING("@rong state: %s!",
-                                StrEWDState[(int)old_state]);
-            }
-
-        EBF_LOG_DEBUG("State %s => %s, result: %s", StrEWDState[(int)old_state],
-                      StrEWDState[(int)mState], StrEEBFResult[(int)ret]);
+        if (it == mWatcherList.cend()) {
+            EBF_LOG_DEBUG("No watcher %s found, create", name.c_str());
+            mWatcherList.emplace_back(mEBF, aTimeoutMs);
+            mWatcherList.back().WatchMe();
+        } else if (it->IsWatched()) {
+            EBF_LOG_WARNING("Watcher %s already exists & active!",
+                            name.c_str());
+        } else {
+            EBF_LOG_DEBUG("Watcher %s already exists, activate",
+                          name.c_str());
+            it->WatchMe();
+        }
     }
 
     return ret;
 }
 
-EEBFResult CEBFWatchdog::CoolDown() {
+EEBFResult CEBFWatchdog::CoolDown(native_handle_type aThread) {
     EEBFResult ret = EEBFResOk;
-    EWDState old_state(mState);
+    native_handle_type thread = ((native_handle_type)0 == aThread) ? CEBFWatcher::GetNativeHandle() : aThread;
+    const auto* name = to_string(thread).c_str();
+    lock_guard<mutex> lockWatcher(mWatcherListMtx);
+    (void)lockWatcher;
+    auto it = find_if(mWatcherList.begin(), mWatcherList.end(),
+                      [&](CEBFWatcher& item) { return item == thread; });
 
-    if (EBF_NO_WATCHDOG == mTimeoutMs) {
-        if (!mIgnoreLogged) {
-            EBF_LOG_DEBUG_NA("Timeout is EBF_NO_WATCHDOG, ignore");
-            mIgnoreLogged = true;
-        }
+    if (it == mWatcherList.cend()) {
+        EBF_LOG_WARNING("No watcher %s is found!", name);
+        ret = EEBFResNoEntity;
+    } else if (!it->IsWatched()) {
+        EBF_LOG_WARNING("Watcher %s is not active!", name);
     } else {
-
-        if (EWDStateWatch == mState) {
-            unique_lock<mutex> lock(mStartedVarMtx);
-
-            EBF_LOG_DEBUG_NA("Trying to stop watching...");
-
-            mStarted = false;
-            mSpuriousWakeup = false;
-            mCondVar.notify_one();
-
-            while (!mStarted) {
-                mStartedVar.wait(lock);
-            }
-        } else {
-            ret = EEBFResInvalidState;
-            EBF_LOG_WARNING(EBF_COMPONENT, "CEBFWatchdog::%s, wrong state: %s!",
-                            __FUNCTION__, StrEWDState[(int)old_state]);
-        }
-
-        EBF_LOG_DEBUG(EBF_COMPONENT,
-                      "CEBFWatchdog::%s, state %s => %s, result: %s",
-                      __FUNCTION__, StrEWDState[(int)old_state],
-                      StrEWDState[(int)mState], StrEEBFResult[(int)ret]);
+        EBF_LOG_DEBUG("Watcher %s found, deactivate", name);
+        it->CoolDown();
     }
 
     return ret;
+}
+
+void CEBFWatchdog::HandleTimerExpired(const std::string& aName) {
+    {
+        lock_guard<mutex> lock(mExpiredTimerListMtx);
+        (void)lock;
+
+        mExpiredTimerList.push_back(aName);
+    }
+    notify();
+}
+
+void CEBFWatchdog::HandleWatcherDone(const std::string& aName) {
+    {
+        lock_guard<mutex> lock(mWatcherListMtx);
+        (void)lock;
+
+        mDoneTimerList.push_back(aName);
+    }
+    notify();
 }
 
 void CEBFWatchdog::exec(CEBFWatchdog* aThis) {
-    do {
-        cv_status status = cv_status::no_timeout;
-
-        if (EWDStateNotInited == aThis->mState) {
-            LOG_DEBUG(aThis->mEBF, EBF_COMPONENT, "State: %s",
-                      StrEWDState[(int)aThis->mState]);
-        } else if (EWDStateClosing == aThis->mState) {
-            LOG_DEBUG(aThis->mEBF, EBF_COMPONENT, "State: %s",
-                      StrEWDState[(int)aThis->mState]);
-            break;
-        } else if (EWDStateWatch == aThis->mState) {
-            uint32_t timeout = aThis->mTimeoutMs;
-            unique_lock<mutex> lock(aThis->mCondMutex);
-
-            aThis->mStartTime = chrono::system_clock::now();
-            aThis->EBF_LOG_DEBUG(
-                EBF_COMPONENT,
-                "CEBFWatchdog::%s, state: %s, start waiting for %d ms",
-                __FUNCTION__, StrEWDState[(int)aThis->mState], timeout);
-
-            aThis->mStartedVarMtx.lock();
-            aThis->mStartedVarMtx.unlock();
-            aThis->mSpuriousWakeup = true;
-            aThis->mStarted = false;
-            aThis->mStartedVar.notify_one();
-
-            while (aThis->mSpuriousWakeup) {
-                uint32_t elapsed = 0;
-
-                status = aThis->mCondVar.wait_for(
-                    lock, chrono::milliseconds(timeout));
-                elapsed = chrono::duration_cast<chrono::milliseconds>(
-                              chrono::system_clock::now() - aThis->mStartTime)
-                              .count();
-
-                if (timeout <= elapsed) {
-                    status = cv_status::timeout;
-                } else {
-                    timeout -= elapsed;
-                }
-            }
-        } else if (EWDStateIdle == aThis->mState) {
-            unique_lock<mutex> lock(aThis->mCondMutex);
-
-            aThis->EBF_LOG_DEBUG(EBF_COMPONENT, "CEBFWatchdog::%s, state: %s",
-                                 __FUNCTION__, StrEWDState[(int)aThis->mState]);
-
-            aThis->mStartedVarMtx.lock();
-            aThis->mStartedVarMtx.unlock();
-            aThis->mSpuriousWakeup = true;
-            aThis->mStarted = false;
-            aThis->mStartedVar.notify_one();
-
-            while (aThis->mSpuriousWakeup) {
-                aThis->mCondVar.wait(lock);
-            }
-        } else {
-            assert(0);
-        }
-
-        if (cv_status::no_timeout == status) {
-            aThis->handleCondVarNotify();
-        } else {
-            aThis->handleTimeoutExpired();
-        }
-
-    } while (aThis->mState != EWDStateClosing);
+    aThis->doExec();
 }
 
-void CEBFWatchdog::handleTimeoutExpired() {
-    if (EWDStateWatch == mState) {
-        if (mStartTime != chrono::time_point<chrono::system_clock>()) {
-            int32_t elapsed = chrono::duration_cast<chrono::milliseconds>(
-                                  chrono::system_clock::now() - mStartTime)
-                                  .count();
+void CEBFWatchdog::doExec() {
+    EBF_LOG_DEBUG_NA("Worker thread initied");
+    while (!mQuit) {
+        {
+            lock_guard<mutex> lockWatcher(mWatcherListMtx);
+            (void)lockWatcher;
 
-            EBF_LOG_ERROR(
-                EBF_COMPONENT,
-                "CEBFWatchdog::%s: timeout expired! Elapsed time: %d ms",
-                __FUNCTION__, elapsed);
-        } else {
-            EBF_LOG_WARNING(EBF_COMPONENT,
-                            "CEBFWatchdog::%s, state: %s, timeout "
-                            "expired but mStartTime is empty!",
-                            __FUNCTION__, StrEWDState[(int)mState]);
+            // Abort timed out threads
+            {
+                lock_guard<mutex> lockExpired(mExpiredTimerListMtx);
+                (void)lockExpired;
+
+                for (const auto& expired : mExpiredTimerList) {
+                    auto it = find_if(mWatcherList.begin(), mWatcherList.end(),
+                                      [&](CEBFWatcher& watcher) {
+                                          return watcher == expired;
+                                      });
+
+                    if (it != mWatcherList.end()) {
+                        it->AbortWatchedThread();
+                    }
+                }
+            }
+
+            // Erase done threads
+            {
+                lock_guard<mutex> lockDone(mDoneTimerListMtx);
+                (void)lockDone;
+
+                for (const auto& done : mDoneTimerList) {
+                    mWatcherList.remove_if([&](CEBFWatcher& watcher) {
+                                          return watcher == done;
+                                      });
+                }
+            }
+
+            {
+                unique_lock<mutex> lockSleep(mSleepMtx);
+
+                mSleepVar.wait(lockSleep, [this](){
+                    return mSleep; });
+            }
         }
-
-        mState = EWDStateIdle;
-        killWatchedThread();
-    } else if (mState != EWDStateClosing) {
-        EBF_LOG_ERROR(EBF_COMPONENT,
-                      "CEBFWatchdog::%s, state: %s and timeout expired!",
-                      __FUNCTION__, StrEWDState[(int)mState]);
-
-        mState = EWDStateIdle;
+        EBF_LOG_DEBUG_NA("Worker thread exited");
     }
 }
 
-void CEBFWatchdog::handleCondVarNotify() {
-    if (EWDStateNotInited == mState) {
-        EBF_LOG_DEBUG(EBF_COMPONENT, "CEBFWatchdog::%s, state: %s",
-                      __FUNCTION__, StrEWDState[(int)mState]);
-        mState = EWDStateIdle;
-    } else if (EWDStateIdle == mState) {
-        EBF_LOG_DEBUG(EBF_COMPONENT,
-                      "CEBFWatchdog::%s, state: %s => EWDStateWatch",
-                      __FUNCTION__, StrEWDState[(int)mState]);
-        mState = EWDStateWatch;
-    } else if (EWDStateWatch == mState) {
-        if (mStartTime != chrono::time_point<chrono::system_clock>()) {
-            EBF_LOG_DEBUG(
-                EBF_COMPONENT,
-                "CEBFWatchdog::%s: operation completed, elapsed time: %d ms, "
-                "state: %s => EWDStateIdle",
-                __FUNCTION__,
-                chrono::duration_cast<chrono::milliseconds>(
-                    chrono::system_clock::now() - mStartTime)
-                    .count(),
-                StrEWDState[(int)mState]);
-        } else {
-            EBF_LOG_DEBUG(EBF_COMPONENT,
-                          "CEBFWatchdog::%s: operation completed, "
-                          "state: %s => EWDStateIdle",
-                          __FUNCTION__, StrEWDState[(int)mState]);
-        }
+void CEBFWatchdog::notify() {
+    unique_lock<mutex> lock(mSleepMtx);
+    (void)lock;
 
-        mState = EWDStateIdle;
-    } else if (EWDStateClosing == mState) {
-        EBF_LOG_DEBUG(EBF_COMPONENT, "CEBFWatchdog::%s, state: %s",
-                      __FUNCTION__, StrEWDState[(int)mState]);
-    } else {
-        EBF_LOG_ERROR(EBF_COMPONENT, "CEBFWatchdog::%s, state: %s",
-                      __FUNCTION__, StrEWDState[(int)mState]);
-        assert(0);
+    if (mWatchThread) {
+        mSleep = true;
+        mSleepVar.notify_one();
     }
 }

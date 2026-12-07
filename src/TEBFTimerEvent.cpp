@@ -33,3 +33,12 @@ void IEBFTimerExpiredEventConsumer::HandleEvent(const IEBFTimerEvent& aEvent) {
         }
     } catch (...) {}
 }
+
+void CEBFTimerExpiredEventConsumer::HandleEvent(
+    const IEBFTimerExpiredEvent& aEvent) {
+    try {
+        if (!aEvent.Consumer() || aEvent.Consumer() == this) {
+            HandleEvent(dynamic_cast<const CEBFTimerExpiredEvent&>(aEvent));
+        }
+    } catch (...) {}
+}

@@ -28,7 +28,7 @@ class IEBFTimerEventConsumer;
 
 class CEBFTimer {
 public:
-    CEBFTimer(const char* aName, uint32_t aTimeoutMs, uint32_t aRepeat)
+    CEBFTimer(const std::string& aName, uint32_t aTimeoutMs, uint32_t aRepeat)
         : mName(aName)
         , mTimeoutMs(aTimeoutMs)
         , mRepeat(aRepeat)

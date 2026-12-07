@@ -67,6 +67,9 @@ public:
 
     void NotifyTimerExpired(const std::string& aName);
 
+    const CEBFWatchdog& Watchdog() const { return *mWatchdog; }
+    CEBFWatchdog& Watchdog() { return *mWatchdog; }
+
 protected:
     EEBFResult init() override;
 
@@ -86,10 +89,11 @@ protected:
     std::shared_ptr<CEBFServiceEventConsumer> mServiceEventConsumer;
 
     EEBFLogSeverity mDefaultSeverity;
+
     std::shared_ptr<IEBFLogger> mLogger;
     std::shared_ptr<CEBFWatchdog> mWatchdog;
-
     std::shared_ptr<CEBFTimerMgr> mTimerMgr;
+
     std::mutex mEventMtx;
     std::condition_variable mEventCvr;
 };

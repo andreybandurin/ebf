@@ -110,12 +110,12 @@ EEBFResult CEBFramework::init() {
     return ret;
 }
 
-void CEBFramework::sendEvent(EEBFServiceEvent aCommand) {
-    sendEvent(CEBFServiceEvent{aCommand});
+void CEBFramework::SendEvent(EEBFServiceEvent aCommand) {
+    SendEvent(CEBFServiceEvent{aCommand});
 }
 
 EEBFResult CEBFramework::Run() {
-    const time_point<system_clock> startTime(system_clock::now());
+    auto startTime = system_clock::now();
     EEBFResult ret = EEBFResOk;
     bool exit(false);
 
@@ -168,10 +168,14 @@ EEBFResult CEBFramework::Run() {
 
             if (!exit) {
                 /* Process the queued event */
-                mWatchdog->WatchMe();
+#ifndef EBF_DO_NOT_KILL_MAIN_THREAD
+                mWatchdog->WatchMe(mMainloopTimeoutMs);
+#endif
                 mEventProcessor->Tick();
                 one_event_processed = true;
+#ifndef EBF_DO_NOT_KILL_MAIN_THREAD
                 mWatchdog->CoolDown();
+#endif
                 EBF_LOG_DEBUG_NA("Process queued event completed");
             }
         }
@@ -282,7 +286,7 @@ EEBFResult CEBFramework::Exit() {
 
     if (EFWStateIdle == mState || EFWStateRunnng == mState ||
         EFWStatePaused == mState) {
-        sendEvent(EEBFServiceEventCmdExit);
+        SendEvent(EEBFServiceEventCmdExit);
     } else {
         ret = EEBFResInvalidState;
     }
@@ -295,7 +299,7 @@ EEBFResult CEBFramework::Exit() {
     return ret;
 }
 
-void CEBFramework::sendEvent(const IEBFEvent& aEvent) {
+void CEBFramework::SendEvent(const IEBFEvent& aEvent) {
     mEventProcessor->SendEvent(aEvent);
     mEventCvr.notify_one();
 }

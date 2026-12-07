@@ -29,9 +29,9 @@
 template <typename T>
 class TEBFDataEvent : public IEBFEvent {
 public:
-    TEBFDataEvent(const char* aType, const T& aData)
+    TEBFDataEvent(const std::string& aType, const T& aData)
         : IEBFEvent(aType), mData(aData) {}
-    TEBFDataEvent(const char* aType, const T& aData,
+    TEBFDataEvent(const std::string& aType, const T& aData,
                   const IEBFEventConsumer* aConsumer)
         : IEBFEvent(aType, aConsumer), mData(aData) {}
     virtual ~TEBFDataEvent() = default;

@@ -52,7 +52,6 @@ EEBFResult CEBFLogChannelUART::Init() {
                         NULL, OPEN_EXISTING, 0, NULL);
 
         if (h == INVALID_HANDLE_VALUE) {
-            EBF_LOG_ERROR("CreateFile failed: %s", to_string(GetLastError()));
             ret = EEBFResIOError;
             break;
         }
@@ -62,7 +61,6 @@ EEBFResult CEBFLogChannelUART::Init() {
         dcb.DCBlength = sizeof(dcb);
 
         if (!GetCommState(h, &dcb)) {
-            EBF_LOG_ERROR("GetCommState failed: %s", to_string(GetLastError()));
             ret = EEBFResIOError;
             break;
         }
@@ -84,7 +82,6 @@ EEBFResult CEBFLogChannelUART::Init() {
         dcb.fInX = FALSE;
 
         if (!SetCommState(h, &dcb)) {
-            EBF_LOG_ERROR("SetCommState failed: %s", to_string(GetLastError()));
             ret = EEBFResIOError;
             break;
         }
@@ -96,8 +93,6 @@ EEBFResult CEBFLogChannelUART::Init() {
         timeouts.WriteTotalTimeoutConstant = 5000;
 
         if (!SetCommTimeouts(h, &timeouts)) {
-            EBF_LOG_ERROR("SetCommTimeouts failed: %s",
-                          to_string(GetLastError()));
             ret = EEBFResIOError;
             break;
         }
@@ -106,7 +101,6 @@ EEBFResult CEBFLogChannelUART::Init() {
         mFd = ::open(mPortName.c_str(), O_RDWR | O_NOCTTY | O_SYNC);
 
         if (mFd < 0) {
-            EBF_LOG_ERROR("open failed: %s", to_string(GetLastError()));
             ret = EEBFResIOError;
             break;
         }
@@ -114,7 +108,6 @@ EEBFResult CEBFLogChannelUART::Init() {
         struct termios tty;
 
         if (tcgetattr(mFd, &tty) != 0) {
-            EBF_LOG_ERROR("tcgetattr failed: %s", strerror(errno));
             ret = EEBFResIOError;
             break;
         }
@@ -143,7 +136,6 @@ EEBFResult CEBFLogChannelUART::Init() {
                 break;
 #endif
             default:
-                EBF_LOG_ERROR("Invalid baud rate: %u", mBaudRate);
                 ret = EEBFResInvalidArgument;
                 break;
         }
@@ -172,13 +164,12 @@ EEBFResult CEBFLogChannelUART::Init() {
         tty.c_cc[VTIME] = 0;
 
         if (tcsetattr(mFd, TCSANOW, &tty) != 0) {
-            EBF_LOG_ERROR("tcsetattr failed: %s", strerror(errno));
             ret = EEBFResIOError;
             break;
         }
         tcflush(mFd, TCIOFLUSH);
 #endif
-        mRead = true;
+        mReady = true;
         break;
     }
 
@@ -206,19 +197,16 @@ EEBFResult CEBFLogChannelUART::out(const char* aStr) {
                 remaining > 0x7FFFFFFF ? 0x7FFFFFFF : remaining);
 
             if (!WriteFile(h, aStr, chunk, &written, NULL)) {
-                EBF_LOG_ERROR("WriteFile failed: %s",
-                              to_string(GetLastError()));
                 ret = EEBFResIOError;
                 break;
             }
 
             if (written == 0) {
-                EBF_LOG_ERROR_NA("WriteFile: no data written");
                 ret = EEBFResIOError;
                 break;
             }
 
-            buffer += written;
+            aStr += written;
             remaining -= written;
         }
 
@@ -230,13 +218,11 @@ EEBFResult CEBFLogChannelUART::out(const char* aStr) {
                 if (errno == EINTR)
                     continue;
 
-                EBF_LOG_ERROR("write failed: %s", strerror(errno));
                 ret = EEBFResIOError;
                 break;
             }
 
             if (written == 0) {
-                EBF_LOG_ERROR_NA("No data written");
                 ret = EEBFResIOError;
                 break;
             }

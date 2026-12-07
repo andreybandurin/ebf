@@ -48,6 +48,7 @@ public:
 
 protected:
     static void exec(CEBFTimerMgr* aThis);
+    void doExec();
     void notify();
     void checkAndSendEvent();
 

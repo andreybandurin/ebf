@@ -19,12 +19,6 @@
 #ifndef CEBFWATCHDOG_HPP_
 #define CEBFWATCHDOG_HPP_
 
-#include <unistd.h>
-#include <atomic>
-#include <condition_variable>
-#include <list>
-#include <mutex>
-#include <thread>
 
 #ifdef __unix__
 #include <pthread.h>
@@ -40,29 +34,39 @@ typedef HANDLE native_handle_type;
 #error "Unsupported operating system"
 #endif
 
+#include <unistd.h>
+#include <sstream>
+#include <atomic>
+#include <condition_variable>
+#include <list>
+#include <mutex>
+#include <thread>
+
+//namespace std {
+//::std::string to_string(::std::native_handle_type aVal);
+//}
+
 #include "EBFGeneral.hpp"
 #include "TEBFTimerEvent.hpp"
+
+#define WATCHER_PREFIX "EBFWD "
 
 class CEBFramework;
 class CEBFWatchdog;
 class CEBFServiceEvent;
 class IEBFTimerExpiredEvent;
 
-#ifdef CALL_WATCHDOG_DIRECTLY
 EBF_DECLARE_TIMER_EXPIRED_EVENT(CEBFWDTimerExpiredEvent,
                                 CEBFWDTimerExpiredEventConsumer)
+
+#ifndef EBF_CALL_WATCHDOG_DIRECTLY
 class CEBFWatcher : public CEBFWDTimerExpiredEventConsumer {
 #else
 class CEBFWatcher {
 #endif
 public:
-    CEBFWatcher(CEBFWatchdog& aWatchdog, const std::string& aName,
-                uint32_t aTimeoutMs)
-        : mWatchdog(aWatchdog)
-        , mName(aName)
-        , mTimeoutMs(aTimeoutMs)
-        , mIsWatched(false) {}
-    virtual ~CEBFWatcher() { AbortWatchedThread(); }
+    CEBFWatcher(CEBFramework& aEBF, uint32_t aTimeoutMs);
+    virtual ~CEBFWatcher();
 
     CEBFWatcher(const CEBFWatcher&) = delete;
     CEBFWatcher(CEBFWatcher&& aInstance) = delete;
@@ -70,51 +74,47 @@ public:
     CEBFWatcher& operator=(CEBFWatcher&& aInstance) = delete;
 
     bool operator==(const std::string& aName) const { return mName == aName; }
+    bool operator==(const std::native_handle_type& aHandler) const {
+        return mWatchedThread == aHandler;
+    }
     bool operator==(const IEBFTimerExpiredEvent& aEvent) const {
         return operator==(aEvent.Name());
     }
 
-    void WatchMe() {
-        if (!mIsWatched) {
-            mIsWatched = true;
-            mWatchedThread = getNativeHandle();
-        }
-    }
-    bool IsWatched() const { return mIsWatched; }
-    void CoolDown() {
-        if (mIsWatched) {
-            mIsWatched = false;
-            mWatchedThread = 0;
-        }
-    }
-    void AbortWatchedThread() {
-        if (mIsWatched) {
-            killWatchedThread();
-            mIsWatched = false;
-            mWatchedThread = 0;
-        }
-    }
+    static std::string ConstructName();
 
-#ifdef CALL_WATCHDOG_DIRECTLY
+    void WatchMe();
+    bool IsWatched() const { return mIsWatched; }
+    void CoolDown();
+    void AbortWatchedThread();
+
+#ifdef EBF_CALL_WATCHDOG_DIRECTLY
+    void HandleEvent(const CEBFWDTimerExpiredEvent& aEvent);
+#else
     void HandleEvent(const CEBFWDTimerExpiredEvent& aEvent) override;
 #endif
 
-protected:
     /* Platform-dependent */
-    std::native_handle_type getNativeHandle();
-    void killWatchedThread();
+    static std::native_handle_type GetNativeHandle();
 
 protected:
-    CEBFWatchdog& mWatchdog;
-    std::string mName;
+    /* Platform-dependent */
+    static void killWatchedThread(std::native_handle_type aHandle);
+#ifdef __unix__
+    static void threadExitHandler(int);
+#endif
+
+protected:
+    CEBFramework& mEBF;
+    const std::string mName;
     uint32_t mTimeoutMs = EBF_NO_WATCHDOG;
     std::atomic_bool mIsWatched;
-    std::native_handle_type mWatchedThread = 0;
+    std::native_handle_type mWatchedThread = static_cast<std::native_handle_type>(0);
 };
 
 class CEBFWatchdog {
 public:
-    CEBFWatchdog(CEBFramework& aEBF, uint32_t aDefaultTimeoutMs);
+    CEBFWatchdog(CEBFramework& aEBF, uint32_t aMainThreadTimeoutMs);
     virtual ~CEBFWatchdog();
 
     CEBFWatchdog(const CEBFWatchdog&) = delete;
@@ -123,60 +123,39 @@ public:
     CEBFWatchdog& operator=(CEBFWatchdog&&) = delete;
 
     virtual EEBFResult Init();
-    virtual EEBFResult WatchMe();
     virtual EEBFResult WatchMe(uint32_t aTimeoutMs);
-    virtual EEBFResult CoolDown();
+    virtual EEBFResult CoolDown(std::native_handle_type aThread = 0);
 
     void HandleTimerExpired(const std::string& aName);
+    void HandleWatcherDone(const std::string& aName);
 
 protected:
-    enum EWDState {
-        EWDStateNotInited = 0,
-        EWDStateIdle,
-        EWDStateWatch,
-        EWDStateClosing,
-        EWDStateMax
-    };
-
     /* Thread function */
     static void exec(CEBFWatchdog* aThis);
-
-    /* Handlers */
-    void handleTimeoutExpired();
-    void handleCondVarNotify();
+    void doExec();
+    void notify();
 
 protected:
     CEBFramework& mEBF;
-    std::atomic<EWDState> mState;
-    static char const* StrEWDState[];
+    std::atomic_bool mQuit;
 
-    const uint32_t mDefaultTimeoutMs;
-    std::atomic<uint32_t> mTimeoutMs;
+    std::shared_ptr<std::thread> mWatchThread;
 
-    //    std::chrono::time_point<std::chrono::system_clock> mStartTime;
+    std::list<CEBFWatcher> mWatcherList;
+    std::mutex mWatcherListMtx;
+    std::list<std::string> mExpiredTimerList;
+    std::mutex mExpiredTimerListMtx;
+    std::list<std::string> mDoneTimerList;
+    std::mutex mDoneTimerListMtx;
 
-    std::shared_ptr<std::thread> mWatchThread = nullptr;
-    std::atomic<std::native_handle_type> mWatchedThread;
+    std::mutex mSleepMtx;
+    std::condition_variable mSleepVar;
+    bool mSleep = false;
 
-    std::mutex mWatcherMtx;
-    std::list<std::shared_ptr<CEBFWatcher>> mWatherList;
-
-    std::mutex mCondMutex;
-    std::condition_variable mCondVar;
-
-    std::atomic<bool> mSpuriousWakeup;
-
-    std::mutex mStartedVarMtx;
-    std::condition_variable mStartedVar;
-    std::atomic<bool> mStarted;
-
-#ifdef EBF_DO_NOT_KILL_MAIN_THREAD
-    std::thread* mWorkThread = nullptr;
-    std::mutex mWorkMutex;
-    std::condition_variable mWorkVar;
-    std::atomic<bool> mWorkSpuriousWakeup;
+#ifndef EBF_DO_NOT_KILL_MAIN_THREAD
+    std::native_handle_type mMainThread;
+    uint32_t mMainThreadTimeoutMs;
 #endif
-    std::atomic<bool> mIgnoreLogged;
 };
 
 #endif /* CEBFWATCHDOG_HPP_ */

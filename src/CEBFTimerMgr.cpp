@@ -137,53 +137,56 @@ void CEBFTimerMgr::notify() {
     mSleep = true;
     mSleepVar.notify_one();
 }
-void CEBFTimerMgr::exec(CEBFTimerMgr* aThis) {
-    while (!aThis->mQuit) {
-        auto sleepForMs = chrono::milliseconds::max();
-        auto until = chrono::system_clock::now() + sleepForMs;
 
-        aThis->checkAndSendEvent();
+void CEBFTimerMgr::exec(CEBFTimerMgr* aThis) {
+    aThis->doExec();
+}
+
+void CEBFTimerMgr::doExec() {
+    while (!mQuit) {
+        auto now = chrono::system_clock::now();
+        auto until = now + chrono::hours::max();
+
+        checkAndSendEvent();
 
         {
-            lock_guard<mutex> lock(aThis->mTimerListMtx);
-            (void)lock;
+            lock_guard<mutex> lockTimer(mTimerListMtx);
+            (void)lockTimer;
 
-            if (!aThis->mTimerList.empty()) {
-                sleepForMs = aThis->mTimerList.front().RemainingTime();
-                until = aThis->mTimerList.front().EndTime();
+            if (!mTimerList.empty()) {
+                until = mTimerList.front().EndTime();
             }
         }
 
         {
             cv_status status = cv_status::no_timeout;
-            unique_lock<mutex> lock(aThis->mSleepMtx);
+            unique_lock<mutex> lockSleep(mSleepMtx);
 
-            LOG_DEBUG(aThis->mEBF, EBF_COMPONENT, "Waiting for %d ms",
-                      sleepForMs);
-
-            if (!aThis->mSleep) {
-                status = aThis->mSleepVar.wait_until(lock, until);
+            if (!mSleep || until <= now) {
+                EBF_LOG_DEBUG("Waiting for %d ms",
+                          (until > now)
+                              ? chrono::duration_cast<chrono::milliseconds>(until - now)
+                              : chrono::milliseconds(0));
+                status = mSleepVar.wait_until(lockSleep, until);
+                EBF_LOG_DEBUG("mSleepVar.wait_until() completed, reason: %s",
+                    (cv_status::no_timeout == status) ? "notified" : "timeout");
+            } else {
+                EBF_LOG_DEBUG_NA("No sleep required");
             }
-            aThis->mSleep = false;
-
-            LOG_DEBUG(
-                aThis->mEBF, EBF_COMPONENT,
-                "mCondVar.wait_until() completed, "
-                "reason: %s",
-                (cv_status::no_timeout == status) ? "notified" : "timeout");
+            mSleep = false;
         }
     }
 }
 
 void CEBFTimerMgr::checkAndSendEvent() {
-    chrono::time_point<chrono::system_clock> now(chrono::system_clock::now());
     list<string> timer2notify;
 
     {
-        lock_guard<mutex> lock(mTimerListMtx);
-        (void)lock;
+        auto now = chrono::system_clock::now();
+        lock_guard<mutex> lockTimer(mTimerListMtx);
+        (void)lockTimer;
 
-        for (auto& timer : mTimerList) {
+        for (auto timer : mTimerList) {
             auto end = timer.EndTime();
 
             if (end <= now) {
@@ -194,12 +197,11 @@ void CEBFTimerMgr::checkAndSendEvent() {
                 char buf[TIMESTAMP_LEN + 1] = {0};
 
                 strftime(buf, TIMESTAMP_LEN, "%d:%m:%Y %H:%M:%S", tm);
-                // Add milliseconds
                 sprintf(buf, "%s:%06d", buf, milliseconds);
                 EBF_LOG_INFO("Timer %s expired, end time: %s, notify EBF",
                              timer.Name(), buf);
-                timer2notify.emplace_back(timer.Name());
                 timer.Complete();
+                timer2notify.push_back(timer.Name());
             }
         }
 
