@@ -38,11 +38,12 @@ EEBFResult CEBFLogChannelUART::Init() {
     EEBFResult ret = EEBFResOk;
 
     while (!mReady) {
-        DCB dcb;
-        string deviceName = mPortName;
-        HANDLE h = INVALID_HANDLE_VALUE;
 
 #ifdef __WIN32
+        string deviceName = mPortName;
+        HANDLE h = INVALID_HANDLE_VALUE;
+        DCB dcb;
+
         // For COM10 and higher the next format must be used:  \\.\COM10.
         if (deviceName.find("COM") == 0 && deviceName.size() > 4) {
             deviceName = "\\\\.\\" + deviceName;
@@ -212,7 +213,7 @@ EEBFResult CEBFLogChannelUART::Out(const char* aStr) {
 
 #elif defined(__unix__) || defined(__APPLE__)
         while (remaining > 0) {
-            ssize_t written = ::write(mFd, buffer, remaining);
+            ssize_t written = ::write(mFd, aStr, remaining);
 
             if (written < 0) {
                 if (errno == EINTR)
@@ -227,7 +228,7 @@ EEBFResult CEBFLogChannelUART::Out(const char* aStr) {
                 break;
             }
 
-            buffer += written;
+            aStr += written;
             remaining -= static_cast<size_t>(written);
         }
 #endif

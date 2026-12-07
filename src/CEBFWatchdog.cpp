@@ -16,7 +16,7 @@
  * along with this program.  If not, see <https://gnu.org>.
  *****************************************************************************/
 
-//#include <string.h>
+#include <cstring>
 #include <algorithm>
 #include <iostream>
 
@@ -33,11 +33,13 @@
 
 using namespace std;
 
-::std::string to_string(native_handle_type aVal) {
+#if defined(_WIN32) || defined(_WIN64)
+string to_string(native_handle_type aVal) {
     stringstream ss;
     ss << aVal;
     return ss.str();
 }
+#endif
 
 CEBFWatcher::CEBFWatcher(CEBFramework& aEBF, uint32_t aTimeoutMs)
 #ifndef EBF_CALL_WATCHDOG_DIRECTLY
@@ -115,14 +117,14 @@ void CEBFWatcher::killWatchedThread(native_handle_type aHandle) {
     memset(&actions, 0, sizeof(actions));
     sigemptyset(&(actions.sa_mask));
     actions.sa_flags = 0;
-    actions.sa_handler = thread_exit_handler;
+    actions.sa_handler = threadExitHandler;
     sigaction(SIGUSR1, &actions, NULL);
 
     pthread_kill(aHandle, SIGUSR1);
     pthread_detach(aHandle);
 }
 
-void CEBFWatcher::thread_exit_handler(int) {
+void CEBFWatcher::threadExitHandler(int) {
     pthread_exit(0);
 }
 #elif defined(_WIN32) || defined(_WIN64)

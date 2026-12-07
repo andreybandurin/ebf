@@ -23,6 +23,7 @@
 #include <list>
 
 #include <time.h>
+#include <string.h>
 
 #include "CEBFLogChannelUART.hpp"
 #include "CEBFLogger.hpp"
@@ -575,7 +576,7 @@ void CEBFLogHelper::prepareLogStr(char const* aComponent,
              tm);
     offset = strlen(aBuf);
     // Add milliseconds
-    sprintf(aBuf + offset, ":%06d", milliseconds);
+    sprintf(aBuf + offset, ":%06ld", milliseconds.count());
     offset = strlen(aBuf);
     aBuf[offset++] = 0x20;
 
