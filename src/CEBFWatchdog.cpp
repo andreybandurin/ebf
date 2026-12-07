@@ -16,8 +16,8 @@
  * along with this program.  If not, see <https://gnu.org>.
  *****************************************************************************/
 
-#include <cstring>
 #include <algorithm>
+#include <cstring>
 #include <iostream>
 
 #if defined(__unix__)
@@ -70,7 +70,9 @@ void CEBFWatcher::WatchMe() {
     if (!mIsWatched) {
         mIsWatched = true;
         mWatchedThread = GetNativeHandle();
+#ifndef EBF_CALL_WATCHDOG_DIRECTLY
         mEBF.SubscribeConsumer(this);
+#endif
         EBF_LOG_DEBUG("Watchdog %s activated, thread: %s", mName.c_str(),
                       to_string(mWatchedThread).c_str());
     }
@@ -80,7 +82,9 @@ void CEBFWatcher::CoolDown() {
     if (mIsWatched && mWatchedThread == GetNativeHandle()) {
         EBF_LOG_DEBUG("Watchdog %s desactivated, thread: %p", mName.c_str(),
                       to_string(mWatchedThread).c_str());
+#ifndef EBF_CALL_WATCHDOG_DIRECTLY
         mEBF.UnsubscribeConsumer(this);
+#endif
         mIsWatched = false;
         mWatchedThread = static_cast<native_handle_type>(0);
     }
@@ -90,7 +94,9 @@ void CEBFWatcher::AbortWatchedThread() {
     if (mIsWatched) {
         EBF_LOG_INFO("Kill %s thread: %p", mName.c_str(),
                      to_string(mWatchedThread).c_str());
+#ifndef EBF_CALL_WATCHDOG_DIRECTLY
         mEBF.UnsubscribeConsumer(this);
+#endif
         mIsWatched = false;
         killWatchedThread(mWatchedThread);
         mWatchedThread = static_cast<native_handle_type>(0);
@@ -99,7 +105,11 @@ void CEBFWatcher::AbortWatchedThread() {
 }
 
 void CEBFWatcher::HandleEvent(const CEBFWDTimerExpiredEvent& aEvent) {
+#ifdef EBF_CALL_WATCHDOG_DIRECTLY
+    if (
+#else
     if ((aEvent.Consumer() == nullptr || aEvent.Consumer() == this) &&
+#endif
         mName == aEvent.Name() && IsWatched()) {
         EBF_LOG_INFO("Watchdog %s timer expired", mName.c_str());
         AbortWatchedThread();
@@ -301,8 +311,8 @@ void CEBFWatchdog::doExec() {
                 mSleepVar.wait(lockSleep, [this]() { return mSleep; });
             }
         }
-        EBF_LOG_DEBUG_NA("Worker thread exited");
     }
+    EBF_LOG_DEBUG_NA("Worker thread exited");
 }
 
 void CEBFWatchdog::notify() {

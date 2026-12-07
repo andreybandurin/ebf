@@ -18,9 +18,9 @@
 
 #include <fstream>
 #include <iostream>
-#include <sstream>
 #include <list>
 #include <mutex>
+#include <sstream>
 
 #include "IEBFLogger.hpp"
 #include "IEBFramework.hpp"
@@ -83,7 +83,10 @@ public:
     CEBFLogChannelDummy() : IEBFLogChannel(EEBFLogChannelDummy) {}
     virtual ~CEBFLogChannelDummy() {}
 
-    std::ostream& LogStream() { mSs.clear(); return mSs; }
+    std::ostream& LogStream() override {
+        mSs.clear();
+        return mSs;
+    }
     EEBFResult Out(const char*) override { return EEBFResOk; }
 
 protected:
@@ -95,7 +98,7 @@ public:
     CEBFLogChannelConsole() : IEBFLogChannel(EEBFLogChannelConsole) {}
     virtual ~CEBFLogChannelConsole() {}
 
-    std::ostream& LogStream() { return std::cout; }
+    std::ostream& LogStream() override { return std::cout; }
     EEBFResult Out(const char* aStr) override {
         std::cout << aStr;
         return EEBFResOk;
@@ -128,7 +131,7 @@ public:
         return ret;
     }
 
-    std::ostream& LogStream() { return *mFile; }
+    std::ostream& LogStream() override { return *mFile; }
     EEBFResult Out(char const* aStr) override;
 
 protected:
@@ -153,15 +156,18 @@ protected:
 
 class CEBFLogHelper {
 public:
-    static void prepareLogStr(char const* aComponent, EEBFLogSeverity aSeverity,
-                              char* aBuf);
+    static uint32_t prepareLogStr(char const* aComponent,
+                                  EEBFLogSeverity aSeverity, char* aBuf);
 };
 
 #define EBF_TRACE_FUNC() TRACE_FUNC(mEBF, EBF_COMPONENT);
-#define EBF_LOG_DEBUG(...) LOG_DEBUG(mEBF, EBF_COMPONENT, __VA_ARGS__);
+#define EBF_LOG_DEBUG(fmt, ...) \
+    LOG_DEBUG(mEBF, EBF_COMPONENT, fmt, __VA_ARGS__);
 #define EBF_LOG_DEBUG_NA(fmt) LOG_DEBUG_NA(mEBF, EBF_COMPONENT, fmt);
-#define EBF_LOG_INFO(fmt, ...) LOG_INFO(mEBF, EBF_COMPONENT, fmt, __VA_ARGS__);
+
+#define EBF_LOG_INFO(...) LOG_INFO(mEBF, EBF_COMPONENT, __VA_ARGS__);
 #define EBF_LOG_INFO_NA(fmt) LOG_INFO_NA(mEBF, EBF_COMPONENT, fmt);
+
 #define EBF_LOG_WARNING(fmt, ...) \
     LOG_WARNING(mEBF, EBF_COMPONENT, fmt, __VA_ARGS__);
 #define EBF_LOG_WARNING_NA(fmt) LOG_WARNING_NA(mEBF, EBF_COMPONENT, fmt);

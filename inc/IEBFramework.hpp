@@ -19,11 +19,11 @@
 #ifndef IEBFRAMEWORK_HPP_
 #define IEBFRAMEWORK_HPP_
 
-//#if defined(__WIN32) || defined(__WIN64)
-//#define EBF_API __declspec(dllexport)
-//#else
-//#define EBF_API __attribute__((visibility("default")))
-//#endif
+#if defined(__WIN32) || defined(__WIN64)
+#define EBF_API __declspec(dllexport)
+#else
+#define EBF_API __attribute__((visibility("default")))
+#endif
 
 #include <memory>
 
@@ -96,26 +96,37 @@ protected:
     const uint32_t mWatchdogTimeoutMs;
 };
 
-#define TRACE_FUNC(ebf, comp) ebf.Logger().LogDebug(comp, "%s", __func__);
+#ifdef _MSC_VER
+#define PRETTY_FUNCTION __FUNCSIG__
+#elif defined(__GNUG__)
+#define PRETTY_FUNCTION __FUNCTION__
+#elif defined(__clang__)
+#define PRETTY_FUNCTION __PRETTY_FUNCTION__
+#else
+#define PRETTY_FUNCTION __func__
+#endif
+
+#define TRACE_FUNC(ebf, comp) \
+    ebf.Logger().LogDebug(comp, "%s", PRETTY_FUNCTION);
 #define LOG_DEBUG(ebf, comp, fmt, ...) \
-    ebf.Logger().LogDebug(comp, "%s: ##fmt", __func__, __VA_ARGS__);
+    ebf.Logger().LogDebug(comp, "%s: " fmt, PRETTY_FUNCTION, ##__VA_ARGS__);
 #define LOG_DEBUG_NA(ebf, comp, fmt) \
-    ebf.Logger().LogDebug(comp, "%s: ##fmt", __func__);
+    ebf.Logger().LogDebug(comp, "%s: %s", PRETTY_FUNCTION, fmt);
 #define LOG_INFO(ebf, comp, fmt, ...) \
-    ebf.Logger().LogInfo(comp, "%s: ##fmt", __func__, __VA_ARGS__);
+    ebf.Logger().LogInfo(comp, "%s: " fmt, PRETTY_FUNCTION, ##__VA_ARGS__);
 #define LOG_INFO_NA(ebf, comp, fmt) \
-    ebf.Logger().LogInfo(comp, "%s: ##fmt", __func__);
+    ebf.Logger().LogInfo(comp, "%s: %s", PRETTY_FUNCTION, fmt);
 #define LOG_WARNING(ebf, comp, fmt, ...) \
-    ebf.Logger().LogWarning(comp, "%s: ##fmt", __func__, __VA_ARGS__);
+    ebf.Logger().LogWarning(comp, "%s: " fmt, PRETTY_FUNCTION, ##__VA_ARGS__);
 #define LOG_WARNING_NA(ebf, comp, fmt) \
-    ebf.Logger().LogWarning(comp, "%s: ##fmt", __func__);
+    ebf.Logger().LogWarning(comp, "%s: %s", PRETTY_FUNCTION, fmt);
 #define LOG_ERROR(ebf, comp, fmt, ...) \
-    ebf.Logger().LogError(comp, "%s: ##fmt", __func__, __VA_ARGS__);
+    ebf.Logger().LogError(comp, "%s: " fmt, PRETTY_FUNCTION, ##__VA_ARGS__);
 #define LOG_ERROR_NA(ebf, comp, fmt) \
-    ebf.Logger().LogError(comp, "%s: ##fmt", __func__);
+    ebf.Logger().LogError(comp, "%s: %s", PRETTY_FUNCTION, fmt);
 #define LOG_PANIC(ebf, comp, fmt, ...) \
-    ebf.Logger().LogPanic(comp, "%s: ##fmt", __func__, __VA_ARGS__);
+    ebf.Logger().LogPanic(comp, "%s: " fmt, PRETTY_FUNCTION, ##__VA_ARGS__);
 #define LOG_PANIC_NA(ebf, comp, fmt) \
-    ebf.Logger().LogPanic(comp, "%s: ##fmt", __func__);
+    ebf.Logger().LogPanic(comp, "%s: %s", PRETTY_FUNCTION, fmt);
 
 #endif /* IEBFRAMEWORK_HPP_ */

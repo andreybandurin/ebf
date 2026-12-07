@@ -20,8 +20,8 @@
 #define CEBFLOGCHANNELUART_HPP
 
 #include <cstddef>
-#include <string>
 #include <sstream>
+#include <string>
 #if defined(__WIN32) || defined(__WIN64)
 #include <windows.h>
 #endif
@@ -64,7 +64,10 @@ public:
                mPortName == aInstance.mPortName;
     }
 
-    std::ostream& LogStream() { mSs.clear(); return mSs; }
+    std::ostream& LogStream() override {
+        mSs.clear();
+        return mSs;
+    }
     EEBFResult Out(const char* aStr) override;
 
 protected:

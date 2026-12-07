@@ -1,8 +1,9 @@
 #include "IEBFramework.hpp"
 
-auto ebf = IEBFramework::Create(100, 100, EEBFLogSeverityDebug);
-
 int main() {
+    auto ebf = IEBFramework::Create(100, 100, EEBFLogSeverityDebug);
 
-return 0;
+    ebf->Run();
+
+    return 0;
 }

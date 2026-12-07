@@ -112,7 +112,7 @@ EEBFResult CEBFTimerMgr::StopTimer(const char* aName) {
 
         for (auto it = mTimerList.begin(); it != mTimerList.end();) {
             if (it->Name() == aName) {
-                EBF_LOG_INFO("Stop & remove %s timer", it->Name());
+                EBF_LOG_INFO("Stop & remove %s timer", it->Name().c_str());
                 it = mTimerList.erase(it);
                 ret = EEBFResOk;
             } else {
@@ -199,9 +199,10 @@ void CEBFTimerMgr::checkAndSendEvent() {
                 char buf[TIMESTAMP_LEN + 1] = {0};
 
                 strftime(buf, TIMESTAMP_LEN, "%d:%m:%Y %H:%M:%S", tm);
-                sprintf(buf, "%s:%06d", buf, static_cast<uint16_t>(milliseconds.count()));
+                sprintf(buf, "%s:%06d", buf,
+                        static_cast<uint16_t>(milliseconds.count()));
                 EBF_LOG_INFO("Timer %s expired, end time: %s, notify EBF",
-                             timer.Name(), buf);
+                             timer.Name().c_str(), buf);
                 timer.Complete();
                 timer2notify.push_back(timer.Name());
             }

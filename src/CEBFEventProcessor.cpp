@@ -36,11 +36,12 @@ const char* CEBFEventProcessor::StrEEPState[] = {
     "EEPStateConsumerMgmt", "EEPStateMax"};
 
 CEBFEventProcessor::CEBFEventProcessor(IEBFramework& aParent)
-    : mEBF(aParent), mState(EEPStateIdle), mConsumerIt(mConsumerList.cend()) {
+    : mEBF(aParent)
+    , mState(EEPStateNotInitialized)
+    , mConsumerIt(mConsumerList.cend()) {
     static_assert(
         sizeof(StrEEPState) / sizeof(StrEEPState[0]) == EEPStateMax + 1,
         "StrEEPState & EEPState size mismatch");
-    EBF_TRACE_FUNC();
 }
 
 CEBFEventProcessor::~CEBFEventProcessor() {}

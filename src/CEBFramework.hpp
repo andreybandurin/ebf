@@ -80,12 +80,13 @@ protected:
     std::atomic<EFWState> mState;
     static const char* StrEFWState[];
 
+    std::shared_ptr<IEBFLogger> mLogger;
+
     std::shared_ptr<CEBFEventProcessor> mEventProcessor;
     std::shared_ptr<CEBFServiceEventConsumer> mServiceEventConsumer;
 
     EEBFLogSeverity mDefaultSeverity;
 
-    std::shared_ptr<IEBFLogger> mLogger;
     std::shared_ptr<CEBFWatchdog> mWatchdog;
     std::shared_ptr<CEBFTimerMgr> mTimerMgr;
 

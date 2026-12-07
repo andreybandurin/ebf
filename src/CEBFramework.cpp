@@ -43,8 +43,11 @@ const char* CEBFramework::StrEFWState[] = {"EFWStateIdle", "EFWStateRunnng",
                                            "EFWStatePaused", "EFWStateClosed",
                                            "EFWStateMax"};
 
-IEBFramework* IEBFramework::Create(uint32_t aMainloopTimeoutMs, uint32_t aWatchdogTimeoutMs, EEBFLogSeverity aDefaultSeverity) {
-    IEBFramework* ret = new CEBFramework(aMainloopTimeoutMs, aWatchdogTimeoutMs, aDefaultSeverity);
+IEBFramework* IEBFramework::Create(uint32_t aMainloopTimeoutMs,
+                                   uint32_t aWatchdogTimeoutMs,
+                                   EEBFLogSeverity aDefaultSeverity) {
+    IEBFramework* ret = new CEBFramework(aMainloopTimeoutMs, aWatchdogTimeoutMs,
+                                         aDefaultSeverity);
 
     try {
         if (ret) {
@@ -55,8 +58,7 @@ IEBFramework* IEBFramework::Create(uint32_t aMainloopTimeoutMs, uint32_t aWatchd
                 ret = nullptr;
             }
         }
-    }
-    catch (...) {
+    } catch (...) {
         delete ret;
         ret = nullptr;
     }
@@ -85,6 +87,15 @@ EEBFResult CEBFramework::init() {
 
     do {
 
+        mLogger = make_shared<CEBFLogger>(mDefaultSeverity);
+        ret = mLogger->Init();
+        if (ret != EEBFResOk) {
+            EBF_LOG_ERROR("Cannot init CEBFLogger, error: %s!",
+                          StrEEBFResult[(int)ret]);
+            break;
+        }
+        mLogger->AddLogChannel(EEBFLogChannelConsole);
+
         mEventProcessor = make_shared<CEBFEventProcessor>(*this);
         ret = mEventProcessor->Init();
         if (ret != EEBFResOk) {
@@ -98,14 +109,6 @@ EEBFResult CEBFramework::init() {
         ret = SubscribeConsumer(mServiceEventConsumer.get());
         if (ret != EEBFResOk) {
             EBF_LOG_ERROR("Cannot init CEBFServiceEventConsumer, error: %s!",
-                          StrEEBFResult[(int)ret]);
-            break;
-        }
-
-        mLogger = make_shared<CEBFLogger>(mDefaultSeverity);
-        ret = mLogger->Init();
-        if (ret != EEBFResOk) {
-            EBF_LOG_ERROR("Cannot init CEBFLogger, error: %s!",
                           StrEEBFResult[(int)ret]);
             break;
         }
@@ -344,7 +347,7 @@ EEBFResult CEBFramework::StopTimer(const char* aName) {
 
 void CEBFramework::NotifyTimerExpired(const std::string& aName) {
 #ifdef EBF_CALL_WATCHDOG_DIRECTLY
-    mWatchdog->NotifyTimerExpired(aName);
+    mWatchdog->HandleTimerExpired(aName);
 #else
     SendEvent(CEBFWDTimerExpiredEvent(aName));
 #endif
