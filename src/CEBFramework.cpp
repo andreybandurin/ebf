@@ -43,6 +43,27 @@ const char* CEBFramework::StrEFWState[] = {"EFWStateIdle", "EFWStateRunnng",
                                            "EFWStatePaused", "EFWStateClosed",
                                            "EFWStateMax"};
 
+IEBFramework* IEBFramework::Create(uint32_t aMainloopTimeoutMs, uint32_t aWatchdogTimeoutMs, EEBFLogSeverity aDefaultSeverity) {
+    IEBFramework* ret = new CEBFramework(aMainloopTimeoutMs, aWatchdogTimeoutMs, aDefaultSeverity);
+
+    try {
+        if (ret) {
+            auto res = ret->init();
+
+            if (res != EEBFResOk) {
+                delete ret;
+                ret = nullptr;
+            }
+        }
+    }
+    catch (...) {
+        delete ret;
+        ret = nullptr;
+    }
+
+    return ret;
+}
+
 CEBFramework::CEBFramework(uint32_t aMainloopTimeoutMs,
                            uint32_t aWatchdogTimeoutMs,
                            EEBFLogSeverity aDefaultSeverity)

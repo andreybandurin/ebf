@@ -23,9 +23,9 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 
-list(APPEND EBF_INCLUDES inc)
-file(GLOB EBF_INCLUDE_FILES "inc/*.h*" "src/*.h*")
-file(GLOB EBF_SM_INCLUDE_FILES "inc/sm/*.h*")
+set(EBF_INCLUDES inc)
+file(GLOB EBF_INCLUDE_FILES "inc/*.h*" "src/*.h*" "inc/sm/*.h*")
+
 set(EBF_SOURCE_FILES
     src/CEBFEventProcessor.cpp
     src/CEBFramework.cpp
@@ -35,8 +35,6 @@ set(EBF_SOURCE_FILES
     src/CEBFTimerMgr.cpp
     src/CEBFWatchdog.cpp
     src/TEBFTimerEvent.cpp
-    # src/EBFSM.cpp
-    # src/IEBFFramework.cpp
 )
 
 if(ENABLE_EBF_DO_NOT_KILL_MAIN_THREAD)
@@ -49,11 +47,12 @@ if(ENABLE_EBF_CALL_WATCHDOG_DIRECTLY)
   add_definitions(-DEBF_CALL_WATCHDOG_DIRECTLY)
 endif()
 
-include_directories(${EBF_INCLUDES} ${DEFAULT_INLUDE_DIRS} "./src")
+include_directories(${EBF_INCLUDES} ${DEFAULT_INLUDE_DIRS})
 list(APPEND EBF_LIBRARIES pthread stdc++)
 message(STATUS "EBF includes: ${EBF_INCLUDES}")
 message(STATUS "EBF libraries: ${EBF_LIBRARIES}")
 
-add_library(ebf SHARED ${EBF_INCLUDE_FILES} ${EBF_SM_INCLUDE_FILES}
-                       ${EBF_SOURCE_FILES})
-target_link_libraries(ebf ${EBF_LIBRARIES})
+add_library(${PROJECT_NAME} SHARED ${EBF_INCLUDE_FILES} ${EBF_SOURCE_FILES})
+target_link_libraries(${PROJECT_NAME} ${EBF_LIBRARIES})
+
+add_subdirectory(example)

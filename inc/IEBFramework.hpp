@@ -87,14 +87,6 @@ public:
                                   uint32_t aRepeat) = 0;
     virtual EEBFResult StopTimer(const char* aName) = 0;
 
-    /*
-     * Timer events consumers management
-     */
-    virtual EEBFResult SubscribeTimerConsumer(
-        IEBFTimerEventConsumer* aConsumer) = 0;
-    virtual EEBFResult UnsubscribeTimerConsumer(
-        IEBFTimerEventConsumer* aConsumer) = 0;
-
 protected:
     virtual EEBFResult init() = 0;
 
