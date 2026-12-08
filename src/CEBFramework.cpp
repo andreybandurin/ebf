@@ -39,9 +39,9 @@ const char* StrEEBFResult[] = {"EEBFResOk",           "EEBFResNotSupported",
                                "EEBFResNoEntity",     "EEBFResAlreadyExists",
                                "EEBFResFatal",        "EEBFResUnknown",
                                "EEBFResMax"};
-const char* CEBFramework::StrEFWState[] = {"EFWStateIdle", "EFWStateRunnng",
-                                           "EFWStatePaused", "EFWStateClosed",
-                                           "EFWStateMax"};
+const char* CEBFramework::StrEFWState[] = {
+    "EFWStateNotInitialized", "EFWStateIdle",   "EFWStateRunnng",
+    "EFWStatePaused",         "EFWStateClosed", "EFWStateMax"};
 
 IEBFramework* IEBFramework::Create(uint32_t aMainloopTimeoutMs,
                                    uint32_t aWatchdogTimeoutMs,
@@ -70,7 +70,7 @@ CEBFramework::CEBFramework(uint32_t aMainloopTimeoutMs,
                            uint32_t aWatchdogTimeoutMs,
                            EEBFLogSeverity aDefaultSeverity)
     : IEBFramework(aMainloopTimeoutMs, aWatchdogTimeoutMs)
-    , mState(EFWStateIdle)
+    , mState(EFWStateNotInitialized)
     , mDefaultSeverity(aDefaultSeverity) {
     static_assert(
         sizeof(StrEEBFResult) / sizeof(StrEEBFResult[0]) == EEBFResMax + 1,
@@ -86,6 +86,14 @@ EEBFResult CEBFramework::init() {
     EEBFResult ret = EEBFResOk;
 
     do {
+
+        if (mState != EFWStateNotInitialized) {
+            if (mLogger) {
+                EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
+            }
+            ret = EEBFResInvalidState;
+            break;
+        }
 
         mLogger = make_shared<CEBFLogger>(mDefaultSeverity);
         ret = mLogger->Init();
@@ -129,6 +137,8 @@ EEBFResult CEBFramework::init() {
             break;
         }
 
+        mState = EFWStateIdle;
+
     } while (0);
 
     return ret;
@@ -168,11 +178,11 @@ EEBFResult CEBFramework::Run() {
                         duration_cast<milliseconds>(now - startTime);
 
                     /* Exit if we have no more time to process one more event */
-                    if ((milliseconds(mMainloopTimeoutMs) - elapsed <=
+                    if ((milliseconds(mMainloopTimeoutMs) - elapsed >
                          milliseconds(mWatchdogTimeoutMs))) {
                         EBF_LOG_DEBUG(
                             "Time elapsed: %d ms, remaining: "
-                            "%d ms, required: %d "
+                            "%d ms, available: %d "
                             "ms; no enough time to process event, exit",
                             elapsed.count(),
                             mMainloopTimeoutMs - elapsed.count(),

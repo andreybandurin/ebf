@@ -51,7 +51,7 @@ public:
     static IEBFramework* Create(uint32_t aMainloopTimeoutMs,
                                 uint32_t aWatchdogTimeoutMs,
                                 EEBFLogSeverity aDefaultSeverity);
-    virtual ~IEBFramework() {}
+    virtual ~IEBFramework() = default;
 
 public:
     /*

@@ -92,7 +92,7 @@ EEBFResult CEBFTimerMgr::StartTimer(const char* aName, uint32_t aTimeoutMs,
             }
             // Ok for both cbegin() of empty list and for cend() if the later timer not found
             mTimerList.insert(it, {aName, aTimeoutMs, aRepeat});
-            EBF_LOG_INFO("%s: %s timer started", aName);
+            EBF_LOG_INFO("%s timer started", aName);
         }
     }
 
@@ -145,7 +145,7 @@ void CEBFTimerMgr::exec(CEBFTimerMgr* aThis) {
 void CEBFTimerMgr::doExec() {
     while (!mQuit) {
         auto now = chrono::system_clock::now();
-        auto until = now + chrono::hours::max();
+        auto until = now + chrono::hours(1);
 
         checkAndSendEvent();
 
@@ -163,17 +163,25 @@ void CEBFTimerMgr::doExec() {
             unique_lock<mutex> lockSleep(mSleepMtx);
 
             if (!mSleep || until <= now) {
+#ifndef EBF_LOG_TIMER_MGR
                 EBF_LOG_DEBUG("Waiting for %d ms",
                               (until > now)
                                   ? chrono::duration_cast<chrono::milliseconds>(
                                         until - now)
                                   : chrono::milliseconds(0));
+#endif
                 status = mSleepVar.wait_until(lockSleep, until);
+#ifndef EBF_LOG_TIMER_MGR
                 EBF_LOG_DEBUG(
                     "mSleepVar.wait_until() completed, reason: %s",
                     (cv_status::no_timeout == status) ? "notified" : "timeout");
+#else
+                (void)status;
+#endif
             } else {
+#ifndef EBF_LOG_TIMER_MGR
                 EBF_LOG_DEBUG_NA("No sleep required");
+#endif
             }
             mSleep = false;
         }
@@ -195,7 +203,8 @@ void CEBFTimerMgr::checkAndSendEvent() {
                 auto tt = chrono::system_clock::to_time_t(end);
                 auto* tm = localtime(&tt);
                 auto milliseconds = chrono::duration_cast<chrono::milliseconds>(
-                    end.time_since_epoch());
+                                        end.time_since_epoch()) %
+                                    1000;
                 char buf[TIMESTAMP_LEN + 1] = {0};
 
                 strftime(buf, TIMESTAMP_LEN, "%d:%m:%Y %H:%M:%S", tm);

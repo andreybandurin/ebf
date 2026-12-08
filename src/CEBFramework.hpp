@@ -69,7 +69,8 @@ protected:
     EEBFResult init() override;
 
     enum EFWState {
-        EFWStateIdle = 0,
+        EFWStateNotInitialized = 0,
+        EFWStateIdle,
         EFWStateRunnng,
         EFWStatePaused,
         EFWStateClosed,

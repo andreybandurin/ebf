@@ -51,7 +51,7 @@ EEBFResult CEBFEventProcessor::Init() {
 
     if (EEPStateNotInitialized == mState) {
         mState = EEPStateIdle;
-        EBF_LOG_INFO_NA("Event processor inited");
+        EBF_LOG_INFO_NA("Event processor initied");
     } else {
         ret = EEBFResInvalidState;
         EBF_LOG_ERROR("Wrong state: %s!", StrEEPState[(int)mState]);
