@@ -79,6 +79,8 @@ public:
     virtual EEBFResult SetComponentSeverity(char const* aComponent,
                                             EEBFLogSeverity aSeverity) = 0;
 
+    virtual EEBFResult LogTrace(const char* aComponent, const char* aFormat,
+                                ...) const = 0;
     virtual EEBFResult LogDebug(const char* aComponent, const char* aFormat,
                                 ...) const = 0;
     virtual EEBFResult LogInfo(const char* aComponent, const char* aFormat,

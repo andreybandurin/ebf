@@ -49,7 +49,8 @@ enum EEBFResult {
 };
 
 enum EEBFLogSeverity {
-    EEBFLogSeverityDebug = 0,
+    EEBFLogSeverityTrace = 0,
+    EEBFLogSeverityDebug,
     EEBFLogSeverityInfo,
     EEBFLogSeverityWarning,
     EEBFLogSeverityError,

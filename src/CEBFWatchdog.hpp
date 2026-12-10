@@ -64,7 +64,8 @@ class CEBFWatcher : public CEBFWDTimerExpiredEventConsumer {
 class CEBFWatcher {
 #endif
 public:
-    CEBFWatcher(CEBFramework& aEBF, uint32_t aTimeoutMs);
+    CEBFWatcher(CEBFramework& aEBF, const std::string& aName,
+                uint32_t aTimeoutMs);
     virtual ~CEBFWatcher();
 
     CEBFWatcher(const CEBFWatcher&) = delete;
@@ -79,8 +80,7 @@ public:
     bool operator==(const IEBFTimerExpiredEvent& aEvent) const {
         return operator==(aEvent.Name());
     }
-
-    static std::string ConstructName();
+    const std::string& Name() const { return mName; }
 
     void WatchMe();
     bool IsWatched() const { return mIsWatched; }
@@ -114,7 +114,7 @@ protected:
 
 class CEBFWatchdog {
 public:
-    CEBFWatchdog(CEBFramework& aEBF, uint32_t aMainThreadTimeoutMs);
+    CEBFWatchdog(CEBFramework& aEBF);
     virtual ~CEBFWatchdog();
 
     CEBFWatchdog(const CEBFWatchdog&) = delete;
@@ -123,16 +123,17 @@ public:
     CEBFWatchdog& operator=(CEBFWatchdog&&) = delete;
 
     virtual EEBFResult Init();
-    virtual EEBFResult WatchMe(uint32_t aTimeoutMs);
+    virtual EEBFResult WatchMe(const std::string& aName, uint32_t aTimeoutMs);
     virtual EEBFResult CoolDown(std::native_handle_type aThread = 0);
+    virtual EEBFResult CoolDown(const std::string& aName);
 
     void HandleTimerExpired(const std::string& aName);
     void HandleWatcherDone(const std::string& aName);
 
 protected:
     /* Thread function */
-    static void exec(CEBFWatchdog* aThis);
-    void doExec();
+    void exec();
+    /* Spurious wakeup safe notification */
     void notify();
 
 protected:
@@ -154,7 +155,6 @@ protected:
 
 #ifndef EBF_DO_NOT_KILL_MAIN_THREAD
     std::native_handle_type mMainThread;
-    uint32_t mMainThreadTimeoutMs;
 #endif
 };
 

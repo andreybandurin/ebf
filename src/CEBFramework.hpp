@@ -21,6 +21,7 @@
 
 #include <atomic>
 #include <condition_variable>
+#include <functional>
 #include <memory>
 #include <mutex>
 
@@ -38,6 +39,7 @@ public:
                  EEBFLogSeverity aDefaultSeverity);
     virtual ~CEBFramework();
 
+    bool NothingToDo() const override;
     EEBFResult Run() override;
     EEBFResult Pause() override;
     EEBFResult Resume() override;
@@ -66,8 +68,6 @@ public:
     CEBFWatchdog& Watchdog() { return *mWatchdog; }
 
 protected:
-    EEBFResult init() override;
-
     enum EFWState {
         EFWStateNotInitialized = 0,
         EFWStateIdle,
@@ -76,6 +76,15 @@ protected:
         EFWStateClosed,
         EFWStateMax
     };
+
+    EEBFResult init() override;
+    void notify();
+
+    void callWatched(const std::function<void()>& aLambda);
+
+    uint32_t getRemainingTime(
+        const std::chrono::steady_clock::time_point& startTime) const;
+    bool sleepThenExit(const std::chrono::steady_clock::time_point& aStartTime);
 
 protected:
     std::atomic<EFWState> mState;
@@ -91,8 +100,9 @@ protected:
     std::shared_ptr<CEBFWatchdog> mWatchdog;
     std::shared_ptr<CEBFTimerMgr> mTimerMgr;
 
-    std::mutex mEventMtx;
-    std::condition_variable mEventCvr;
+    std::mutex mSleepMtx;
+    std::condition_variable mSleepCvr;
+    bool mSleep = false;
 };
 
 #endif /* CEBFRAMEWORK_HPP_ */

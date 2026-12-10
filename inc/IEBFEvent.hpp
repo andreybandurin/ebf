@@ -38,6 +38,7 @@ public:
     virtual void HandleEvent(const IEBFEvent&) = 0;
 
     const std::string& Type() const { return mType; }
+    virtual const std::string LogType() const { return mType; }
 
 protected:
     std::string mType;
@@ -59,6 +60,7 @@ public:
     virtual std::shared_ptr<IEBFEvent> Clone() const = 0;
 
     const std::string& Type() const { return mType; }
+    virtual const std::string LogType() const { return mType; }
     const IEBFEventConsumer* Consumer() const { return mConsumer; }
 
 protected:

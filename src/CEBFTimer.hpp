@@ -32,7 +32,7 @@ public:
         : mName(aName)
         , mTimeoutMs(aTimeoutMs)
         , mRepeat(aRepeat)
-        , mEndTime(std::chrono::system_clock::now() +
+        , mEndTime(std::chrono::steady_clock::now() +
                    std::chrono::milliseconds(aTimeoutMs)) {}
     virtual ~CEBFTimer() = default;
 
@@ -44,7 +44,7 @@ public:
     void Complete() {
         if (mRepeat > 0) {
             --mRepeat;
-            mEndTime = std::chrono::system_clock::now() +
+            mEndTime = std::chrono::steady_clock::now() +
                        std::chrono::milliseconds(mTimeoutMs);
         }
     }
@@ -58,11 +58,11 @@ public:
     const std::string& Name() const { return mName; }
     uint32_t Timeout() const { return mTimeoutMs; }
     uint32_t Repeat() const { return mRepeat; }
-    std::chrono::time_point<std::chrono::system_clock> EndTime() const {
+    std::chrono::time_point<std::chrono::steady_clock> EndTime() const {
         return mEndTime;
     }
     std::chrono::milliseconds RemainingTime() const {
-        auto now = std::chrono::system_clock::now();
+        auto now = std::chrono::steady_clock::now();
         return (mEndTime > now)
                    ? std::chrono::duration_cast<std::chrono::milliseconds>(
                          mEndTime - now)
@@ -73,7 +73,7 @@ protected:
     std::string mName;
     uint32_t mTimeoutMs = 0;
     uint32_t mRepeat = 0;
-    std::chrono::time_point<std::chrono::system_clock> mEndTime;
+    std::chrono::time_point<std::chrono::steady_clock> mEndTime;
 };
 
 #endif /* CEBFTIMER_HPP_ */

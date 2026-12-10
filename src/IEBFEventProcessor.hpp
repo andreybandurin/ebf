@@ -39,6 +39,7 @@ public:
 
     virtual EEBFResult Init() = 0;
     virtual void Tick() = 0;
+    virtual bool IsEventProcessingInProgress() const = 0;
     virtual bool NothingToDo() const = 0;
 
     virtual EEBFResult SubscribeConsumer(IEBFEventConsumer*) = 0;

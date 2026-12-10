@@ -21,7 +21,12 @@
 void IEBFTimerEventConsumer::HandleEvent(const IEBFEvent& aEvent) {
     try {
         if (!aEvent.Consumer() || aEvent.Consumer() == this) {
-            HandleEvent(dynamic_cast<const IEBFTimerEvent&>(aEvent));
+            const auto& timerEvent =
+                dynamic_cast<const IEBFTimerEvent&>(aEvent);
+
+            if (Name() == timerEvent.Name()) {
+                HandleEvent(timerEvent);
+            }
         }
     } catch (...) {}
 }

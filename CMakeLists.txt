@@ -17,7 +17,7 @@ if(NOT DEFINED ENABLE_EBF_CALL_WATCHDOG_DIRECTLY)
   set(ENABLE_EBF_CALL_WATCHDOG_DIRECTLY TRUE)
 endif()
 
-message(STATUS "Dsable EBF logging: ${DISABLE_EBF_LOGGING}")
+message(STATUS "Disable EBF logging: ${DISABLE_EBF_LOGGING}")
 message(STATUS "Do not kill main thread: ${ENABLE_EBF_DO_NOT_KILL_MAIN_THREAD}")
 message(
   STATUS "Use component log severity: ${ENABLE_EBF_USE_COMPONENT_LOG_SEVERITY}")

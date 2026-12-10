@@ -47,9 +47,11 @@ public:
     EEBFResult StopTimer(const char* aName);
 
 protected:
-    static void exec(CEBFTimerMgr* aThis);
-    void doExec();
+    /* Thread function */
+    void exec();
+    /* Spurious wakeup safe notification */
     void notify();
+
     void checkAndSendEvent();
 
 protected:

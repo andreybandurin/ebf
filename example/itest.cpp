@@ -5,7 +5,16 @@
 
 ITest::ITest() {}
 
+MyConsumer::MyConsumer(IEBFramework& aEBF, const std::string& aName)
+    : CEBFTimerExpiredEventConsumer(aName), mEBF(aEBF) {
+    mEBF.SubscribeConsumer(this);
+}
+
+MyConsumer::~MyConsumer() {
+    mEBF.UnsubscribeConsumer(this);
+}
+
 void MyConsumer::HandleEvent(const CEBFTimerExpiredEvent& aEvent) {
-    mEBF.Logger().LogInfo("Timer %s::%s completed", aEvent.Type().c_str(),
-                          aEvent.Name().c_str());
+    mEBF.Logger().LogInfo("Example", "Timer %s completed",
+                          aEvent.LogType().c_str());
 }

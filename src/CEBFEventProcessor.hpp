@@ -27,11 +27,7 @@
 #include "IEBFEventProcessor.hpp"
 
 class IEBFramework;
-
-using Consumers = std::list<IEBFEventConsumer*>;
-using AddedConsumers = std::list<IEBFEventConsumer*>;
-using Consumer2Remove = std::pair<std::string, IEBFEventConsumer*>;
-using RemovedConsumers = std::list<Consumer2Remove>;
+class CEBFEventConsumerKeeper;
 
 class CEBFEventProcessor : public IEBFEventProcessor {
 public:
@@ -40,6 +36,7 @@ public:
 
     EEBFResult Init() override;
     void Tick() override;
+    bool IsEventProcessingInProgress() const override;
     bool NothingToDo() const override;
 
     EEBFResult SubscribeConsumer(IEBFEventConsumer* aConsumer) override;
@@ -48,30 +45,29 @@ public:
     void SendEvent(const IEBFEvent& aEvent) override;
 
 protected:
-    void sendEvent(std::shared_ptr<IEBFEvent> aEvent);
-
-protected:
     enum EEPState {
         EEPStateNotInitialized = 0,
         EEPStateIdle,
         EEPStateEventProcessing,
-        EEPStateConsumerMgmt,
         EEPStateMax
     };
 
-    void addRemoveConsumers();
+    void sendEvent(std::shared_ptr<IEBFEvent> aEvent);
+
+    /* Events processing internals  */
+    IEBFEventConsumer* resetFirstConsumer();
+    IEBFEventConsumer* getNextConsumer();
+    std::shared_ptr<IEBFEvent> getProcessingEvent(
+        const IEBFEventConsumer* aConsumer);
 
 protected:
     IEBFramework& mEBF;
     std::atomic<EEPState> mState;
     static const char* StrEEPState[];
 
-    Consumers mConsumerList;
-    AddedConsumers mAddConsumerList;
-    RemovedConsumers mRemoveConsumerList;
-    Consumers::const_iterator mConsumerIt;
+    std::list<CEBFEventConsumerKeeper> mConsumerList;
+    std::list<CEBFEventConsumerKeeper>::const_iterator mConsumerIt;
     mutable std::mutex mConsumerMtx;
-    mutable std::mutex mConsumerMgmtMtx;
 
     std::queue<std::shared_ptr<IEBFEvent>> mEventQueue;
     mutable std::mutex mEventMtx;

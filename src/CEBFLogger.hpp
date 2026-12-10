@@ -19,6 +19,7 @@
 #include <fstream>
 #include <iostream>
 #include <list>
+#include <map>
 #include <mutex>
 #include <sstream>
 
@@ -52,6 +53,8 @@ public:
     EEBFResult SetComponentSeverity(const char* aComponent,
                                     EEBFLogSeverity aSeverity) override;
 
+    EEBFResult LogTrace(const char* aComponent, char const* aFormat,
+                        ...) const override;
     EEBFResult LogDebug(const char* aComponent, char const* aFormat,
                         ...) const override;
     EEBFResult LogInfo(const char* aComponent, char const* aFormat,
@@ -71,7 +74,7 @@ protected:
     std::list<std::shared_ptr<IEBFLogChannel>> mChannel;
     mutable std::mutex mMutex;
     const EEBFLogSeverity mDefaultSeverity = EEBFLogSeverityInfo;
-#ifdef ENABLE_USE_COMPONENT_LOG_SEVERITY
+#ifdef EBF_USE_COMPONENT_LOG_SEVERITY
     std::map<std::string, EEBFLogSeverity> mComponentSeverity;
     mutable std::mutex mComponentSeverityMtx;
 #endif
@@ -158,25 +161,25 @@ class CEBFLogHelper {
 public:
     static uint32_t prepareLogStr(char const* aComponent,
                                   EEBFLogSeverity aSeverity, char* aBuf);
+    static uint32_t cleanupLogStr(char* aBuf, uint32_t aMaxSize);
 };
 
 #define EBF_TRACE_FUNC() TRACE_FUNC(mEBF, EBF_COMPONENT);
+#define EBF_LOG_TRACE(fmt, ...) \
+    LOG_TRACE(mEBF, EBF_COMPONENT, fmt, __VA_ARGS__);
+#define EBF_LOG_TRACE_NA(fmt) LOG_TRACE_NA(mEBF, EBF_COMPONENT, fmt);
 #define EBF_LOG_DEBUG(fmt, ...) \
     LOG_DEBUG(mEBF, EBF_COMPONENT, fmt, __VA_ARGS__);
 #define EBF_LOG_DEBUG_NA(fmt) LOG_DEBUG_NA(mEBF, EBF_COMPONENT, fmt);
-
 #define EBF_LOG_INFO(...) LOG_INFO(mEBF, EBF_COMPONENT, __VA_ARGS__);
 #define EBF_LOG_INFO_NA(fmt) LOG_INFO_NA(mEBF, EBF_COMPONENT, fmt);
-
 #define EBF_LOG_WARNING(fmt, ...) \
-    LOG_WARNING(mEBF, EBF_COMPONENT, fmt, __VA_ARGS__);
-#define EBF_LOG_WARNING_NA(fmt) LOG_WARNING_NA(mEBF, EBF_COMPONENT, fmt);
-#define EBF_LOG_ERROR(fmt, ...) \
-    LOG_ERROR(mEBF, EBF_COMPONENT, fmt, __VA_ARGS__);
-#define EBF_LOG_ERROR_NA(fmt) LOG_ERROR_NA(mEBF, EBF_COMPONENT, fmt);
-#define EBF_LOG_PANIC(fmt, ...) \
-    LOG_PANIC(mEBF, EBF_COMPONENT, fmt, __VA_ARGS__);
-#define EBF_LOG_PANIC_NA(fmt) LOG_PANIC_NA(mEBF, EBF_COMPONENT, fmt);
+    LOG_WARNING(mEBF, EBF_COMPONENT, fmt, __VA_ARGS__)
+#define EBF_LOG_WARNING_NA(fmt) LOG_WARNING_NA(mEBF, EBF_COMPONENT, fmt)
+#define EBF_LOG_ERROR(fmt, ...) LOG_ERROR(mEBF, EBF_COMPONENT, fmt, __VA_ARGS__)
+#define EBF_LOG_ERROR_NA(fmt) LOG_ERROR_NA(mEBF, EBF_COMPONENT, fmt)
+#define EBF_LOG_PANIC(fmt, ...) LOG_PANIC(mEBF, EBF_COMPONENT, fmt, __VA_ARGS__)
+#define EBF_LOG_PANIC_NA(fmt) LOG_PANIC_NA(mEBF, EBF_COMPONENT, fmt)
 
 #define _a0(comp, ...)
 #define _a1(comp, a) comp << a

@@ -37,7 +37,7 @@ using namespace std;
 
 #define DATA_LEN 10
 #define TIME_LEN 8
-#define MS_LEN 6
+#define MS_LEN 3
 #define SEVERITY_LEN 3
 #define COMPONENT_LEN 10
 #define SUFFIX_LEN 1
@@ -56,14 +56,14 @@ static_assert(sizeof(IEBFLogger::StrEEBFLogChannel) /
                   EEBFLogChannelMax + 2,
               "IEBFLogger::StrEEBFLogChannel & EEBFLogChannel size mismatch");
 
-#define EBF_LOG_COMPONENT_CHECK_MACRO(comp)                             \
+#define EBF_LOG_COMPONENT_CHECK_MACRO(comp, severity)                   \
     {                                                                   \
         lock_guard<mutex> lockComponentSeverity(mComponentSeverityMtx); \
         (void)lockComponentSeverity;                                    \
                                                                         \
-        auto it = mComponentSeverity.find(string(comp); \
-        if (it != mComponentSeverity.end()) {                \
-            severity = it->second; \
+        auto it = mComponentSeverity.find(string(comp));                \
+        if (it != mComponentSeverity.end()) {                           \
+            severity = it->second;                                      \
         }                                                               \
     }
 
@@ -77,7 +77,8 @@ static_assert(sizeof(IEBFLogger::StrEEBFLogChannel) /
         vsnprintf(buf + offset, LOG_BUFFER_MAX_SIZE - offset - 1, F, ap);   \
         va_end(ap);                                                         \
                                                                             \
-        offset = strlen(buf);                                               \
+        offset += CEBFLogHelper::cleanupLogStr(                             \
+            buf + offset, LOG_BUFFER_MAX_SIZE - offset - 1);                \
         while (offset > 0 && '\n' == buf[offset - 1]) {                     \
             buf[offset--] = 0;                                              \
         }                                                                   \
@@ -99,7 +100,7 @@ EEBFResult CEBFLogger::AddLogChannel(EEBFLogChannel aType) {
 
         switch (aType) {
             case EEBFLogChannelDummy:
-                for (auto const& channel : mChannel) {
+                for (const auto& channel : mChannel) {
                     if (EEBFLogChannelDummy == channel->Type()) {
                         ret = EEBFResAlreadyExists;
                         break;
@@ -113,7 +114,7 @@ EEBFResult CEBFLogger::AddLogChannel(EEBFLogChannel aType) {
                 break;
 
             case EEBFLogChannelConsole:
-                for (auto const& channel : mChannel) {
+                for (const auto& channel : mChannel) {
                     if (EEBFLogChannelConsole == channel->Type()) {
                         ret = EEBFResAlreadyExists;
                         break;
@@ -140,10 +141,10 @@ EEBFResult CEBFLogger::AddLogChannel(EEBFLogChannel aType) {
     }
 
     if (EEBFResOk == ret) {
-        LogInfo(EBF_COMPONENT, "%s: log channel %s created", PRETTY_FUNCTION,
+        LogInfo(EBF_COMPONENT, "%s: Log channel %s created", PRETTY_FUNCTION,
                 StrEEBFLogChannel[(int)aType]);
     } else {
-        LogError(EBF_COMPONENT, "%s: cannot create log channel %s, error: %s!",
+        LogError(EBF_COMPONENT, "%s: Cannot create log channel %s, error: %s!",
                  PRETTY_FUNCTION, StrEEBFLogChannel[(int)aType],
                  StrEEBFResult[(int)ret]);
     }
@@ -167,7 +168,7 @@ EEBFResult CEBFLogger::AddLogChannel(EEBFLogChannel aType,
                 break;
 
             case EEBFLogChannelFile: {
-                for (auto const& channel : mChannel) {
+                for (const auto& channel : mChannel) {
                     auto castedChannel =
                         dynamic_pointer_cast<const CEBFLogChannelFile>(channel);
 
@@ -196,10 +197,10 @@ EEBFResult CEBFLogger::AddLogChannel(EEBFLogChannel aType,
     }
 
     if (EEBFResOk == ret) {
-        LogInfo(EBF_COMPONENT, "%s: log channel %s created", PRETTY_FUNCTION,
+        LogInfo(EBF_COMPONENT, "%s: Log channel %s created", PRETTY_FUNCTION,
                 StrEEBFLogChannel[(int)aType]);
     } else {
-        LogError(EBF_COMPONENT, "%s: cannot create log channel %s, error: %s!",
+        LogError(EBF_COMPONENT, "%s: Cannot create log channel %s, error: %s!",
                  PRETTY_FUNCTION, StrEEBFLogChannel[(int)aType],
                  StrEEBFResult[(int)ret]);
     }
@@ -225,7 +226,7 @@ EEBFResult CEBFLogger::AddLogChannel(EEBFLogChannel aType,
                 break;
 
             case EEBFLogChannelCSVFile: {
-                for (auto const& channel : mChannel) {
+                for (const auto& channel : mChannel) {
                     auto castedChannel =
                         dynamic_pointer_cast<const CEBFLogChannelFile>(channel);
 
@@ -253,11 +254,11 @@ EEBFResult CEBFLogger::AddLogChannel(EEBFLogChannel aType,
     }
 
     if (EEBFResOk == ret) {
-        LogInfo(EBF_COMPONENT, "%s: log channel %s created, file: %s",
+        LogInfo(EBF_COMPONENT, "%s: Log channel %s created, file: %s",
                 PRETTY_FUNCTION, StrEEBFLogChannel[(int)aType], aFilePathname);
     } else {
         LogError(EBF_COMPONENT,
-                 "%s: cannot create log channel %s, file: %s, error: %s!",
+                 "%s: Cannot create log channel %s, file: %s, error: %s!",
                  PRETTY_FUNCTION, StrEEBFLogChannel[(int)aType], aFilePathname,
                  StrEEBFResult[(int)ret]);
     }
@@ -277,7 +278,7 @@ EEBFResult CEBFLogger::AddLogChannel(std::shared_ptr<IEBFLogChannel> aChannel) {
         lock_guard<mutex> lock(mMutex);
         (void)lock;
 
-        for (auto const& channel : mChannel) {
+        for (const auto& channel : mChannel) {
             if (*aChannel == *channel) {
                 ret = EEBFResAlreadyExists;
                 break;
@@ -291,10 +292,10 @@ EEBFResult CEBFLogger::AddLogChannel(std::shared_ptr<IEBFLogChannel> aChannel) {
     }
 
     if (EEBFResOk == ret) {
-        LogInfo(EBF_COMPONENT, "%s: log channel %s created", PRETTY_FUNCTION,
+        LogInfo(EBF_COMPONENT, "%s: Log channel %s created", PRETTY_FUNCTION,
                 StrEEBFLogChannel[(int)aChannel->Type()]);
     } else if (aChannel) {
-        LogError(EBF_COMPONENT, "%s: cannot create log channel %s, error: %s!",
+        LogError(EBF_COMPONENT, "%s: Cannot create log channel %s, error: %s!",
                  PRETTY_FUNCTION, StrEEBFLogChannel[(int)aChannel->Type()],
                  StrEEBFResult[(int)ret]);
     }
@@ -319,7 +320,7 @@ EEBFResult CEBFLogger::AddLogChannel(EEBFLogChannel aType,
                 break;
 
             case EEBFLogChannelUART: {
-                for (auto const& channel : mChannel) {
+                for (const auto& channel : mChannel) {
                     auto castedChannel =
                         dynamic_pointer_cast<const CEBFLogChannelUART>(channel);
 
@@ -346,10 +347,10 @@ EEBFResult CEBFLogger::AddLogChannel(EEBFLogChannel aType,
     }
 
     if (EEBFResOk == ret) {
-        LogInfo(EBF_COMPONENT, "%s: log channel %s created", PRETTY_FUNCTION,
+        LogInfo(EBF_COMPONENT, "%s: Log channel %s created", PRETTY_FUNCTION,
                 StrEEBFLogChannel[(int)aType]);
     } else {
-        LogError(EBF_COMPONENT, "%s: cannot create log channel %s, error: %s!",
+        LogError(EBF_COMPONENT, "%s: Cannot create log channel %s, error: %s!",
                  PRETTY_FUNCTION, StrEEBFLogChannel[(int)aType],
                  StrEEBFResult[(int)ret]);
     }
@@ -386,10 +387,10 @@ EEBFResult CEBFLogger::RemoveLogChannel(EEBFLogChannel aType) {
     }
 
     if (EEBFResOk == ret) {
-        LogInfo(EBF_COMPONENT, "%s: log channel %s removed", PRETTY_FUNCTION,
+        LogInfo(EBF_COMPONENT, "%s: Log channel %s removed", PRETTY_FUNCTION,
                 StrEEBFLogChannel[(int)aType]);
     } else {
-        LogError(EBF_COMPONENT, "%s: cannot remove log channel %s, error: %s!",
+        LogError(EBF_COMPONENT, "%s: Cannot remove log channel %s, error: %s!",
                  PRETTY_FUNCTION, StrEEBFLogChannel[(int)aType],
                  StrEEBFResult[(int)ret]);
     }
@@ -400,7 +401,7 @@ EEBFResult CEBFLogger::RemoveLogChannel(EEBFLogChannel aType) {
 EEBFResult CEBFLogger::SetComponentSeverity(char const* aComponent,
                                             EEBFLogSeverity aSeverity) {
     EEBFResult ret = EEBFResOk;
-#ifdef ENABLE_USE_COMPONENT_LOG_SEVERITY
+#ifdef EBF_USE_COMPONENT_LOG_SEVERITY
     lock_guard<mutex> lock(mComponentSeverityMtx);
     (void)lock;
 
@@ -414,14 +415,35 @@ EEBFResult CEBFLogger::SetComponentSeverity(char const* aComponent,
     return ret;
 }
 
+EEBFResult CEBFLogger::LogTrace(char const* aComponent, char const* aFormat,
+                                ...) const {
+    EEBFResult ret = EEBFResOk;
+    EEBFLogSeverity allowedSeverity(mDefaultSeverity);
+
+    /* Check component log severity */
+#ifdef EBF_USE_COMPONENT_LOG_SEVERITY
+    EBF_LOG_COMPONENT_CHECK_MACRO(aComponent, allowedSeverity);
+#endif
+    /* Bypass EBF logs if disabled */
+#ifdef DISABLE_EBF_LOGGING
+    allowedSeverity = (strcmp(aComponent, EBF_COMPONENT) == 0)
+                          ? EEBFLogSeverityMax
+                          : allowedSeverity;
+#endif
+    EBF_LOG_INTERNAL_PARAMS_UNPACK_MACRO(allowedSeverity, EEBFLogSeverityTrace,
+                                         aFormat);
+
+    return ret;
+}
+
 EEBFResult CEBFLogger::LogDebug(char const* aComponent, char const* aFormat,
                                 ...) const {
     EEBFResult ret = EEBFResOk;
     EEBFLogSeverity allowedSeverity(mDefaultSeverity);
 
     /* Check component log severity */
-#ifdef ENABLE_USE_COMPONENT_LOG_SEVERITY
-    EBF_LOG_INTERNAL_COMPONENT_CHECK_MACRO(aComponent);
+#ifdef EBF_USE_COMPONENT_LOG_SEVERITY
+    EBF_LOG_COMPONENT_CHECK_MACRO(aComponent, allowedSeverity);
 #endif
     /* Bypass EBF logs if disabled */
 #ifdef DISABLE_EBF_LOGGING
@@ -441,8 +463,8 @@ EEBFResult CEBFLogger::LogInfo(char const* aComponent, char const* aFormat,
     EEBFLogSeverity allowedSeverity(mDefaultSeverity);
 
     /* Check component log severity */
-#ifdef ENABLE_USE_COMPONENT_LOG_SEVERITY
-    EBF_LOG_INTERNAL_COMPONENT_CHECK_MACRO(aComponent);
+#ifdef EBF_USE_COMPONENT_LOG_SEVERITY
+    EBF_LOG_COMPONENT_CHECK_MACRO(aComponent, allowedSeverity);
 #endif
     /* Bypass EBF logs if disabled */
 #ifdef DISABLE_EBF_LOGGING
@@ -462,8 +484,8 @@ EEBFResult CEBFLogger::LogWarning(char const* aComponent, char const* aFormat,
     EEBFLogSeverity allowedSeverity(mDefaultSeverity);
 
     /* Check component log severity */
-#ifdef ENABLE_USE_COMPONENT_LOG_SEVERITY
-    EBF_LOG_INTERNAL_COMPONENT_CHECK_MACRO(aComponent);
+#ifdef EBF_USE_COMPONENT_LOG_SEVERITY
+    EBF_LOG_COMPONENT_CHECK_MACRO(aComponent, allowedSeverity);
 #endif
     /* Bypass EBF logs if disabled */
 #ifdef DISABLE_EBF_LOGGING
@@ -483,8 +505,8 @@ EEBFResult CEBFLogger::LogError(char const* aComponent, char const* aFormat,
     EEBFLogSeverity allowedSeverity(mDefaultSeverity);
 
     /* Check component log severity */
-#ifdef ENABLE_USE_COMPONENT_LOG_SEVERITY
-    EBF_LOG_INTERNAL_COMPONENT_CHECK_MACRO(aComponent);
+#ifdef EBF_USE_COMPONENT_LOG_SEVERITY
+    EBF_LOG_COMPONENT_CHECK_MACRO(aComponent, allowedSeverity);
 #endif
     /* Bypass EBF logs if disabled */
 #ifdef DISABLE_EBF_LOGGING
@@ -504,8 +526,8 @@ EEBFResult CEBFLogger::LogPanic(char const* aComponent, char const* aFormat,
     EEBFLogSeverity allowedSeverity(mDefaultSeverity);
 
     /* Check component log severity */
-#ifdef ENABLE_USE_COMPONENT_LOG_SEVERITY
-    EBF_LOG_INTERNAL_COMPONENT_CHECK_MACRO(aComponent);
+#ifdef EBF_USE_COMPONENT_LOG_SEVERITY
+    EBF_LOG_COMPONENT_CHECK_MACRO(aComponent, allowedSeverity);
 #endif
     /* Bypass EBF logs if disabled */
 #ifdef DISABLE_EBF_LOGGING
@@ -567,7 +589,7 @@ EEBFResult CEBFLogChannelCSVFile::Out(char const* aStr) {
     uint32_t offset = 0;
     list<uint32_t> fields{DATA_LEN, TIME_LEN, SEVERITY_LEN, COMPONENT_LEN};
 
-    for (auto l : fields) {
+    for (const auto& l : fields) {
         offset += l;
         if (offset >= len) {
             break;
@@ -583,7 +605,7 @@ uint32_t CEBFLogHelper::prepareLogStr(char const* aComponent,
     auto now = chrono::system_clock::now();
     auto tt = chrono::system_clock::to_time_t(now);
     auto* tm = localtime(&tt);
-    auto milliseconds =
+    auto ms =
         chrono::duration_cast<chrono::milliseconds>(now.time_since_epoch()) %
         1000;
     uint32_t offset = 0;
@@ -595,13 +617,17 @@ uint32_t CEBFLogHelper::prepareLogStr(char const* aComponent,
              tm);
     offset += DATA_LEN + 1 + TIME_LEN;
     // Add milliseconds
-    sprintf(aBuf + offset, ":%06ld", static_cast<long>(milliseconds.count()));
+    sprintf(aBuf + offset, ":%03ld", static_cast<long>(ms.count()));
     offset += MS_LEN + 1;
     aBuf[offset++] = 0x20;
 
     /* Add severity */
     aBuf[offset++] = '[';
     switch (aSeverity) {
+        case EEBFLogSeverityTrace:
+            aBuf[offset] = 'T';
+            break;
+
         case EEBFLogSeverityDebug:
             aBuf[offset] = 'D';
             break;
@@ -638,4 +664,51 @@ uint32_t CEBFLogHelper::prepareLogStr(char const* aComponent,
     aBuf[offset++] = 0x20;
 
     return offset;
+}
+
+uint32_t CEBFLogHelper::cleanupLogStr(char* aBuf, uint32_t aMaxSize) {
+    list<pair<string, string>> toReplace{
+        {"virtual ", ""},
+        {"static ", ""},
+        {"int ", ""},
+        {"uint8_t ", ""},
+        {"uint16_t ", ""},
+        {"uint32_t ", ""},
+        {"uint64_t ", ""},
+        {"int8_t ", ""},
+        {"int16_t ", ""},
+        {"int32_t ", ""},
+        {"int64_t ", ""},
+        {"bool ", ""},
+        {"EEBFResult ", ""},
+        {"IEBFramework* ", ""},
+        {"const IEBFramework* ", ""},
+        {"IEBFEventConsumer* ", ""},
+        {"const IEBFEventConsumer* ", ""},
+        {"std::shared_ptr<IEBFEvent> ", ""},
+        {"std::__cxx11::list<IEBFEventConsumer*>::const_iterator ", ""},
+        {"(const IEBFEventConsumer*)", "()"},
+        {"(std::shared_ptr<IEBFEvent>", "()"},
+        {"(const std::chrono::_V2::steady_clock::time_point&) const", "()"},
+        {"(const std::chrono::_V2::steady_clock::time_point&)", "()"},
+        {"void ", ""}};
+    string str(aBuf);
+
+    // Reset aBuf
+    memset(aBuf, 0, aMaxSize);
+    for (const auto& replace : toReplace) {
+        auto found = str.find(replace.first);
+
+        if (found != string::npos) {
+            auto findMeLength = replace.first.length();
+            auto replaceByLength = replace.second.length();
+
+            if (str.length() - findMeLength + replaceByLength <= aMaxSize) {
+                str.replace(found, findMeLength, replace.second);
+            }
+        }
+    }
+    sprintf(aBuf, "%s", str.c_str());
+
+    return strlen(aBuf);
 }

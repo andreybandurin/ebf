@@ -12,8 +12,8 @@ public:
 
 class MyConsumer : public CEBFTimerExpiredEventConsumer {
 public:
-    MyConsumer(IEBFramework& aEBF, const std::string& aName)
-        : CEBFTimerExpiredEventConsumer(aName), mEBF(aEBF) {}
+    MyConsumer(IEBFramework& aEBF, const std::string& aName);
+    virtual ~MyConsumer();
     void HandleEvent(const CEBFTimerExpiredEvent& aEvent) override;
 
 protected:

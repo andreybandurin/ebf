@@ -39,6 +39,9 @@ public:
     void HandleEvent(const IEBFEvent& aEvent) final;
     virtual void HandleEvent(const IEBFTimerEvent&) = 0;
 
+    const std::string LogType() const override {
+        return mType + "(" + mName + ")";
+    }
     std::string const& Name() const { return mName; }
 
 protected:
@@ -59,6 +62,9 @@ public:
     IEBFTimerEvent& operator=(const IEBFTimerEvent&) = default;
     IEBFTimerEvent& operator=(IEBFTimerEvent&&) = default;
 
+    const std::string LogType() const override {
+        return mType + "(" + mName + ")";
+    }
     std::string const& Name() const { return mName; }
 
 protected:
