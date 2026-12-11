@@ -220,7 +220,7 @@ IEBFEventConsumer* CEBFEventProcessor::resetFirstConsumer() {
         (void)lockCon;
 
         mConsumerIt = mConsumerList.cbegin();
-        ret = (mConsumerIt == mConsumerList.cend()) ? nullptr : *mConsumerIt;
+        ret = (mConsumerIt == mConsumerList.cend()) ? nullptr : static_cast<IEBFEventConsumer*>(*mConsumerIt);
     }
 
     if (!ret) {

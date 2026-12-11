@@ -210,8 +210,8 @@ void CEBFTimerMgr::checkAndSendEvent() {
                     char buf[TIMESTAMP_LEN + 1] = {0};
 
                     strftime(buf, TIMESTAMP_LEN, "%d:%m:%Y %H:%M:%S", tm);
-                    sprintf(buf, "%s:%03d", buf,
-                            static_cast<uint16_t>(ms.count()));
+                    sprintf(buf, "%s:%03ld", buf,
+                            static_cast<long>(ms.count()));
                     EBF_LOG_INFO("Timer %s expired, end time: %s, notify EBF",
                                  timer.Name().c_str(), buf);
                     timer.Complete();
