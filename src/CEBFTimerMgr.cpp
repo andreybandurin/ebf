@@ -1,304 +1,236 @@
-/*****************************************************************
- * Project        GM MY21
- * (c) copyright  2017
- * Company        Harman International
- *                All rights reserved
- * Secrecy Level  STRICTLY CONFIDENTIAL
- ****************************************************************/
+/*****************************************************************************
+ * CEBFTimerMgr.cpp - EBF Timers management implementation
+ * Copyright (C) 2026 Andrey Bandurin <Andrey.Bandurin@gmail.com>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://gnu.org>.
+ *****************************************************************************/
 
 #include <time.h>
+#include <algorithm>
 #include <chrono>
 
+#include "CEBFLogger.hpp"
+#include "CEBFServiceEvent.hpp"
 #include "CEBFTimerMgr.hpp"
-#include "IEBFLogger.hpp"
-#include "IEBFramework.hpp"
-#include "TEBFEvent.hpp"
+#include "CEBFramework.hpp"
+#include "TEBFTimerEvent.hpp"
 
-#define CUT_EPOCH_YEAR 1900
+#define TIMESTAMP_LEN 26
+#define WINDOWS_SYSTEM_TIMER_GRANULARITY 16
 
-char const* CEBFTimerMgr::StrETMState[] = {
-    "ETMStateNotInitialized", "ETMStateIdle",    "ETMStateChecking",
-    "ETMStateActive",         "ETMStateClosing", "ETMStateMax"};
+using namespace std;
+using namespace chrono;
 
-CEBFTimerMgr::CEBFTimerMgr(IEBFramework& aParent)
-    : mEBF(aParent), mState(ETMStateNotInitialized), mThread(NULL) {
-    mEBF.Logger().LogInfo(EBF_COMPONENT, "CEBFTimerMgr::%s", __FUNCTION__);
-    static_assert(
-        sizeof(StrETMState) / sizeof(StrETMState[0]) == ETMStateMax + 1,
-        "StrETMState & ETMState size mismatch");
+CEBFTimerMgr::CEBFTimerMgr(CEBFramework& aEBF) : mEBF(aEBF), mQuit(false) {
+    EBF_TRACE_FUNC();
 }
 
 CEBFTimerMgr::~CEBFTimerMgr() {
-
+    EBF_LOG_TRACE_NA("Closing...");
     if (mThread) {
-        mState = ETMStateClosing;
-
-        mCondVar.notify_one();
+        mQuit = true;
+        notify();
         mThread->join();
-
-        delete mThread;
-        mThread = NULL;
     }
-
-    mEBF.Logger().LogInfo(EBF_COMPONENT, "CEBFTimerMgr::%s", __FUNCTION__);
+    EBF_LOG_TRACE_NA("Closed");
 }
 
 EEBFResult CEBFTimerMgr::Init() {
     EEBFResult ret = EEBFResOk;
 
-    if (ETMStateNotInitialized == mState) {
-        assert(!mThread);
-        mThread = new std::thread(CEBFTimerMgr::exec, this);
+    if (!mThread && !mQuit) {
+        EBF_LOG_DEBUG_NA("Initing...");
+        mThread = make_shared<thread>(
+            [](CEBFTimerMgr* aThis) { aThis->exec(); }, this);
 
         if (mThread) {
-            mState = ETMStateIdle;
-            mEBF.Logger().LogInfo(EBF_COMPONENT,
-                                  "CEBFTimerMgr::%s: successfully initialized",
-                                  __FUNCTION__);
+            EBF_LOG_DEBUG_NA("Successfully initied");
+            notify();
         } else {
             ret = EEBFResNoMemory;
-            mEBF.Logger().LogError(
-                EBF_COMPONENT,
-                "CEBFTimerMgr::%s: Cannot init CEBFTimerMgr: no memory!",
-                __FUNCTION__);
+            EBF_LOG_ERROR_NA("Cannot init CEBFTimerMgr: no memory!");
         }
     } else {
         ret = EEBFResInvalidState;
-        mEBF.Logger().LogWarning(EBF_COMPONENT,
-                                 "CEBFTimerMgr::%s: wrong state: %s!",
-                                 __FUNCTION__, StrETMState[(int)mState]);
+        EBF_LOG_ERROR_NA("Already initialized!");
     }
 
     return ret;
 }
 
-EEBFResult CEBFTimerMgr::StartTimer(uint32_t aTimeout, uint32_t aRepeat,
-                                    IEBFTimerEventConsumer* aConsumer) {
+EEBFResult CEBFTimerMgr::StartTimer(const char* aName, uint32_t aTimeoutMs,
+                                    uint32_t aRepeat) {
     EEBFResult ret = EEBFResOk;
-    std::lock_guard<std::mutex> lock(mVectorMutex);
-    CEBFTimer timer(aTimeout, aRepeat, aConsumer);
-    uint32_t i = 0;
 
-    mEBF.Logger().LogDebug(EBF_COMPONENT,
-                           "CEBFTimerMgr::%s: timer for %p is to be "
-                           "started, timeout: %d ms, repeat: %d",
-                           __FUNCTION__, aConsumer, aTimeout, aRepeat);
+    {
+        lock_guard<mutex> lock(mTimerListMtx);
+        (void)lock;
 
-    for (i = 0; i < mTimerVector.size(); ++i) {
-        if (mTimerVector[i] == timer) {
+        EBF_LOG_TRACE("Starting timer %s, timeout: %d ms, repeat: %d", aName,
+                      aTimeoutMs, aRepeat);
+
+        if (find_if(mTimerList.cbegin(), mTimerList.cend(),
+                    [&](const CEBFTimer& aTimer) { return aTimer == aName; }) !=
+            mTimerList.cend()) {
             ret = EEBFResAlreadyExists;
-            mEBF.Logger().LogWarning(EBF_COMPONENT,
-                                     "CEBFTimerMgr::%s: %p already exists!",
-                                     __FUNCTION__, aConsumer);
-            break;
-        }
-    }
+            EBF_LOG_WARNING("%s timer already exists!", aName);
+        } else {
+            auto endTime = steady_clock::now() + milliseconds(aTimeoutMs);
+            auto it = mTimerList.cbegin();
 
-    if (EEBFResOk == ret) {
-        for (i = 0; i < mTimerVector.size(); ++i) {
-            if (mTimerVector[i].EndTime() > timer.EndTime()) {
-                break;
+            for (; it != mTimerList.cend(); ++it) {
+                if (it->EndTime() > endTime) {
+                    break;
+                }
             }
+            // Ok for both cbegin() of empty list and for cend() if the later timer not found
+            mTimerList.insert(it, {aName, aTimeoutMs, aRepeat});
+            EBF_LOG_INFO("%s timer started", aName);
         }
     }
 
     if (EEBFResOk == ret) {
-        mTimerVector.insert(mTimerVector.begin() + i, timer);
-        mEBF.Logger().LogDebug(EBF_COMPONENT, "CEBFTimerMgr::%s: %p added",
-                               __FUNCTION__, aConsumer);
-        checkAndStartIfAny();
+        notify();
     }
 
     return ret;
 }
 
-EEBFResult CEBFTimerMgr::StopTimer(IEBFTimerEventConsumer* aConsumer) {
+EEBFResult CEBFTimerMgr::StopTimer(const char* aName) {
     EEBFResult ret = EEBFResNoEntity;
-    std::lock_guard<std::mutex> lock(mVectorMutex);
-    CEBFTimer timer(0, 0, aConsumer);
 
-    for (uint32_t i = 0; i < mTimerVector.size(); ++i) {
-        if (mTimerVector[i] == timer) {
-            ret = EEBFResOk;
+    {
+        lock_guard<mutex> lock(mTimerListMtx);
+        (void)lock;
 
-            mTimerVector.erase(mTimerVector.begin() + i);
-            mEBF.Logger().LogDebug(
-                EBF_COMPONENT, "CEBFTimerMgr::%s: remove %p timer (stopped)",
-                __FUNCTION__, aConsumer);
-            break;
+        for (auto it = mTimerList.begin(); it != mTimerList.end();) {
+            if (it->Name() == aName) {
+                EBF_LOG_INFO("Stop & remove %s timer", it->Name().c_str());
+                it = mTimerList.erase(it);
+                ret = EEBFResOk;
+            } else {
+                ++it;
+            }
         }
     }
 
     if (ret != EEBFResOk) {
-        mEBF.Logger().LogWarning(EBF_COMPONENT,
-                                 "CEBFTimerMgr::%s: %p not found!",
-                                 __FUNCTION__, aConsumer);
+        EBF_LOG_WARNING("No timer(s) with name %s found!", aName);
+    } else {
+        notify();
     }
 
     return ret;
 }
 
-void CEBFTimerMgr::exec(CEBFTimerMgr* aThis) {
-    while (aThis->mState != ETMStateClosing) {
-        std::chrono::time_point<std::chrono::system_clock> now(
-            std::chrono::system_clock::now());
-        std::time_t now_tt(std::chrono::system_clock::to_time_t(now));
-        tm* now_tm(localtime(&now_tt));
-        ETMState old(aThis->mState);
-        int32_t size = 0;
-        CEBFTimer timer;
+void CEBFTimerMgr::notify() {
+    lock_guard<mutex> lock(mSleepMtx);
+    (void)lock;
 
-        aThis->mVectorMutex.lock();
-        size = aThis->mTimerVector.size();
-
-        if (size > 0) {
-            timer = aThis->mTimerVector[0];
-        }
-
-        aThis->mVectorMutex.unlock();
-
-        aThis->mEBF.Logger().LogDebug(
-            EBF_COMPONENT, "CEBFTimerMgr::%s: state: %s, size: %d",
-            __FUNCTION__, StrETMState[(int)aThis->mState], size);
-
-        switch (aThis->mState.load()) {
-            case ETMStateNotInitialized:
-                aThis->mState = (ETMStateClosing == aThis->mState)
-                                    ? ETMStateClosing
-                                    : ETMStateIdle;
-                break;
-
-            case ETMStateIdle: {
-                std::unique_lock<std::mutex> lock(aThis->mMutex);
-
-                aThis->mCondVar.wait(lock);
-                aThis->mState = (ETMStateClosing == aThis->mState)
-                                    ? ETMStateClosing
-                                    : ETMStateChecking;
-            } break;
-
-            case ETMStateChecking:
-                aThis->mState = (ETMStateClosing == aThis->mState)
-                                    ? ETMStateClosing
-                                : (size > 0) ? ETMStateActive
-                                             : ETMStateIdle;
-                break;
-
-            case ETMStateActive: {
-                std::unique_lock<std::mutex> lock(aThis->mMutex);
-                std::cv_status status = std::cv_status::no_timeout;
-
-                if (timer.IsEmpty()) {
-                    aThis->mEBF.Logger().LogWarning(
-                        EBF_COMPONENT,
-                        "CEBFTimerMgr::%s: size: %d, but timer.IsEmpty() is "
-                        "true!",
-                        __FUNCTION__, size);
-                } else if (timer.EndTime() <= now) {
-                    aThis->checkAndSendEvent();
-                } else {
-                    std::time_t endtime_tt(
-                        std::chrono::system_clock::to_time_t(timer.EndTime()));
-                    tm* endtime_tm(localtime(&endtime_tt));
-
-                    aThis->mEBF.Logger().LogDebug(
-                        EBF_COMPONENT,
-                        "CEBFTimerMgr::%s: start timer from %04d-%02d-%02d "
-                        "%02d:%02d:%02d to "
-                        "%04d-%02d-%02d %02d:%02d:%02d",
-                        __FUNCTION__, now_tm->tm_year + CUT_EPOCH_YEAR,
-                        now_tm->tm_mon, now_tm->tm_mday, now_tm->tm_hour,
-                        now_tm->tm_min, now_tm->tm_sec,
-                        endtime_tm->tm_year + CUT_EPOCH_YEAR,
-                        endtime_tm->tm_mon, endtime_tm->tm_mday,
-                        endtime_tm->tm_hour, endtime_tm->tm_min,
-                        endtime_tm->tm_sec);
-                    status = aThis->mCondVar.wait_until(lock, timer.EndTime());
-                    aThis->mEBF.Logger().LogDebug(
-                        EBF_COMPONENT,
-                        "CEBFTimerMgr::%s: mCondVar.wait_until() completed, "
-                        "reason: %s",
-                        __FUNCTION__,
-                        (std::cv_status::no_timeout == status) ? "notified"
-                                                               : "timeout");
-
-                    aThis->checkAndSendEvent();
-                }
-
-                aThis->mState = (ETMStateClosing == aThis->mState)
-                                    ? ETMStateClosing
-                                    : ETMStateChecking;
-            } break;
-
-            case ETMStateClosing:
-            default:
-                break;
-        };
-
-        aThis->mEBF.Logger().LogDebug(
-            EBF_COMPONENT, "CEBFTimerMgr::%s: state %s => %s", __FUNCTION__,
-            StrETMState[(int)old], StrETMState[(int)aThis->mState]);
-    }
+    mSleep = true;
+    mSleepVar.notify_one();
 }
 
-void CEBFTimerMgr::checkAndStartIfAny() {
-    mState = (ETMStateClosing == mState) ? ETMStateClosing : ETMStateChecking;
-    mCondVar.notify_one();
-    mEBF.Logger().LogDebug(EBF_COMPONENT, "CEBFTimerMgr::%s", __FUNCTION__);
+void CEBFTimerMgr::exec() {
+    EBF_LOG_DEBUG_NA("Worker thread initied");
+    while (!mQuit) {
+        auto now = steady_clock::now();
+        auto until = now + hours(1);
+
+        /* Check whether are epired timers, complete it, send appropriate events
+         * remove not active ones  */
+        checkAndSendEvent();
+
+        {
+            lock_guard<mutex> lockTimer(mTimerListMtx);
+            auto it = find_if(
+                mTimerList.cbegin(), mTimerList.cend(),
+                [&](const CEBFTimer& aTimer) { return aTimer.IsActive(); });
+            (void)lockTimer;
+
+            if (it != mTimerList.cend()) {
+                until = it->EndTime();
+                EBF_LOG_DEBUG("Active timer found: %s", it->Name().c_str());
+            }
+        }
+
+        {
+            cv_status status = cv_status::no_timeout;
+            unique_lock<mutex> lockSleep(mSleepMtx);
+
+            if (!mSleep || until > now) {
+                EBF_LOG_TRACE("Waiting for %d ms",
+                              duration_cast<milliseconds>(until - now));
+                status = mSleepVar.wait_for(
+                    lockSleep, duration_cast<milliseconds>(until - now));
+                EBF_LOG_TRACE(
+                    "mSleepVar.wait_for() completed, reason: %s",
+                    (cv_status::no_timeout == status) ? "notified" : "timeout");
+            } else {
+                EBF_LOG_TRACE_NA("No sleep required");
+            }
+            mSleep = false;
+        }
+    }
+    EBF_LOG_DEBUG_NA("Worker thread exited");
 }
 
 void CEBFTimerMgr::checkAndSendEvent() {
-    std::lock_guard<std::mutex> lock(mVectorMutex);
-    std::chrono::time_point<std::chrono::system_clock> now(
-        std::chrono::system_clock::now());
-    std::time_t now_tt(std::chrono::system_clock::to_time_t(now));
-    tm* now_tm(localtime(&now_tt));
-    bool swapped(false);
-    int32_t i = 0;
+    list<string> timer2notify;
 
-    for (i = 0; i < (int32_t)mTimerVector.size(); ++i) {
-        if (mTimerVector[i].EndTime() <= now && mTimerVector[i].Repeat() > 0) {
-            std::time_t endtime_tt(std::chrono::system_clock::to_time_t(
-                mTimerVector[i].EndTime()));
-            tm* endtime_tm(localtime(&endtime_tt));
+    {
+        auto now = steady_clock::now();
+        lock_guard<mutex> lockTimer(mTimerListMtx);
+        (void)lockTimer;
 
-            mEBF.Logger().LogDebug(
-                EBF_COMPONENT,
-                "CEBFTimerMgr::%s: timer.EndTime is %04d-%02d-%02d "
-                "%02d:%02d:%02d, now is "
-                "%04d-%02d-%02d %02d:%02d:%02d, send event",
-                __FUNCTION__, endtime_tm->tm_year + CUT_EPOCH_YEAR,
-                endtime_tm->tm_mon, endtime_tm->tm_mday, endtime_tm->tm_hour,
-                endtime_tm->tm_min, endtime_tm->tm_sec,
-                now_tm->tm_year + CUT_EPOCH_YEAR, now_tm->tm_mon,
-                now_tm->tm_mday, now_tm->tm_hour, now_tm->tm_min,
-                now_tm->tm_sec);
-            mEBF.SendEvent(CEBFTimerEvent(mTimerVector[i].Consumer()));
-            mTimerVector[i].Complete();
-        }
-    }
+        for (auto& timer : mTimerList) {
+            if (timer.IsActive()) {
+                auto end = timer.EndTime();
 
-    /* Remove not active timers */
-    for (i = ((int32_t)mTimerVector.size()) - 1; i >= 0; --i) {
-        if (0 == mTimerVector[i].Repeat()) {
-            mEBF.Logger().LogDebug(
-                EBF_COMPONENT, "CEBFTimerMgr::%s: remove %p timer (not active)",
-                __FUNCTION__, mTimerVector[i].Consumer());
-            mTimerVector.erase(mTimerVector.begin() + i);
-        }
-    }
+                if (end <= now) {
+                    auto systemEnd =
+                        system_clock::now() +
+                        duration_cast<system_clock::duration>(end - now);
+                    auto tt = system_clock::to_time_t(systemEnd);
+                    auto* tm = localtime(&tt);
+                    auto ms = duration_cast<milliseconds>(
+                                  systemEnd.time_since_epoch()) %
+                              1000;
+                    char buf[TIMESTAMP_LEN + 1] = {0};
 
-    do {
-        swapped = false;
-
-        for (i = 0; i < ((int32_t)mTimerVector.size()) - 1; ++i) {
-            if (mTimerVector[i].EndTime() > mTimerVector[i + 1].EndTime()) {
-                CEBFTimer timer(mTimerVector[i]);
-
-                swapped = true;
-                mTimerVector[i] = mTimerVector[i + 1];
-                mTimerVector[i + 1] = timer;
+                    strftime(buf, TIMESTAMP_LEN, "%d:%m:%Y %H:%M:%S", tm);
+                    sprintf(buf, "%s:%03ld", buf,
+                            static_cast<long>(ms.count()));
+                    EBF_LOG_INFO("Timer %s expired, end time: %s, notify EBF",
+                                 timer.Name().c_str(), buf);
+                    timer.Complete();
+                    timer2notify.push_back(timer.Name());
+                } else {
+                    EBF_LOG_TRACE(
+                        "Timer %s not expired yet: %d ms to complete",
+                        timer.Name().c_str(),
+                        duration_cast<milliseconds>(end - now).count());
+                }
             }
         }
-    } while (swapped);
+
+        /* Remove not active timers */
+        mTimerList.remove_if(
+            [](CEBFTimer& timer) { return !timer.IsActive(); });
+    }
+
+    for (const auto& timer : timer2notify) {
+        mEBF.NotifyTimerExpired(timer);
+    }
 }

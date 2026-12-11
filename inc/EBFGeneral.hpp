@@ -1,10 +1,20 @@
-/*****************************************************************
- * Project        GM MY21
- * (c) copyright  2017
- * Company        Harman International
- *                All rights reserved
- * Secrecy Level  STRICTLY CONFIDENTIAL
- ****************************************************************/
+/******************************************************************************
+ * EBFGeneral.hpp - General types, enums, constnt definition
+ * Copyright (C) 2026 Andrey Bandurin <Andrey.Bandurin@gmail.com>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://gnu.org>.
+ *****************************************************************************/
 
 #ifndef EBFWGENERAL_HPP_
 #define EBFWGENERAL_HPP_
@@ -14,11 +24,11 @@
 #include <cassert>
 #include <memory>
 
-const uint32_t EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN = 0;
-const uint32_t EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN = 1;
-const uint32_t EBF_MAINLOOP_TIMEOUT_INFINITE = UINT32_MAX;
+#define EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN 0
+#define EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN 1
+#define EBF_MAINLOOP_TIMEOUT_INFINITE UINT32_MAX
 
-const uint32_t EBF_NO_WATCHDOG = 0;
+#define EBF_NO_WATCHDOG 0
 
 enum EEBFResult {
     EEBFResOk = 0,
@@ -39,7 +49,8 @@ enum EEBFResult {
 };
 
 enum EEBFLogSeverity {
-    EEBFLogSeverityDebug = 0,
+    EEBFLogSeverityTrace = 0,
+    EEBFLogSeverityDebug,
     EEBFLogSeverityInfo,
     EEBFLogSeverityWarning,
     EEBFLogSeverityError,
@@ -54,7 +65,7 @@ enum EEBFLogChannel : uint32_t {
     EEBFLogChannelFile,
     EEBFLogChannelCSVFile,
     EEBFLogChannelMax,
-    UIEBFLogChannelCustomOffset = 0x100
+    EEEBFLogChannelCustomOffset = 0x100
 };
 
 extern char const* StrEEBFResult[];

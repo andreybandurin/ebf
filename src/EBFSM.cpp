@@ -1,9 +1,20 @@
-/*
- * IEBFSMBase.cpp
+/*****************************************************************************
+ * CEBFSM.cpp - EBF State Machine implementation
+ * Copyright (C) 2026 Andrey Bandurin <Andrey.Bandurin@gmail.com>
  *
- *  Created on: May 20, 2017
- *      Author: ABandurin-ST
- */
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://gnu.org>.
+ *****************************************************************************/
 
 #include "IEBFLogger.hpp"
 #include "sm/TEBFSM.hpp"
@@ -47,11 +58,11 @@ void IEBFSM::onTrigger(char const* aTrigger, IEBFSMArgs const& aArgs) {
 CEBFSMTimer::CEBFSMTimer(char const* aName, IEBFSM& aSM, uint32_t aTimeout,
                          EEBFSMTimerType aTimerType,
                          EEBFSMTimerActionType aActionType)
-    : IEBFSMItem(EEBFSMItemTimer, aName),
-      mSM(aSM),
-      mTimeout(aTimeout),
-      mTimerType(aTimerType),
-      mActionType(aActionType) {
+    : IEBFSMItem(EEBFSMItemTimer, aName)
+    , mSM(aSM)
+    , mTimeout(aTimeout)
+    , mTimerType(aTimerType)
+    , mActionType(aActionType) {
     IEBFTimerEventConsumer::Subscribe(mSM.mFramework, this);
 }
 

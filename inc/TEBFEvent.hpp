@@ -1,10 +1,20 @@
-/*****************************************************************
- * Project        GM MY21
- * (c) copyright  2017
- * Company        Harman International
- *                All rights reserved
- * Secrecy Level  STRICTLY CONFIDENTIAL
- ****************************************************************/
+/******************************************************************************
+ * TEBFEvent.hpp - Event template classes & macros
+ * Copyright (C) 2026 Andrey Bandurin <Andrey.Bandurin@gmail.com>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://gnu.org>.
+ *****************************************************************************/
 
 #ifndef TEBFEVENT_HPP_
 #define TEBFEVENT_HPP_
@@ -12,42 +22,25 @@
 #include <iostream>
 #include <memory>
 #include <stdexcept>
+#include <utility>
 
-#include "IEBFConsumer.hpp"
 #include "IEBFEvent.hpp"
 
 template <typename T>
 class TEBFDataEvent : public IEBFEvent {
 public:
-    TEBFDataEvent(const char* aType, const T& aData)
+    TEBFDataEvent(const std::string& aType, const T& aData)
         : IEBFEvent(aType), mData(aData) {}
-    TEBFDataEvent(const char* aType, T&& aData)
-        : IEBFEvent(aType), mData(std::move(aData)) {}
-    TEBFDataEvent(const char* aType, const T& aData,
+    TEBFDataEvent(const std::string& aType, const T& aData,
                   const IEBFEventConsumer* aConsumer)
         : IEBFEvent(aType, aConsumer), mData(aData) {}
-    TEBFDataEvent(const char* aType, T&& aData,
-                  const IEBFEventConsumer* aConsumer)
-        : IEBFEvent(aType, aConsumer), mData(std::move(aData)) {}
+    virtual ~TEBFDataEvent() = default;
+
     TEBFDataEvent(const TEBFDataEvent&) = default;
     TEBFDataEvent(TEBFDataEvent&&) = default;
-    TEBFDataEvent& operator=(const TEBFDataEvent& aInstance) {
-        if (&aInstance != this) {
-            IEBFEvent::operator=(aInstance);
-            mData = aInstance.mData;
-        }
-        return *this;
-    }
-    TEBFDataEvent& operator=(TEBFDataEvent&& aInstance) {
-        if (&aInstance != this) {
-            IEBFEvent::operator=(aInstance);
-            mData = std::move(aInstance.mData);
-        }
-        return *this;
-    }
-    virtual ~TEBFDataEvent() {}
+    TEBFDataEvent& operator=(const TEBFDataEvent&) = default;
+    TEBFDataEvent& operator=(TEBFDataEvent&& aInstance) = default;
 
-public:
     T& Data() { return mData; }
     T const& Data() const { return mData; }
 
@@ -61,20 +54,13 @@ protected:
     public:                                                                   \
         EVENT() : IEBFEvent(#EVENT) {}                                        \
         EVENT(const CONSUMER* aConsumer);                                     \
+        virtual ~EVENT() = default;                                           \
+                                                                              \
         EVENT(const EVENT&) = default;                                        \
         EVENT(EVENT&&) = default;                                             \
-        EVENT& operator=(const EVENT& aInstance) {                            \
-            if (&aInstance != this) {                                         \
-                IEBFEvent::operator=(aInstance);                              \
-            }                                                                 \
-            return *this;                                                     \
-        }                                                                     \
-        EVENT& operator=(EVENT&& aInstance) {                                 \
-            if (&aInstance != this) {                                         \
-                IEBFEvent::operator=(std::move(aInstance));                   \
-            }                                                                 \
-            return *this;                                                     \
-        }                                                                     \
+        EVENT& operator=(const EVENT&) = default;                             \
+        EVENT& operator=(EVENT&&) = default;                                  \
+                                                                              \
         std::shared_ptr<IEBFEvent> Clone() const override {                   \
             return std::make_shared<EVENT>(*this);                            \
         }                                                                     \
@@ -82,10 +68,11 @@ protected:
                                                                               \
     class CONSUMER : public IEBFEventConsumer {                               \
     public:                                                                   \
-        CONSUMER() : mType(#EVENT) {}                                         \
-        virtual ~CONSUMER() {}                                                \
-        CONSUMER(const CONSUMER& aInstance) = default;                        \
-        CONSUMER(CONSUMER&& aInstance) = default;                             \
+        CONSUMER() : IEBFEventConsumer(#EVENT) {}                             \
+        virtual ~CONSUMER() = default;                                        \
+                                                                              \
+        CONSUMER(const CONSUMER&) = default;                                  \
+        CONSUMER(CONSUMER&&) = default;                                       \
         CONSUMER& operator=(const CONSUMER& aInstance) {                      \
             if (aInstance.Type() != Type()) {                                 \
                 std::runtime_error(std::string("Types mismatch: ") + Type() + \
@@ -100,6 +87,7 @@ protected:
             }                                                                 \
             return *this;                                                     \
         }                                                                     \
+                                                                              \
         void HandleEvent(const IEBFEvent& aEvent) final {                     \
             try {                                                             \
                 if (!aEvent.Consumer() || aEvent.Consumer() == this) {        \
@@ -108,11 +96,8 @@ protected:
             } catch (...) {}                                                  \
         }                                                                     \
         virtual void HandleEvent(const EVENT&) = 0;                           \
-        std::string const& Type() const override { return mType; }            \
-                                                                              \
-    private:                                                                  \
-        const std::string mType;                                              \
     };                                                                        \
+                                                                              \
     inline EVENT::EVENT(const CONSUMER* aConsumer)                            \
         : IEBFEvent(#EVENT, aConsumer) {}
 
@@ -122,31 +107,25 @@ protected:
     public:                                                                   \
         EVENT(const DATA& aData) : TEBFDataEvent<DATA>(#EVENT, aData) {}      \
         EVENT(const DATA& aData, const CONSUMER* aConsumer);                  \
+        virtual ~EVENT() = default;                                           \
                                                                               \
         EVENT(const EVENT&) = default;                                        \
         EVENT(EVENT&&) = default;                                             \
-        EVENT& operator=(const EVENT& aInstance) {                            \
-            if (&aInstance != this) {                                         \
-                TEBFDataEvent<DATA>::operator=(aInstance);                    \
-            }                                                                 \
-            return *this;                                                     \
-        }                                                                     \
-        EVENT& operator=(EVENT&& aInstance) {                                 \
-            if (&aInstance != this) {                                         \
-                TEBFDataEvent<DATA>::operator=(std::move(aInstance));         \
-            }                                                                 \
-            return *this;                                                     \
-        }                                                                     \
+        EVENT& operator=(const EVENT&) = default;                             \
+        EVENT& operator=(EVENT&&) = default;                                  \
+                                                                              \
         std::shared_ptr<IEBFEvent> Clone() const override {                   \
             return std::make_shared<EVENT>(*this);                            \
         }                                                                     \
     };                                                                        \
+                                                                              \
     class CONSUMER : public IEBFEventConsumer {                               \
     public:                                                                   \
-        CONSUMER() : mType(#EVENT) {}                                         \
-        virtual ~CONSUMER() {}                                                \
-        CONSUMER(const CONSUMER& aInstance) = default;                        \
-        CONSUMER(CONSUMER&& aInstance) = default;                             \
+        CONSUMER() : IEBFEventConsumer(#EVENT) {}                             \
+        virtual ~CONSUMER() = default;                                        \
+                                                                              \
+        CONSUMER(const CONSUMER&) = default;                                  \
+        CONSUMER(CONSUMER&&) = default;                                       \
         CONSUMER& operator=(const CONSUMER& aInstance) {                      \
             if (aInstance.Type() != Type()) {                                 \
                 std::runtime_error(std::string("Types mismatch: ") + Type() + \
@@ -161,6 +140,7 @@ protected:
             }                                                                 \
             return *this;                                                     \
         }                                                                     \
+                                                                              \
         void HandleEvent(const IEBFEvent& aEvent) final {                     \
             try {                                                             \
                 if (!aEvent.Consumer() || aEvent.Consumer() == this) {        \
@@ -169,14 +149,9 @@ protected:
             } catch (...) {}                                                  \
         }                                                                     \
         virtual void HandleEvent(const EVENT&) = 0;                           \
-        std::string const& Type() const override { return mType; }            \
-                                                                              \
-    private:                                                                  \
-        const std::string mType;                                              \
     };                                                                        \
+                                                                              \
     inline EVENT::EVENT(const DATA& aData, const CONSUMER* aConsumer)         \
         : TEBFDataEvent<DATA>(#EVENT, aData, aConsumer) {}
-
-EBF_DECLARE_EVENT(CEBFTimerEvent, IEBFTimerEventConsumer)
 
 #endif /* TEBFEVENT_HPP_ */

@@ -1,136 +1,135 @@
-/*****************************************************************
- * Project        GM MY21
- * (c) copyright  2017
- * Company        Harman International
- *                All rights reserved
- * Secrecy Level  STRICTLY CONFIDENTIAL
- ****************************************************************/
+/*****************************************************************************
+ * CEBFEventProcessor.cpp - EBF Event processing implementation
+ * Copyright (C) 2026 Andrey Bandurin <Andrey.Bandurin@gmail.com>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://gnu.org>.
+ *****************************************************************************/
 
 #include <algorithm>
 #include <iostream>
 
 #include "CEBFEventProcessor.hpp"
 #include "CEBFLogger.hpp"
-#include "IEBFConsumer.hpp"
 #include "IEBFEvent.hpp"
+#include "IEBFTimerEvent.hpp"
 #include "IEBFramework.hpp"
 
 using namespace std;
 
-auto isEqual = [](const IEBFEventConsumer* consumer1, const string& type1,
-                  const IEBFEventConsumer* consumer2, const string& type2) {
-    return consumer1 && consumer2 && consumer1 == consumer2 && type1 == type2;
+class CEBFEventConsumerKeeper : public IEBFEventConsumer {
+public:
+    explicit CEBFEventConsumerKeeper(IEBFEventConsumer* aConsumer)
+        : IEBFEventConsumer(aConsumer->Type())
+        , mConsumer(aConsumer)
+        , mRemoved(false) {}
+    virtual ~CEBFEventConsumerKeeper() = default;
+
+    CEBFEventConsumerKeeper(const CEBFEventConsumerKeeper&) = default;
+    CEBFEventConsumerKeeper(CEBFEventConsumerKeeper&&) = default;
+    CEBFEventConsumerKeeper& operator=(const CEBFEventConsumerKeeper&) =
+        default;
+    CEBFEventConsumerKeeper& operator=(CEBFEventConsumerKeeper&&) = default;
+
+    void HandleEvent(const IEBFEvent& aEvent) override {
+        mConsumer->HandleEvent(aEvent);
+    }
+    const std::string LogType() const override { return mConsumer->LogType(); }
+
+    operator IEBFEventConsumer*() const { return mConsumer; }
+    operator IEBFEventConsumer*() { return mConsumer; }
+
+    void Remove() { mRemoved = true; }
+    void Restore() { mRemoved = false; }
+    bool IsRemoved() const { return mRemoved; }
+
+private:
+    IEBFEventConsumer* mConsumer = nullptr;
+    std::atomic_bool mRemoved;
 };
 
 const char* CEBFEventProcessor::StrEEPState[] = {
-    "EEPStateIdle", "EEPStateEventProcessing", "EEPStateConsumerMgmt",
+    "EEPStateNotInitialized", "EEPStateIdle", "EEPStateEventProcessing",
     "EEPStateMax"};
 
 CEBFEventProcessor::CEBFEventProcessor(IEBFramework& aParent)
-    : mEBF(aParent), mState(EEPStateIdle), mConsumerIt(mConsumerList.cend()) {
+    : mEBF(aParent)
+    , mState(EEPStateNotInitialized)
+    , mConsumerIt(mConsumerList.cend()) {
     static_assert(
         sizeof(StrEEPState) / sizeof(StrEEPState[0]) == EEPStateMax + 1,
         "StrEEPState & EEPState size mismatch");
     EBF_TRACE_FUNC();
 }
 
-CEBFEventProcessor::~CEBFEventProcessor() {}
+CEBFEventProcessor::~CEBFEventProcessor() {
+    EBF_TRACE_FUNC();
+}
+
+EEBFResult CEBFEventProcessor::Init() {
+    EEBFResult ret = EEBFResOk;
+
+    if (EEPStateNotInitialized == mState) {
+        /* Complete consumers subscribing (if any) */
+        mState = EEPStateIdle;
+        EBF_LOG_DEBUG_NA("Initied");
+    } else {
+        ret = EEBFResInvalidState;
+        EBF_LOG_ERROR("Wrong state: %s!", StrEEPState[(int)mState]);
+    }
+
+    return ret;
+}
 
 void CEBFEventProcessor::Tick() {
     EEPState old_state(mState);
+    IEBFEventConsumer* consumer = nullptr;
+    shared_ptr<IEBFEvent> event;
 
-    switch (mState) {
+    do {
 
-        case EEPStateIdle: {
-            mEventMtx.lock();
-            auto areEvents2Process = mEventQueue.size() > 0;
-            mEventMtx.unlock();
-
-            if (areEvents2Process) {
-                std::lock_guard<std::mutex> lock(mConsumerMtx);
-                (void)lock;
-
-                mState = EEPStateEventProcessing;
-                mConsumerIt = mConsumerList.cbegin();
-            }
-        } break;
-
-        case EEPStateEventProcessing: {
-            IEBFEventConsumer* consumer = nullptr;
-            shared_ptr<IEBFEvent> event;
-            bool consumerRemoved = false;
-            bool allConsumersProcessed = false;
-
-            /* Has the event been processed by all the consumers? */
-            {
-                lock_guard<mutex> lockCon(mConsumerMtx);
-                (void)lockCon;
-
-                if (mConsumerIt == mConsumerList.cend()) {
-                    allConsumersProcessed = true;
-                } else {
-                    /* Process the event by the next consumer */
-                    consumer = *mConsumerIt;
-                    ++mConsumerIt;
-                }
-            }
-
-            if (consumer) {
-                lock_guard<mutex> lockMgmt(mConsumerMgmtMtx);
-                (void)lockMgmt;
-
-                /* Check whether the consumer has not been removed */
-                consumerRemoved =
-                    find_if(mRemoveConsumerList.cbegin(),
-                            mRemoveConsumerList.cend(),
-                            [consumer](const Consumer2Remove& item) {
-                                return isEqual(consumer, consumer->Type(),
-                                               item.second, item.first);
-                            }) == mRemoveConsumerList.cend();
-            }
-
-            /* Set/remove an event */
-            if (allConsumersProcessed) {
-                lock_guard<mutex> lockMtx(mEventMtx);
-                (void)lockMtx;
-
-                EBF_LOG_DEBUG(
-                    "Event %s processed, dequeue. Remaining events to "
-                    "process: "
-                    "%u",
-                    mEventQueue.front()->Type().c_str(),
-                    mEventQueue.size() - 1);
-                mEventQueue.pop();
-                mState = EEPStateConsumerMgmt;
-            } else {
-                /* There is a consumer to process the event */
-                /* Access to the head of the event queue is safe within the single main thread */
-                event = mEventQueue.front();
-            }
-
-            if (consumer && !consumerRemoved && event) {
-                consumer->HandleEvent(*event);
-            }
-        } break;
-
-        case EEPStateConsumerMgmt:
-            addRemoveConsumers();
-            mState = EEPStateIdle;
+        if (EEPStateIdle == mState) {
+            consumer = resetFirstConsumer();
+        } else if (EEPStateEventProcessing == mState) {
+            consumer = getNextConsumer();
+        } else {
             break;
+        }
 
-        default:
-            assert(0);
-            break;
-    }
+        /* Get the event to process or destroy already processed one
+         * if no more consumers */
+        event = getProcessingEvent(consumer);
+
+        /* Process event */
+        if (consumer && event) {
+            consumer->HandleEvent(*event);
+        }
+
+    } while (0);
 
     if (old_state != mState) {
-        EBF_LOG_INFO("State %s => %s", StrEEPState[(int)old_state],
-                     StrEEPState[(int)mState]);
+        EBF_LOG_DEBUG("State %s => %s", StrEEPState[(int)old_state],
+                      StrEEPState[(int)mState]);
     }
 }
 
+bool CEBFEventProcessor::IsEventProcessingInProgress() const {
+    return mState == EEPStateEventProcessing;
+}
+
 bool CEBFEventProcessor::NothingToDo() const {
-    std::lock_guard<std::mutex> lock(mEventMtx);
+    lock_guard<mutex> lockEvt(mEventMtx);
+    (void)lockEvt;
 
     return (EEPStateIdle == mState && (0 == mEventQueue.size()));
 }
@@ -138,42 +137,30 @@ bool CEBFEventProcessor::NothingToDo() const {
 EEBFResult CEBFEventProcessor::SubscribeConsumer(IEBFEventConsumer* aConsumer) {
     EEBFResult ret = EEBFResOk;
 
-    if (aConsumer) {
-        std::lock_guard<std::mutex> lockMgmt(mConsumerMgmtMtx);
-        (void)lockMgmt;
-
-        for (auto consumer : mAddConsumerList) {
-            if (isEqual(consumer, consumer->Type(), aConsumer,
-                        aConsumer->Type())) {
-                EBF_LOG_ERROR("Consumer %s already subscribed",
-                              aConsumer->Type().c_str());
-                ret = EEBFResAlreadyExists;
-                break;
-            }
-        }
-
-        if (EEBFResOk == ret) {
-            std::lock_guard<std::mutex> lockCon(mConsumerMtx);
-            (void)lockCon;
-
-            for (auto consumer : mConsumerList) {
-                if (isEqual(consumer, consumer->Type(), aConsumer,
-                            aConsumer->Type())) {
-                    EBF_LOG_ERROR("Consumer %s already subscribed",
-                                  aConsumer->Type().c_str());
-                    ret = EEBFResAlreadyExists;
-                    break;
-                }
-            }
-        }
-
-        if (EEBFResOk == ret) {
-            mAddConsumerList.push_back(aConsumer);
-            EBF_LOG_INFO("Consumer %s subscribed", aConsumer->Type().c_str());
-        }
-    } else {
+    if (!aConsumer) {
         EBF_LOG_ERROR_NA("Unable to subscribe an ampty consumer!");
         ret = EEBFResInvalidArgument;
+    } else {
+        lock_guard<mutex> lock(mConsumerMtx);
+        auto it = find_if(mConsumerList.begin(), mConsumerList.end(),
+                          [&](CEBFEventConsumerKeeper& consumerKeeper) {
+                              return consumerKeeper == aConsumer;
+                          });
+        (void)lock;
+
+        if (it == mConsumerList.end()) {
+            mConsumerList.emplace_back(std::move(aConsumer));
+            EBF_LOG_INFO("Consumer %s subscribed",
+                         aConsumer->LogType().c_str());
+        } else if (it->IsRemoved()) {
+            EBF_LOG_INFO("Consumer %s had been previously removed, restore it",
+                         aConsumer->LogType().c_str());
+            it->Restore();
+        } else {
+            EBF_LOG_ERROR("Consumer %s already subscribed",
+                          aConsumer->LogType().c_str());
+            ret = EEBFResAlreadyExists;
+        }
     }
 
     return ret;
@@ -182,55 +169,116 @@ EEBFResult CEBFEventProcessor::SubscribeConsumer(IEBFEventConsumer* aConsumer) {
 EEBFResult CEBFEventProcessor::UnsubscribeConsumer(
     IEBFEventConsumer* aConsumer) {
     EEBFResult ret = EEBFResOk;
-    std::lock_guard<std::mutex> lock(mConsumerMgmtMtx);
-    (void)lock;
 
-    for (auto consumer : mRemoveConsumerList) {
-        if (isEqual(consumer.second, consumer.first, aConsumer,
-                    aConsumer->Type())) {
+    if (!aConsumer) {
+        EBF_LOG_ERROR_NA("Unable to subscribe an ampty consumer!");
+        ret = EEBFResInvalidArgument;
+    } else {
+        lock_guard<mutex> lock(mConsumerMtx);
+        auto it = find_if(mConsumerList.begin(), mConsumerList.end(),
+                          [&](CEBFEventConsumerKeeper& consumerKeeper) {
+                              return consumerKeeper == aConsumer;
+                          });
+        (void)lock;
+
+        if (it == mConsumerList.cend()) {
+            EBF_LOG_ERROR("Consumer %s not found",
+                          aConsumer->LogType().c_str());
+            ret = EEBFResInvalidArgument;
+        } else if (it->IsRemoved()) {
             EBF_LOG_ERROR("Consumer %s already unsubscribed",
-                          aConsumer->Type().c_str());
-            ret = EEBFResNoEntity;
-            break;
+                          aConsumer->LogType().c_str());
+            ret = EEBFResInvalidArgument;
+        } else {
+            it->Remove();
+            EBF_LOG_INFO("Consumer %s unsubscribed",
+                         aConsumer->LogType().c_str());
         }
-    }
-
-    if (EEBFResOk == ret) {
-        mRemoveConsumerList.emplace_back(aConsumer->Type(), aConsumer);
-        EBF_LOG_INFO("Consumer %s unsubscribed", aConsumer->Type().c_str());
     }
 
     return ret;
 }
 
 void CEBFEventProcessor::SendEvent(const IEBFEvent& aEvent) {
-    SendEvent(aEvent.Clone());
+    sendEvent(aEvent.Clone());
 }
 
-void CEBFEventProcessor::SendEvent(std::shared_ptr<IEBFEvent> aEvent) {
-    std::lock_guard<std::mutex> lock(mEventMtx);
+void CEBFEventProcessor::sendEvent(shared_ptr<IEBFEvent> aEvent) {
+    lock_guard<mutex> lock(mEventMtx);
     (void)lock;
 
-    EBF_LOG_DEBUG("Event %s received, enqueue. Total events to process: %u",
-                  aEvent->Type().c_str(), mEventQueue.size() + 1);
+    EBF_LOG_DEBUG("Event %s received, enqueue. Total events: %u",
+                  aEvent->LogType().c_str(), mEventQueue.size() + 1);
     mEventQueue.push(aEvent);
 }
 
-void CEBFEventProcessor::addRemoveConsumers() {
-    std::lock_guard<std::mutex> lockMgmt(mConsumerMgmtMtx);
-    std::lock_guard<std::mutex> lockCons(mConsumerMtx);
-    (void)lockMgmt;
-    (void)lockCons;
+IEBFEventConsumer* CEBFEventProcessor::resetFirstConsumer() {
+    IEBFEventConsumer* ret = nullptr;
 
-    for (auto consumer : mAddConsumerList) {
-        mConsumerList.push_back(consumer);
-    }
-    mAddConsumerList.clear();
+    {
+        lock_guard<mutex> lockCon(mConsumerMtx);
+        (void)lockCon;
 
-    for (auto consumer : mRemoveConsumerList) {
-        mConsumerList.remove_if([consumer](IEBFEventConsumer* c) {
-            return consumer.second == c && consumer.first == c->Type();
-        });
+        mConsumerIt = mConsumerList.cbegin();
+        ret = (mConsumerIt == mConsumerList.cend()) ? nullptr : static_cast<IEBFEventConsumer*>(*mConsumerIt);
     }
-    mRemoveConsumerList.clear();
+
+    if (!ret) {
+        EBF_LOG_TRACE_NA("None consumers subscribed");
+    } else {
+        EBF_LOG_DEBUG("First consumer: %s", ret->LogType().c_str());
+    }
+
+    return ret;
+}
+
+IEBFEventConsumer* CEBFEventProcessor::getNextConsumer() {
+    IEBFEventConsumer* ret = nullptr;
+
+    {
+        lock_guard<mutex> lockCon(mConsumerMtx);
+        (void)lockCon;
+
+        while (mConsumerIt != mConsumerList.cend()) {
+            ++mConsumerIt;
+            /* Check the next consumer isn't removed */
+            if (!mConsumerIt->IsRemoved()) {
+                ret = *mConsumerIt;
+                break;
+            }
+        }
+    }
+
+    if (!ret) {
+        EBF_LOG_TRACE_NA("No more consumers to process");
+    } else {
+        EBF_LOG_DEBUG("Next consumer: %s", ret->LogType().c_str());
+    }
+
+    return ret;
+}
+
+shared_ptr<IEBFEvent> CEBFEventProcessor::getProcessingEvent(
+    const IEBFEventConsumer* aConsumer) {
+    shared_ptr<IEBFEvent> ret = nullptr;
+    lock_guard<mutex> lockMtx(mEventMtx);
+    (void)lockMtx;
+
+    if (!aConsumer) {
+        EBF_LOG_DEBUG("Event %s processed, dequeue. Total events: %u",
+                      mEventQueue.front()->LogType().c_str(),
+                      mEventQueue.size() - 1);
+        mEventQueue.pop();
+        mState = EEPStateIdle;
+    } else if (mEventQueue.empty()) {
+        EBF_LOG_TRACE_NA("No more events to process");
+    } else {
+        /* There is a consumer to process the event */
+        /* Access to the head of the event queue is safe within the single main thread */
+        ret = mEventQueue.front();
+        mState = EEPStateEventProcessing;
+        EBF_LOG_DEBUG("Event to process: %s", ret->LogType().c_str());
+    }
+
+    return ret;
 }
