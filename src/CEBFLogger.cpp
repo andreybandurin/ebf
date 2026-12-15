@@ -479,7 +479,7 @@ EEBFResult CEBFChannelBuffer::Log(const char* aComponent,
     EEBFResult ret = EEBFResOk;
     EEBFLogSeverity allowedSeverity(mDefaultSeverity);
 
-    while (aSeverity >= allowedSeverity) {
+    do {
         string prefix = CEBFLogHelper::Prefix(aComponent, aSeverity);
         bool isEBF = strcmp(aComponent, EBF_COMPONENT) == 0;
         string buf;
@@ -526,9 +526,7 @@ EEBFResult CEBFChannelBuffer::Log(const char* aComponent,
                 out(prefix + buf);
             }
         }
-
-        break;
-    }
+    } while(0);
 
     return ret;
 }
@@ -709,7 +707,7 @@ string CEBFLogHelper::Prefix(char const* aComponent,
              tm);
     offset += DATA_LEN + 1 + TIME_LEN;
     // Add milliseconds
-    sprintf(&ret[offset], ":%03ld", static_cast<long>(ms.count()));
+    sprintf(&ret[offset], ":%03d", static_cast<uint8_t>(ms.count()));
     offset += MS_LEN + 1;
     ret[offset++] = 0x20;
 

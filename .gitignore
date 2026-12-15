@@ -71,3 +71,9 @@ Testing/
 
 #QtCreator project files
 *.user
+
+#Docker files
+dockerfile
+docker-compose.yml
+.dockerignore
+

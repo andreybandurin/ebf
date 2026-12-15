@@ -174,7 +174,7 @@ int main() {
         if (!ebf) {
             cout << "Cannot create EBF!" << endl;
         } else {
-            ebf->Logger().SetComponentSeverity("EBF", EEBFLogSeverityMax);
+            ebf->Logger().SetComponentSeverity("EBF", EEBFLogSeverityTrace);
             // Add logging to cout
             ebf->Logger().AddLogChannel(EEBFLogChannelConsole);
             LOG_INFO((*ebf), EXM_PROJECT_NAME, "Start %s app...",

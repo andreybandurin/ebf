@@ -26,7 +26,7 @@
 #include "CEBFramework.hpp"
 #include "TEBFTimerEvent.hpp"
 
-#define TIMESTAMP_LEN 26
+#define TIMESTAMP_LEN (DATA_LEN + 1 + TIME_LEN + 1 + MS_LEN + 1)
 #define WINDOWS_SYSTEM_TIMER_GRANULARITY 16
 
 using namespace std;
@@ -212,8 +212,8 @@ void CEBFTimerMgr::checkAndSendEvent() {
                     char buf[TIMESTAMP_LEN + 1] = {0};
 
                     strftime(buf, TIMESTAMP_LEN, "%d:%m:%Y %H:%M:%S", tm);
-                    sprintf(buf, "%s:%03ld", buf,
-                            static_cast<long>(ms.count()));
+                    sprintf(buf + DATA_LEN + 1 + TIME_LEN, ":%03d",
+                            static_cast<uint8_t>(ms.count()));
                     EBF_LOG_INFO("Timer %s expired, end time: %s, notify EBF",
                                  timer.Name().c_str(), buf);
                     timer.Complete();
