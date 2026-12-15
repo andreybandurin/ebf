@@ -43,19 +43,23 @@ CEBFServiceEventConsumer::~CEBFServiceEventConsumer() {
 void CEBFServiceEventConsumer::HandleEvent(const CEBFServiceEvent& aEvent) {
     switch (aEvent.Data()) {
         case EEBFServiceEventCmdExit:
-            EBF_LOG_DEBUG("Command received: %s",
-                          StrEEBFServiceEvent[(int)aEvent.Data()]);
+            EBF_LOG_INFO("Command received: %s",
+                         StrEEBFServiceEvent[(int)aEvent.Data()]);
             mEBF.Abort();
             break;
 
         case EEBFServiceEventCmdNope:
-        case EEBFServiceEventMax:
             EBF_LOG_INFO("Command received: %s",
                          StrEEBFServiceEvent[(int)aEvent.Data()]);
             break;
 
+        case EEBFServiceEventMax:
+            EBF_LOG_WARNING("Command received: %s",
+                            StrEEBFServiceEvent[(int)aEvent.Data()]);
+            break;
+
         default:
-            EBF_LOG_WARNING("Command received: %d", (int)aEvent.Data());
+            EBF_LOG_ERROR("Command received: %d", (int)aEvent.Data());
             break;
     }
 }

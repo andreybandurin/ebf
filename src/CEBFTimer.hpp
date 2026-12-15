@@ -28,7 +28,7 @@ class IEBFTimerEventConsumer;
 
 class CEBFTimer {
 public:
-    CEBFTimer(const std::string& aName, uint32_t aTimeoutMs, uint32_t aRepeat)
+    CEBFTimer(const std::string& aName, uint32_t aTimeoutMs, int32_t aRepeat)
         : mName(aName)
         , mTimeoutMs(aTimeoutMs)
         , mRepeat(aRepeat)
@@ -41,23 +41,19 @@ public:
     CEBFTimer& operator=(const CEBFTimer& aInstance) = default;
     CEBFTimer& operator=(CEBFTimer&& aInstance) = default;
 
-    void Complete() {
-        if (mRepeat > 0) {
-            --mRepeat;
-            mEndTime = std::chrono::steady_clock::now() +
-                       std::chrono::milliseconds(mTimeoutMs);
-        }
-    }
+    void Complete();
 
     bool operator==(const CEBFTimer& aInstance) const {
         return mName == aInstance.mName;
     }
     bool operator==(const std::string& aName) const { return mName == aName; }
-    bool IsActive() const { return (mRepeat > 0); }
+    bool IsActive() const {
+        return mRepeat > 0 || EBF_TIMER_REPEAT_INFINITY == mRepeat;
+    }
 
     const std::string& Name() const { return mName; }
     uint32_t Timeout() const { return mTimeoutMs; }
-    uint32_t Repeat() const { return mRepeat; }
+    int32_t Repeat() const { return mRepeat; }
     std::chrono::time_point<std::chrono::steady_clock> EndTime() const {
         return mEndTime;
     }
@@ -72,7 +68,7 @@ public:
 protected:
     std::string mName;
     uint32_t mTimeoutMs = 0;
-    uint32_t mRepeat = 0;
+    int32_t mRepeat = 0;
     std::chrono::time_point<std::chrono::steady_clock> mEndTime;
 };
 

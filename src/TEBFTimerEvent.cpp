@@ -20,30 +20,36 @@
 
 void IEBFTimerEventConsumer::HandleEvent(const IEBFEvent& aEvent) {
     try {
-        if (!aEvent.Consumer() || aEvent.Consumer() == this) {
-            const auto& timerEvent =
-                dynamic_cast<const IEBFTimerEvent&>(aEvent);
+        const auto& timerEvent = dynamic_cast<const IEBFTimerEvent&>(aEvent);
 
-            if (Name() == timerEvent.Name()) {
-                HandleEvent(timerEvent);
-            }
+        if (Name() == timerEvent.Name()) {
+            HandleEvent(timerEvent);
         }
+    } catch (...) {}
+}
+
+void IEBFTimerStartedEventConsumer::HandleEvent(const IEBFTimerEvent& aEvent) {
+    try {
+        HandleEvent(dynamic_cast<const IEBFTimerStartedEvent&>(aEvent));
     } catch (...) {}
 }
 
 void IEBFTimerExpiredEventConsumer::HandleEvent(const IEBFTimerEvent& aEvent) {
     try {
-        if (!aEvent.Consumer() || aEvent.Consumer() == this) {
-            HandleEvent(dynamic_cast<const IEBFTimerExpiredEvent&>(aEvent));
-        }
+        HandleEvent(dynamic_cast<const IEBFTimerExpiredEvent&>(aEvent));
+    } catch (...) {}
+}
+
+void CEBFTimerStartedEventConsumer::HandleEvent(
+    const IEBFTimerStartedEvent& aEvent) {
+    try {
+        HandleEvent(dynamic_cast<const CEBFTimerStartedEvent&>(aEvent));
     } catch (...) {}
 }
 
 void CEBFTimerExpiredEventConsumer::HandleEvent(
     const IEBFTimerExpiredEvent& aEvent) {
     try {
-        if (!aEvent.Consumer() || aEvent.Consumer() == this) {
-            HandleEvent(dynamic_cast<const CEBFTimerExpiredEvent&>(aEvent));
-        }
+        HandleEvent(dynamic_cast<const CEBFTimerExpiredEvent&>(aEvent));
     } catch (...) {}
 }

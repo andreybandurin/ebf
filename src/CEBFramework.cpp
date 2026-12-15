@@ -47,11 +47,16 @@ const char* CEBFramework::StrEFWState[] = {
     "EFWStateNotInitialized", "EFWStateIdle",   "EFWStateRunnng",
     "EFWStatePaused",         "EFWStateClosed", "EFWStateMax"};
 
-IEBFramework* IEBFramework::Create(uint32_t aMainloopTimeoutMs,
-                                   uint32_t aWatchdogTimeoutMs,
+IEBFramework* IEBFramework::Create() {
+    return Create(EBF_MAINLOOP_TIMEOUT_INFINITE, EBF_NO_WATCHDOG,
+                  EEBFLogSeverityInfo);
+}
+
+IEBFramework* IEBFramework::Create(uint32_t aDefaultMainloopTimeoutMs,
+                                   uint32_t aDefaultWatchdogTimeoutMs,
                                    EEBFLogSeverity aDefaultSeverity) {
-    IEBFramework* ret = new CEBFramework(aMainloopTimeoutMs, aWatchdogTimeoutMs,
-                                         aDefaultSeverity);
+    IEBFramework* ret = new CEBFramework(
+        aDefaultMainloopTimeoutMs, aDefaultWatchdogTimeoutMs, aDefaultSeverity);
 
     try {
         if (ret) {
@@ -72,10 +77,10 @@ IEBFramework* IEBFramework::Create(uint32_t aMainloopTimeoutMs,
     return ret;
 }
 
-CEBFramework::CEBFramework(uint32_t aMainloopTimeoutMs,
-                           uint32_t aWatchdogTimeoutMs,
+CEBFramework::CEBFramework(uint32_t aDefaultMainloopTimeoutMs,
+                           uint32_t aDefaultWatchdogTimeoutMs,
                            EEBFLogSeverity aDefaultSeverity)
-    : IEBFramework(aMainloopTimeoutMs, aWatchdogTimeoutMs)
+    : IEBFramework(aDefaultMainloopTimeoutMs, aDefaultWatchdogTimeoutMs)
     , mState(EFWStateNotInitialized)
     , mDefaultSeverity(aDefaultSeverity) {
     static_assert(
@@ -110,7 +115,6 @@ EEBFResult CEBFramework::init() {
                           StrEEBFResult[(int)ret]);
             break;
         }
-        mLogger->AddLogChannel(EEBFLogChannelConsole);
 
         EBF_LOG_DEBUG_NA("Initing...");
         mEventProcessor = make_shared<CEBFEventProcessor>(*this);
@@ -154,10 +158,6 @@ EEBFResult CEBFramework::init() {
     return ret;
 }
 
-void CEBFramework::SendEvent(EEBFServiceEvent aCommand) {
-    SendEvent(CEBFServiceEvent{aCommand});
-}
-
 bool CEBFramework::NothingToDo() const {
     bool ret = true;
 
@@ -169,6 +169,10 @@ bool CEBFramework::NothingToDo() const {
 }
 
 EEBFResult CEBFramework::Run() {
+    return Run(mDefaultMainloopTimeoutMs);
+}
+
+EEBFResult CEBFramework::Run(uint32_t aMainloopTimeoutMs) {
     auto startTime = steady_clock::now();
     EEBFResult ret = EEBFResOk;
     bool exit = false;
@@ -184,6 +188,7 @@ EEBFResult CEBFramework::Run() {
 
             /* The state can be changed outside */
             if (EFWStateClosed == mState || EFWStatePaused == mState) {
+                EBF_LOG_INFO("State is %s, exit", StrEFWState[(int)mState]);
                 break;
             }
 
@@ -191,7 +196,7 @@ EEBFResult CEBFramework::Run() {
             // either within mMainloopTimeoutMs time slot or
             // single event only for EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN
             mState = EFWStateRunnng;
-            switch (mMainloopTimeoutMs) {
+            switch (aMainloopTimeoutMs) {
                 case EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN:
                 case EBF_MAINLOOP_TIMEOUT_INFINITE:
                     /* Continue events processing */
@@ -204,7 +209,8 @@ EEBFResult CEBFramework::Run() {
                     break;
 
                 default: {
-                    ok2process = getRemainingTime(startTime) > 0;
+                    ok2process =
+                        getRemainingTime(aMainloopTimeoutMs, startTime) > 0;
                 } break;
             }
 
@@ -215,7 +221,7 @@ EEBFResult CEBFramework::Run() {
 
             // Sleep as nothing to do
             if (mEventProcessor->NothingToDo()) {
-                exit = sleepThenExit(startTime);
+                exit = sleepThenExit(aMainloopTimeoutMs, startTime);
             }
 
             if (EFWStateRunnng == mState) {
@@ -244,8 +250,11 @@ EEBFResult CEBFramework::Pause() {
             ret = EEBFResInvalidState;
         }
 
-        EBF_LOG_INFO("State %s => %s, result: %s", StrEFWState[(int)old_state],
-                     StrEFWState[(int)mState], StrEEBFResult[(int)ret]);
+        if (old_state != mState) {
+            EBF_LOG_INFO("State %s => %s, result: %s",
+                         StrEFWState[(int)old_state], StrEFWState[(int)mState],
+                         StrEEBFResult[(int)ret]);
+        }
     }
 
     return ret;
@@ -268,8 +277,11 @@ EEBFResult CEBFramework::Resume() {
             ret = EEBFResInvalidState;
         }
 
-        EBF_LOG_INFO("State %s => %s, result: %s", StrEFWState[(int)old_state],
-                     StrEFWState[(int)mState], StrEEBFResult[(int)ret]);
+        if (old_state != mState) {
+            EBF_LOG_INFO("State %s => %s, result: %s",
+                         StrEFWState[(int)old_state], StrEFWState[(int)mState],
+                         StrEEBFResult[(int)ret]);
+        }
     }
 
     return ret;
@@ -293,8 +305,11 @@ EEBFResult CEBFramework::Abort() {
             ret = EEBFResInvalidState;
         }
 
-        EBF_LOG_INFO("State %s => %s, result: %s", StrEFWState[(int)old_state],
-                     StrEFWState[(int)mState], StrEEBFResult[(int)ret]);
+        if (old_state != mState) {
+            EBF_LOG_INFO("State %s => %s, result: %s",
+                         StrEFWState[(int)old_state], StrEFWState[(int)mState],
+                         StrEEBFResult[(int)ret]);
+        }
     }
 
     return ret;
@@ -312,14 +327,17 @@ EEBFResult CEBFramework::Exit() {
     } else {
         if (EFWStateIdle == mState || EFWStateRunnng == mState ||
             EFWStatePaused == mState) {
-            mState = EFWStateClosed;
+            EBF_LOG_INFO_NA("Closing EBF requiest received");
             SendEvent(EEBFServiceEventCmdExit);
         } else {
             ret = EEBFResInvalidState;
         }
 
-        EBF_LOG_INFO("State %s => %s, result: %s", StrEFWState[(int)old_state],
-                     StrEFWState[(int)mState], StrEEBFResult[(int)ret]);
+        if (old_state != mState) {
+            EBF_LOG_INFO("State %s => %s, result: %s",
+                         StrEFWState[(int)old_state], StrEFWState[(int)mState],
+                         StrEEBFResult[(int)ret]);
+        }
     }
 
     return ret;
@@ -366,8 +384,12 @@ void CEBFramework::SendEvent(const IEBFEvent& aEvent) {
     }
 }
 
+void CEBFramework::SendEvent(EEBFServiceEvent aCommand) {
+    SendEvent(CEBFServiceEvent{aCommand});
+}
+
 EEBFResult CEBFramework::StartTimer(const char* aName, uint32_t aTimeoutMs,
-                                    uint32_t aRepeat) {
+                                    int32_t aRepeat) {
     EEBFResult ret = EEBFResOk;
 
     if (EFWStateNotInitialized == mState) {
@@ -397,18 +419,23 @@ EEBFResult CEBFramework::StopTimer(const char* aName) {
     return ret;
 }
 
-void CEBFramework::NotifyTimerExpired(const std::string& aName) {
+void CEBFramework::NotifyTimerExpired(
+    const string& aName, const steady_clock::time_point& aEndTime) {
     if (EFWStateNotInitialized == mState) {
         if (mLogger) {
             EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
         }
     } else {
+        auto systemEnd =
+            system_clock::now() + duration_cast<system_clock::duration>(
+                                      aEndTime - steady_clock::now());
+
 #ifdef EBF_CALL_WATCHDOG_DIRECTLY
         mWatchdog->HandleTimerExpired(aName);
 #else
-        SendEvent(CEBFWDTimerExpiredEvent(aName));
+        SendEvent(CEBFWDTimerExpiredEvent(aName, systemEnd));
 #endif
-        SendEvent(CEBFTimerExpiredEvent(aName));
+        SendEvent(CEBFTimerExpiredEvent(aName, systemEnd));
     }
 }
 
@@ -421,23 +448,25 @@ void CEBFramework::notify() {
 }
 
 void CEBFramework::callWatched(const function<void()>& aLambda) {
-#ifndef EBF_DO_NOT_KILL_MAIN_THREAD
-    mWatchdog->WatchMe(EBF_MAIN_THREAD_NAME, mWatchdogTimeoutMs);
-#endif
     if (aLambda) {
+        if (mDefaultMainloopWatchdogTimeoutMs != EBF_NO_WATCHDOG) {
+            mWatchdog->WatchMe(EBF_MAIN_THREAD_NAME,
+                               mDefaultMainloopWatchdogTimeoutMs);
+        }
         aLambda();
+        if (mDefaultMainloopWatchdogTimeoutMs != EBF_NO_WATCHDOG) {
+            mWatchdog->CoolDown(EBF_MAIN_THREAD_NAME);
+        }
     }
-#ifndef EBF_DO_NOT_KILL_MAIN_THREAD
-    mWatchdog->CoolDown(EBF_MAIN_THREAD_NAME);
-#endif
 }
 
 uint32_t CEBFramework::getRemainingTime(
+    uint32_t aMainloopTimeoutMs,
     const steady_clock::time_point& startTime) const {
     auto now(steady_clock::now());
     auto elapsed = duration_cast<milliseconds>(now - startTime).count();
     uint32_t ret =
-        (mMainloopTimeoutMs - elapsed < 0) ? 0 : mMainloopTimeoutMs - elapsed;
+        (aMainloopTimeoutMs - elapsed < 0) ? 0 : aMainloopTimeoutMs - elapsed;
 
     /* Exit if we have no more time to process one more event */
     if ((ret < MIN_TIME_TO_PROCESS_EVENT)) {
@@ -456,34 +485,35 @@ uint32_t CEBFramework::getRemainingTime(
     return ret;
 }
 
-bool CEBFramework::sleepThenExit(const steady_clock::time_point& aStartTime) {
+bool CEBFramework::sleepThenExit(uint32_t aMainloopTimeoutMs,
+                                 const steady_clock::time_point& aStartTime) {
     bool ret = false;
 
-    if (EBF_MAINLOOP_TIMEOUT_INFINITE == mMainloopTimeoutMs) {
+    if (EBF_MAINLOOP_TIMEOUT_INFINITE == aMainloopTimeoutMs) {
         unique_lock<mutex> lock(mSleepMtx);
 
         EBF_LOG_TRACE_NA("No more events to process, waiting for condvar");
         mSleepCvr.wait(lock, [this]() { return mSleep; });
         mSleep = false;
         EBF_LOG_TRACE_NA("Condvar notified");
-    } else if (EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN == mMainloopTimeoutMs ||
-               EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN == mMainloopTimeoutMs) {
+    } else if (EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN == aMainloopTimeoutMs ||
+               EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN == aMainloopTimeoutMs) {
         EBF_LOG_TRACE_NA("No sleep required");
     } else {
         auto now(steady_clock::now());
         auto elapsed = duration_cast<milliseconds>(now - aStartTime);
 
-        if (elapsed < milliseconds(mMainloopTimeoutMs)) {
+        if (elapsed < milliseconds(aMainloopTimeoutMs)) {
             cv_status status = cv_status::no_timeout;
             unique_lock<mutex> lock(mSleepMtx);
             (void)lock;
 
-            EBF_LOG_TRACE("No more events to process, waiting for %d ms",
-                          milliseconds(mMainloopTimeoutMs) - elapsed);
             if (!mSleep) {
+                EBF_LOG_TRACE("No more events to process, waiting for %d ms",
+                              milliseconds(aMainloopTimeoutMs) - elapsed);
                 status = mSleepCvr.wait_for(
-                    lock, milliseconds(mMainloopTimeoutMs) - elapsed);
-                mSleep = false;
+                    lock, milliseconds(aMainloopTimeoutMs) - elapsed);
+
                 if (cv_status::no_timeout == status) {
                     EBF_LOG_TRACE_NA("Condvar notified");
                 } else {
@@ -493,12 +523,13 @@ bool CEBFramework::sleepThenExit(const steady_clock::time_point& aStartTime) {
             } else {
                 EBF_LOG_TRACE_NA("No sleep required");
             }
+            mSleep = false;
         } else {
             ret = true;
             EBF_LOG_TRACE(
                 "No more time: elapsed time: %d ms, main "
                 "loop timeout: %d, exit",
-                elapsed, mMainloopTimeoutMs);
+                elapsed, aMainloopTimeoutMs);
         }
     }
 

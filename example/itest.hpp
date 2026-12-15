@@ -10,10 +10,11 @@ public:
     ITest();
 };
 
-class MyConsumer : public CEBFTimerExpiredEventConsumer {
+class CTimerConsumer : public CEBFTimerExpiredEventConsumer {
 public:
-    MyConsumer(IEBFramework& aEBF, const std::string& aName);
-    virtual ~MyConsumer();
+    CTimerConsumer(IEBFramework& aEBF, const std::string& aName);
+    virtual ~CTimerConsumer();
+
     void HandleEvent(const CEBFTimerExpiredEvent& aEvent) override;
 
 protected:

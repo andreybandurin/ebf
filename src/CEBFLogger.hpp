@@ -16,152 +16,155 @@
  * along with this program.  If not, see <https://gnu.org>.
  *****************************************************************************/
 
-#include <fstream>
 #include <iostream>
 #include <list>
 #include <map>
 #include <mutex>
-#include <sstream>
+#include <streambuf>
 
 #include "IEBFLogger.hpp"
-#include "IEBFramework.hpp"
 
 #ifndef CEBFLOGGER_HPP_
 #define CEBFLOGGER_HPP_
 
 #define LOG_BUFFER_MAX_SIZE 4096
+#define DATA_LEN 10
+#define TIME_LEN 8
+#define MS_LEN 3
+#define SEVERITY_LEN 3
+#define COMPONENT_LEN 10
+#define SUFFIX_LEN 1
+#define PREFIX_LEN                                                 \
+    (DATA_LEN + 1 + TIME_LEN + 1 + MS_LEN + 1 + SEVERITY_LEN + 1 + \
+     COMPONENT_LEN + SUFFIX_LEN + 1)
+
+class CEBFLogger;
+
+class CEBFChannelBuffer : public std::streambuf {
+public:
+    CEBFChannelBuffer(CEBFLogger& aLogger, EEBFLogSeverity aDefaultSeverity)
+        : mLogger(aLogger), mDefaultSeverity(aDefaultSeverity) {}
+
+    EEBFResult AddLogChannel(EEBFLogChannel aType);
+    EEBFResult AddLogChannel(EEBFLogChannel Type, const char* aFilePathname);
+    EEBFResult AddLogChannel(EEBFLogChannel Type, const char* aFilePathname,
+                             char aSeparator);
+    EEBFResult AddLogChannel(EEBFLogChannel Type, const char* aPortName,
+                             uint32_t aBaudRate);
+    EEBFResult AddLogChannel(std::shared_ptr<IEBFLogChannel> aChannel);
+
+    EEBFResult RemoveLogChannel(EEBFLogChannel aType);
+    EEBFResult RemoveLogChannel(EEBFLogChannel aType,
+                                const std::string& aFileOrPortName);
+
+    EEBFResult SetComponentSeverity(char const* aComponent,
+                                    EEBFLogSeverity aSeverity);
+
+    EEBFResult Log(const char* aFormat, va_list aArgs);
+    EEBFResult Log(const char* aComponent, EEBFLogSeverity aSeverity,
+                   const char* aFormat, va_list aArgs);
+
+protected:
+    void out(const std::string& aStr);
+    int overflow(int ch) override {
+
+        if (ch == traits_type::eof()) {
+            return traits_type::not_eof(ch);
+        }
+
+        mBuffer += static_cast<char>(ch);
+
+        if (ch == '\n') {
+            flush();
+        }
+
+        return ch;
+    }
+    int sync() override;
+    void flush();
+
+protected:
+    CEBFLogger& mLogger;
+    std::list<std::shared_ptr<IEBFLogChannel>> mChannel;
+    mutable std::mutex mMutex;
+    std::string mBuffer;
+    const EEBFLogSeverity mDefaultSeverity = EEBFLogSeverityInfo;
+    std::map<std::string, EEBFLogSeverity> mComponentSeverity;
+};
 
 class CEBFLogger : public IEBFLogger {
 public:
     CEBFLogger(EEBFLogSeverity aDefaultSeverity = EEBFLogSeverityInfo)
-        : mDefaultSeverity(aDefaultSeverity) {}
+        : IEBFLogger(&mChannelBuffer)
+        , mChannelBuffer(*this, aDefaultSeverity) {}
     virtual ~CEBFLogger() = default;
 
 public:
     EEBFResult Init() override;
 
-    EEBFResult AddLogChannel(EEBFLogChannel aType) override;
-    EEBFResult AddLogChannel(EEBFLogChannel Type,
-                             const char* aFilePathname) override;
-    EEBFResult AddLogChannel(EEBFLogChannel Type, const char* aFilePathname,
-                             char aSeparator) override;
-    EEBFResult AddLogChannel(std::shared_ptr<IEBFLogChannel> aChannel) override;
-    EEBFResult AddLogChannel(EEBFLogChannel Type, const char* aPortName,
-                             uint32_t aBaudRate) override;
-    EEBFResult RemoveLogChannel(EEBFLogChannel aType) override;
+    EEBFResult AddLogChannel(EEBFLogChannel aType) override {
+        return mChannelBuffer.AddLogChannel(aType);
+    }
+    EEBFResult AddLogChannel(EEBFLogChannel aType,
+                             const char* aFilePathname) override {
+        return mChannelBuffer.AddLogChannel(aType, aFilePathname);
+    }
+    EEBFResult AddLogChannel(EEBFLogChannel aType, const char* aFilePathname,
+                             char aSeparator) override {
+        return mChannelBuffer.AddLogChannel(aType, aFilePathname, aSeparator);
+    }
+    EEBFResult AddLogChannel(
+        std::shared_ptr<IEBFLogChannel> aChannel) override {
+        return mChannelBuffer.AddLogChannel(aChannel);
+    }
+    EEBFResult AddLogChannel(EEBFLogChannel aType, const char* aPortName,
+                             uint32_t aBaudRate) override {
+        return mChannelBuffer.AddLogChannel(aType, aPortName, aBaudRate);
+    }
+    EEBFResult RemoveLogChannel(EEBFLogChannel aType) override {
+        return mChannelBuffer.RemoveLogChannel(aType);
+    }
+    EEBFResult RemoveLogChannel(EEBFLogChannel aType,
+                                const std::string& aName) override {
+        return mChannelBuffer.RemoveLogChannel(aType, aName);
+    }
 
     EEBFResult SetComponentSeverity(const char* aComponent,
-                                    EEBFLogSeverity aSeverity) override;
+                                    EEBFLogSeverity aSeverity) override {
+        return mChannelBuffer.SetComponentSeverity(aComponent, aSeverity);
+    }
 
+    EEBFResult Log(const char* aFormat, ...) override;
+    EEBFResult Log(char const* aComponent, EEBFLogSeverity aSeverity,
+                   char const* aFormat, ...) override;
     EEBFResult LogTrace(const char* aComponent, char const* aFormat,
-                        ...) const override;
+                        ...) override;
+    std::ostream& Trace(const char* aComponent) override;
     EEBFResult LogDebug(const char* aComponent, char const* aFormat,
-                        ...) const override;
+                        ...) override;
+    std::ostream& Debug(const char* aComponent) override;
     EEBFResult LogInfo(const char* aComponent, char const* aFormat,
-                       ...) const override;
+                       ...) override;
+    std::ostream& Info(const char* aComponent) override;
     EEBFResult LogWarning(const char* aComponent, char const* aFormat,
-                          ...) const override;
+                          ...) override;
+    std::ostream& Warning(const char* aComponent) override;
     EEBFResult LogError(const char* aComponent, char const* aFormat,
-                        ...) const override;
+                        ...) override;
+    std::ostream& Error(const char* aComponent) override;
     EEBFResult LogPanic(const char* aComponent, char const* aFormat,
-                        ...) const override;
-    std::ostream& LogStream() const override;
+                        ...) override;
+    std::ostream& Panic(const char* aComponent) override;
 
 protected:
-    virtual EEBFResult logString(const char* aStr) const;
-
-protected:
-    std::list<std::shared_ptr<IEBFLogChannel>> mChannel;
-    mutable std::mutex mMutex;
-    const EEBFLogSeverity mDefaultSeverity = EEBFLogSeverityInfo;
-#ifdef EBF_USE_COMPONENT_LOG_SEVERITY
-    std::map<std::string, EEBFLogSeverity> mComponentSeverity;
-    mutable std::mutex mComponentSeverityMtx;
-#endif
-    std::shared_ptr<std::stringstream> mStream;
-};
-
-class CEBFLogChannelDummy : public IEBFLogChannel {
-public:
-    CEBFLogChannelDummy() : IEBFLogChannel(EEBFLogChannelDummy) {}
-    virtual ~CEBFLogChannelDummy() {}
-
-    std::ostream& LogStream() override {
-        mSs.clear();
-        return mSs;
-    }
-    EEBFResult Out(const char*) override { return EEBFResOk; }
-
-protected:
-    std::stringstream mSs;
-};
-
-class CEBFLogChannelConsole : public IEBFLogChannel {
-public:
-    CEBFLogChannelConsole() : IEBFLogChannel(EEBFLogChannelConsole) {}
-    virtual ~CEBFLogChannelConsole() {}
-
-    std::ostream& LogStream() override { return std::cout; }
-    EEBFResult Out(const char* aStr) override {
-        std::cout << aStr;
-        return EEBFResOk;
-    }
-};
-
-class CEBFLogChannelCSVFile;
-class CEBFLogChannelFile : public IEBFLogChannel {
-public:
-    CEBFLogChannelFile(const char* aFileName,
-                       EEBFLogChannel aType = EEBFLogChannelFile)
-        : IEBFLogChannel(aType)
-        , mFileName(aFileName)
-        , mFile(new std::fstream) {}
-    virtual ~CEBFLogChannelFile() {}
-
-    EEBFResult Init() override;
-    const std::string& FileName() const { return mFileName; }
-    bool operator==(const IEBFLogChannel& aInstance) const override {
-        bool ret = false;
-
-        try {
-            const auto& castedChannel =
-                dynamic_cast<const CEBFLogChannelFile&>(aInstance);
-
-            ret = IEBFLogChannel::operator==(aInstance) &&
-                  mFileName == castedChannel.FileName();
-        } catch (...) {}
-
-        return ret;
-    }
-
-    std::ostream& LogStream() override { return *mFile; }
-    EEBFResult Out(char const* aStr) override;
-
-protected:
-    const std::string mFileName;
-    mutable std::mutex mMutex;
-    std::unique_ptr<std::fstream> mFile;
-};
-
-class CEBFLogChannelCSVFile : public CEBFLogChannelFile {
-public:
-    CEBFLogChannelCSVFile(const char* aFileName, char aSeparator)
-        : CEBFLogChannelFile(aFileName, EEBFLogChannelCSVFile)
-        , mSeparator(aSeparator) {}
-    virtual ~CEBFLogChannelCSVFile() {}
-
-protected:
-    EEBFResult Out(char const* aStr) override;
-
-protected:
-    const char mSeparator;
+    CEBFChannelBuffer mChannelBuffer;
 };
 
 class CEBFLogHelper {
 public:
-    static uint32_t prepareLogStr(char const* aComponent,
-                                  EEBFLogSeverity aSeverity, char* aBuf);
-    static uint32_t cleanupLogStr(char* aBuf, uint32_t aMaxSize);
+    static std::string Prefix(char const* aComponent,
+                              EEBFLogSeverity aSeverity);
+    static std::string CleanupLogStr(const std::string& aStr);
 };
 
 #define EBF_TRACE_FUNC() TRACE_FUNC(mEBF, EBF_COMPONENT);

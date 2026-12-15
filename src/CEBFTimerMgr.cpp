@@ -70,7 +70,7 @@ EEBFResult CEBFTimerMgr::Init() {
 }
 
 EEBFResult CEBFTimerMgr::StartTimer(const char* aName, uint32_t aTimeoutMs,
-                                    uint32_t aRepeat) {
+                                    int32_t aRepeat) {
     EEBFResult ret = EEBFResOk;
 
     {
@@ -94,9 +94,11 @@ EEBFResult CEBFTimerMgr::StartTimer(const char* aName, uint32_t aTimeoutMs,
                     break;
                 }
             }
-            // Ok for both cbegin() of empty list and for cend() if the later timer not found
+            // Ok for both cbegin() of empty list and for cend() if the later
+            // timer not found
             mTimerList.insert(it, {aName, aTimeoutMs, aRepeat});
-            EBF_LOG_INFO("%s timer started", aName);
+            EBF_LOG_INFO("%s timer started: timeout: %d ms, repeat: %d", aName,
+                         aTimeoutMs, aRepeat);
         }
     }
 
@@ -187,7 +189,7 @@ void CEBFTimerMgr::exec() {
 }
 
 void CEBFTimerMgr::checkAndSendEvent() {
-    list<string> timer2notify;
+    list<pair<string, steady_clock::time_point>> timer2notify;
 
     {
         auto now = steady_clock::now();
@@ -215,7 +217,19 @@ void CEBFTimerMgr::checkAndSendEvent() {
                     EBF_LOG_INFO("Timer %s expired, end time: %s, notify EBF",
                                  timer.Name().c_str(), buf);
                     timer.Complete();
-                    timer2notify.push_back(timer.Name());
+                    if (timer.IsActive()) {
+                        EBF_LOG_INFO(
+                            "%s timer restarted: timeout: %d ms, repeat: %d",
+                            timer.Name().c_str(), timer.Timeout(),
+                            timer.Repeat());
+                        /* Sort timers as restarted one can break the original
+                         * sorted order */
+                        mTimerList.sort(
+                            [](const CEBFTimer& item1, const CEBFTimer& item2) {
+                                return item1.EndTime() <= item2.EndTime();
+                            });
+                    }
+                    timer2notify.emplace_back(timer.Name(), timer.EndTime());
                 } else {
                     EBF_LOG_TRACE(
                         "Timer %s not expired yet: %d ms to complete",
@@ -231,6 +245,6 @@ void CEBFTimerMgr::checkAndSendEvent() {
     }
 
     for (const auto& timer : timer2notify) {
-        mEBF.NotifyTimerExpired(timer);
+        mEBF.NotifyTimerExpired(timer.first, timer.second);
     }
 }

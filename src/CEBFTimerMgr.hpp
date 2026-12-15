@@ -43,7 +43,7 @@ public:
 
     EEBFResult Init();
     EEBFResult StartTimer(const char* aName, uint32_t aTimeoutMs,
-                          uint32_t aRepeat);
+                          int32_t aRepeat);
     EEBFResult StopTimer(const char* aName);
 
 protected:

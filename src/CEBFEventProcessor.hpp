@@ -27,7 +27,7 @@
 #include "IEBFEventProcessor.hpp"
 
 class IEBFramework;
-class CEBFEventConsumerKeeper;
+class CEBFEventRemovableConsumer;
 
 class CEBFEventProcessor : public IEBFEventProcessor {
 public:
@@ -65,8 +65,8 @@ protected:
     std::atomic<EEPState> mState;
     static const char* StrEEPState[];
 
-    std::list<CEBFEventConsumerKeeper> mConsumerList;
-    std::list<CEBFEventConsumerKeeper>::const_iterator mConsumerIt;
+    std::list<CEBFEventRemovableConsumer> mConsumerList;
+    std::list<CEBFEventRemovableConsumer>::const_iterator mConsumerIt;
     mutable std::mutex mConsumerMtx;
 
     std::queue<std::shared_ptr<IEBFEvent>> mEventQueue;

@@ -19,7 +19,7 @@
 #ifndef IEBFLOGGER_HPP_
 #define IEBFLOGGER_HPP_
 
-#include <istream>
+#include <iostream>
 
 #include "EBFGeneral.hpp"
 
@@ -43,7 +43,6 @@ public:
     bool IsReady() const { return mReady; }
     EEBFLogChannel Type() const { return mType; }
 
-    virtual std::ostream& LogStream() = 0;
     virtual EEBFResult Out(const char* aStr) = 0;
 
 protected:
@@ -51,12 +50,12 @@ protected:
     bool mReady = false;
 };
 
-class IEBFLogger {
+class IEBFLogger : public std::ostream {
 public:
-    IEBFLogger() {}
+    IEBFLogger(std::streambuf* streamBuf) : std::ostream(streamBuf) {}
     IEBFLogger(const IEBFLogger&) = delete;
     IEBFLogger(IEBFLogger&&) = delete;
-    virtual ~IEBFLogger() {}
+    virtual ~IEBFLogger() = default;
 
     IEBFLogger& operator=(const IEBFLogger&) = delete;
     IEBFLogger& operator=(IEBFLogger&&) = delete;
@@ -75,26 +74,73 @@ public:
         std::shared_ptr<IEBFLogChannel> aChannel) = 0;
 
     virtual EEBFResult RemoveLogChannel(EEBFLogChannel aType) = 0;
+    virtual EEBFResult RemoveLogChannel(EEBFLogChannel aType,
+                                        const std::string& aName) = 0;
 
     virtual EEBFResult SetComponentSeverity(char const* aComponent,
                                             EEBFLogSeverity aSeverity) = 0;
 
+    virtual EEBFResult Log(char const* aFormat, ...) = 0;
+    virtual EEBFResult Log(char const* aComponent, EEBFLogSeverity aSeverity,
+                           char const* aFormat, ...) = 0;
     virtual EEBFResult LogTrace(const char* aComponent, const char* aFormat,
-                                ...) const = 0;
+                                ...) = 0;
+    virtual std::ostream& Trace(const char* aComponent) = 0;
     virtual EEBFResult LogDebug(const char* aComponent, const char* aFormat,
-                                ...) const = 0;
+                                ...) = 0;
+    virtual std::ostream& Debug(const char* aComponent) = 0;
     virtual EEBFResult LogInfo(const char* aComponent, const char* aFormat,
-                               ...) const = 0;
+                               ...) = 0;
+    virtual std::ostream& Info(const char* aComponent) = 0;
     virtual EEBFResult LogWarning(const char* aComponent, const char* aFormat,
-                                  ...) const = 0;
+                                  ...) = 0;
+    virtual std::ostream& Warning(const char* aComponent) = 0;
     virtual EEBFResult LogError(const char* aComponent, const char* aFormat,
-                                ...) const = 0;
+                                ...) = 0;
+    virtual std::ostream& Error(const char* aComponent) = 0;
     virtual EEBFResult LogPanic(const char* aComponent, const char* aFormat,
-                                ...) const = 0;
-    virtual std::ostream& LogStream() const = 0;
+                                ...) = 0;
+    virtual std::ostream& Panic(const char* aComponent) = 0;
 
 public:
     static const char* StrEEBFLogChannel[];
 };
+
+#ifdef _MSC_VER
+#define PRETTY_FUNCTION __FUNCSIG__
+#elif defined(__GNUC__)
+#define PRETTY_FUNCTION __PRETTY_FUNCTION__
+#elif defined(__clang__)
+#define PRETTY_FUNCTION __PRETTY_FUNCTION__
+#else
+#define PRETTY_FUNCTION __func__
+#endif
+
+#define TRACE_FUNC(ebf, comp) \
+    (ebf).Logger().LogTrace(comp, "%s", PRETTY_FUNCTION)
+#define LOG_TRACE(ebf, comp, fmt, ...) \
+    (ebf).Logger().LogTrace(comp, "%s: " fmt, PRETTY_FUNCTION, ##__VA_ARGS__)
+#define LOG_TRACE_NA(ebf, comp, fmt) \
+    (ebf).Logger().LogTrace(comp, "%s: %s", PRETTY_FUNCTION, fmt);
+#define LOG_DEBUG(ebf, comp, fmt, ...) \
+    (ebf).Logger().LogDebug(comp, "%s: " fmt, PRETTY_FUNCTION, ##__VA_ARGS__)
+#define LOG_DEBUG_NA(ebf, comp, fmt) \
+    (ebf).Logger().LogDebug(comp, "%s: %s", PRETTY_FUNCTION, fmt);
+#define LOG_INFO(ebf, comp, fmt, ...) \
+    (ebf).Logger().LogInfo(comp, "%s: " fmt, PRETTY_FUNCTION, ##__VA_ARGS__)
+#define LOG_INFO_NA(ebf, comp, fmt) \
+    (ebf).Logger().LogInfo(comp, "%s: %s", PRETTY_FUNCTION, fmt);
+#define LOG_WARNING(ebf, comp, fmt, ...) \
+    (ebf).Logger().LogWarning(comp, "%s: " fmt, PRETTY_FUNCTION, ##__VA_ARGS__)
+#define LOG_WARNING_NA(ebf, comp, fmt) \
+    (ebf).Logger().LogWarning(comp, "%s: %s", PRETTY_FUNCTION, fmt)
+#define LOG_ERROR(ebf, comp, fmt, ...) \
+    (ebf).Logger().LogError(comp, "%s: " fmt, PRETTY_FUNCTION, ##__VA_ARGS__)
+#define LOG_ERROR_NA(ebf, comp, fmt) \
+    (ebf).Logger().LogError(comp, "%s: %s", PRETTY_FUNCTION, fmt)
+#define LOG_PANIC(ebf, comp, fmt, ...) \
+    (ebf).Logger().LogPanic(comp, "%s: " fmt, PRETTY_FUNCTION, ##__VA_ARGS__)
+#define LOG_PANIC_NA(ebf, comp, fmt) \
+    (ebf).Logger().LogPanic(comp, "%s: %s", PRETTY_FUNCTION, fmt)
 
 #endif /* IEBFLOGGER_HPP_ */

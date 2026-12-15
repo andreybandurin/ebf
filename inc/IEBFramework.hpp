@@ -32,15 +32,16 @@
 class IEBFEvent;
 class IEBFEventProcessor;
 class IEBFEventConsumer;
-class IEBFTimerEventConsumer;
 class IEBFLogger;
 
 class IEBFramework {
 protected:
-    IEBFramework(uint32_t aMainloopTimeoutMs, uint32_t aWatchdogTimeoutMs)
+    IEBFramework(uint32_t aDefaultMainloopTimeoutMs,
+                 uint32_t aDefaultMainloopWatchdogTimeoutMs)
         : mEBF(*this)
-        , mMainloopTimeoutMs(aMainloopTimeoutMs)
-        , mWatchdogTimeoutMs(aWatchdogTimeoutMs) {}
+        , mDefaultMainloopTimeoutMs(aDefaultMainloopTimeoutMs)
+        , mDefaultMainloopWatchdogTimeoutMs(aDefaultMainloopWatchdogTimeoutMs) {
+    }
 
 public:
     IEBFramework(const IEBFramework&) = delete;
@@ -48,8 +49,9 @@ public:
     IEBFramework& operator=(const IEBFramework&) = delete;
     IEBFramework& operator=(IEBFramework&&) = delete;
 
+    static IEBFramework* Create();
     static IEBFramework* Create(
-        uint32_t aMainloopTimeoutMs, uint32_t aWatchdogTimeoutMs,
+        uint32_t aDefaultMainloopTimeoutMs, uint32_t aDefaultWatchdogTimeoutMs,
         EEBFLogSeverity aDefaultSeverity = EEBFLogSeverityInfo);
     virtual ~IEBFramework() = default;
 
@@ -59,6 +61,7 @@ public:
      */
     virtual bool NothingToDo() const = 0;
     virtual EEBFResult Run() = 0;
+    virtual EEBFResult Run(uint32_t aMainloopTimeoutMs) = 0;
     virtual EEBFResult Pause() = 0;
     virtual EEBFResult Resume() = 0;
     virtual EEBFResult Abort() = 0;
@@ -85,7 +88,7 @@ public:
      * Timers
      */
     virtual EEBFResult StartTimer(const char* aName, uint32_t aTimeoutMs,
-                                  uint32_t aRepeat) = 0;
+                                  int32_t aRepeat) = 0;
     virtual EEBFResult StopTimer(const char* aName) = 0;
 
 protected:
@@ -93,44 +96,8 @@ protected:
 
 protected:
     IEBFramework& mEBF;
-    const uint32_t mMainloopTimeoutMs;
-    const uint32_t mWatchdogTimeoutMs;
+    const uint32_t mDefaultMainloopTimeoutMs;
+    const uint32_t mDefaultMainloopWatchdogTimeoutMs;
 };
-
-#ifdef _MSC_VER
-#define PRETTY_FUNCTION __FUNCSIG__
-#elif defined(__GNUC__)
-#define PRETTY_FUNCTION __PRETTY_FUNCTION__
-#elif defined(__clang__)
-#define PRETTY_FUNCTION __PRETTY_FUNCTION__
-#else
-#define PRETTY_FUNCTION __func__
-#endif
-
-#define TRACE_FUNC(ebf, comp) ebf.Logger().LogTrace(comp, "%s", PRETTY_FUNCTION)
-#define LOG_TRACE(ebf, comp, fmt, ...) \
-    (ebf).Logger().LogTrace(comp, "%s: " fmt, PRETTY_FUNCTION, ##__VA_ARGS__)
-#define LOG_TRACE_NA(ebf, comp, fmt) \
-    (ebf).Logger().LogTrace(comp, "%s: %s", PRETTY_FUNCTION, fmt);
-#define LOG_DEBUG(ebf, comp, fmt, ...) \
-    (ebf).Logger().LogDebug(comp, "%s: " fmt, PRETTY_FUNCTION, ##__VA_ARGS__)
-#define LOG_DEBUG_NA(ebf, comp, fmt) \
-    (ebf).Logger().LogDebug(comp, "%s: %s", PRETTY_FUNCTION, fmt);
-#define LOG_INFO(ebf, comp, fmt, ...) \
-    (ebf).Logger().LogInfo(comp, "%s: " fmt, PRETTY_FUNCTION, ##__VA_ARGS__)
-#define LOG_INFO_NA(ebf, comp, fmt) \
-    (ebf).Logger().LogInfo(comp, "%s: %s", PRETTY_FUNCTION, fmt);
-#define LOG_WARNING(ebf, comp, fmt, ...) \
-    (ebf).Logger().LogWarning(comp, "%s: " fmt, PRETTY_FUNCTION, ##__VA_ARGS__)
-#define LOG_WARNING_NA(ebf, comp, fmt) \
-    (ebf).Logger().LogWarning(comp, "%s: %s", PRETTY_FUNCTION, fmt)
-#define LOG_ERROR(ebf, comp, fmt, ...) \
-    (ebf).Logger().LogError(comp, "%s: " fmt, PRETTY_FUNCTION, ##__VA_ARGS__)
-#define LOG_ERROR_NA(ebf, comp, fmt) \
-    (ebf).Logger().LogError(comp, "%s: %s", PRETTY_FUNCTION, fmt)
-#define LOG_PANIC(ebf, comp, fmt, ...) \
-    (ebf).Logger().LogPanic(comp, "%s: " fmt, PRETTY_FUNCTION, ##__VA_ARGS__)
-#define LOG_PANIC_NA(ebf, comp, fmt) \
-    (ebf).Logger().LogPanic(comp, "%s: %s", PRETTY_FUNCTION, fmt)
 
 #endif /* IEBFRAMEWORK_HPP_ */

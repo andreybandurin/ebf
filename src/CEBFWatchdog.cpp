@@ -143,14 +143,7 @@ void CEBFWatcher::killWatchedThread(native_handle_type aHandle) {
 #error "Unsupported operating system"
 #endif
 
-CEBFWatchdog::CEBFWatchdog(CEBFramework& aEBF)
-    : mEBF(aEBF)
-    , mQuit(false)
-    ,
-#ifndef EBF_DO_NOT_KILL_MAIN_THREAD
-    mMainThread(CEBFWatcher::GetNativeHandle())
-#endif
-{
+CEBFWatchdog::CEBFWatchdog(CEBFramework& aEBF) : mEBF(aEBF), mQuit(false) {
     EBF_TRACE_FUNC();
 }
 

@@ -29,10 +29,70 @@
 #include <unistd.h>
 #endif
 
-#include "CEBFLogChannelUART.hpp"
+#include "CEBFLogChannel.hpp"
 #include "CEBFLogger.hpp"
 
 using namespace std;
+
+// Avoid recurse block of CEBFChannelBuffer::mMutex
+#ifdef TRACE_FUNC
+#undef TRACE_FUNC
+#undef EBF_TRACE_FUNC
+#undef LOG_TRACE
+#undef EBF_LOG_TRACE
+#undef LOG_DEBUG
+#undef EBF_LOG_DEBUG
+#undef LOG_INFO
+#undef EBF_LOG_INFO
+#undef LOG_WARNING
+#undef EBF_LOG_WARNING
+#undef LOG_ERROR
+#undef EBF_LOG_ERROR
+#undef LOG_PANIC
+#undef EBF_LOG_PANIC
+#endif
+
+EEBFResult CEBFLogChannelFile::Init() {
+    EEBFResult ret = EEBFResOk;
+
+    if (!mFile->is_open()) {
+        mFile->open(mFileName, fstream::out | fstream::app);
+        ret = (ios_base::goodbit == mFile->rdstate()) ? EEBFResOk
+                                                      : EEBFResIOError;
+        mReady = EEBFResOk == ret;
+    }
+
+    return ret;
+}
+
+EEBFResult CEBFLogChannelFile::Out(char const* aStr) {
+    EEBFResult ret = EEBFResOk;
+
+    if (mFile->is_open()) {
+        *mFile << aStr;
+        mFile->flush();
+    }
+
+    return ret;
+}
+
+EEBFResult CEBFLogChannelCSVFile::Out(char const* aStr) {
+    string str(aStr);
+    const uint32_t len = str.length();
+    uint32_t offset = 0;
+    list<uint32_t> fields{DATA_LEN, TIME_LEN + 1 + MS_LEN, SEVERITY_LEN,
+                          COMPONENT_LEN};
+
+    for (const auto& l : fields) {
+        offset += l;
+        if (offset >= len) {
+            break;
+        }
+        str[offset++] = mSeparator;
+    }
+
+    return CEBFLogChannelFile::Out(str.c_str());
+}
 
 EEBFResult CEBFLogChannelUART::Init() {
     EEBFResult ret = EEBFResOk;

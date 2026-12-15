@@ -35,12 +35,14 @@ enum EEBFServiceEvent : unsigned;
 
 class CEBFramework : public IEBFramework {
 public:
-    CEBFramework(uint32_t aMainloopTimeoutMs, uint32_t aWatchdogTimeoutMs,
+    CEBFramework(uint32_t aDefaultMainloopTimeoutMs,
+                 uint32_t aDefaultWatchdogTimeoutMs,
                  EEBFLogSeverity aDefaultSeverity);
     virtual ~CEBFramework();
 
     bool NothingToDo() const override;
     EEBFResult Run() override;
+    EEBFResult Run(uint32_t aMainloopTimeoutMs) override;
     EEBFResult Pause() override;
     EEBFResult Resume() override;
     EEBFResult Abort() override;
@@ -59,10 +61,12 @@ public:
     void SendEvent(EEBFServiceEvent aCommand);
 
     EEBFResult StartTimer(const char* aName, uint32_t aTimeoutMs,
-                          uint32_t aRepeat) override;
+                          int32_t aRepeat) override;
     EEBFResult StopTimer(const char* aName) override;
 
-    void NotifyTimerExpired(const std::string& aName);
+    void NotifyTimerExpired(
+        const std::string& aName,
+        const std::chrono::steady_clock::time_point& aEndTime);
 
     const CEBFWatchdog& Watchdog() const { return *mWatchdog; }
     CEBFWatchdog& Watchdog() { return *mWatchdog; }
@@ -83,8 +87,10 @@ protected:
     void callWatched(const std::function<void()>& aLambda);
 
     uint32_t getRemainingTime(
+        uint32_t aMainloopTimeoutMs,
         const std::chrono::steady_clock::time_point& startTime) const;
-    bool sleepThenExit(const std::chrono::steady_clock::time_point& aStartTime);
+    bool sleepThenExit(uint32_t aMainloopTimeoutMs,
+                       const std::chrono::steady_clock::time_point& aStartTime);
 
 protected:
     std::atomic<EFWState> mState;

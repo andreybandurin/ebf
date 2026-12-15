@@ -41,7 +41,7 @@ typedef HANDLE native_handle_type;
 #include <sstream>
 #include <thread>
 
-//namespace std {
+// namespace std {
 //::std::string to_string(::std::native_handle_type aVal);
 //}
 
@@ -152,10 +152,6 @@ protected:
     std::mutex mSleepMtx;
     std::condition_variable mSleepVar;
     bool mSleep = false;
-
-#ifndef EBF_DO_NOT_KILL_MAIN_THREAD
-    std::native_handle_type mMainThread;
-#endif
 };
 
 #endif /* CEBFWATCHDOG_HPP_ */

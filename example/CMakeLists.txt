@@ -8,16 +8,28 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 
-list(APPEND EXM_INCLUDES .)
+set(EXM_APP_NAMES
+    event
+    log
+    pause-resume
+    run
+    timer
+#    timer-event-exit
+)
 
-include_directories(${EXM_INCLUDES} ${EBF_INCLUDES} ${DEFAULT_INLUDE_DIRS} "./src")
+list(APPEND EXM_INCLUDES ${CMAKE_CURRENT_SOURCE_DIR})
+include_directories(${EXM_INCLUDES} ${EBF_INCLUDES} ${DEFAULT_INLUDE_DIRS})
 list(APPEND EXM_LIBRARIES stdc++ ebf)
-message(STATUS "Eaxmple includes: ${EBF_INCLUDES}")
+message(STATUS "Example includes: ${EXM_INCLUDES}")
 message(STATUS "Example libraries: ${EXM_LIBRARIES}")
 
-add_executable(time-event-exit itest.hpp timer-event-exit.cpp itest.cpp)
+foreach(name ${EXM_APP_NAMES})
+    set(EXM_SOURCES ${name}.cpp)
+    add_executable(${name} ${EXM_SOURCES})
+    target_compile_definitions(${name} PRIVATE EXM_PROJECT_NAME="${name}")
 if(WIN32)
-    target_link_libraries(time-event-exit ${EXM_LIBRARIES} winmm)
+    target_link_libraries(${name} ${EXM_LIBRARIES} winmm)
 else()
-    target_link_libraries(time-event-exit ${EXM_LIBRARIES})
+    target_link_libraries(${name} ${EXM_LIBRARIES})
 endif()
+endforeach()
