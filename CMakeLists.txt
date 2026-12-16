@@ -53,3 +53,20 @@ add_library(${PROJECT_NAME} SHARED ${EBF_INCLUDE_FILES} ${EBF_SOURCE_FILES})
 target_link_libraries(${PROJECT_NAME} ${EBF_LIBRARIES})
 
 add_subdirectory(example)
+
+include(CTest)
+if(BUILD_TESTING)
+  find_package(GTest REQUIRED)
+
+  add_executable(ebf_logger_tests
+      test/CEBFLoggerTest.cpp
+  )
+  target_include_directories(ebf_logger_tests PRIVATE src inc)
+  target_link_libraries(ebf_logger_tests PRIVATE
+      ebf
+      GTest::gmock
+      GTest::gtest_main
+  )
+
+  add_test(NAME ebf_logger_tests COMMAND ebf_logger_tests)
+endif()
