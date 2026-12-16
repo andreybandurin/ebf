@@ -99,6 +99,7 @@ protected:
 class CEBFThreadStreamBuffer : public std::streambuf {
 public:
     explicit CEBFThreadStreamBuffer(CEBFLogger& aLogger);
+    ~CEBFThreadStreamBuffer() override;
     void Begin(const char* aComponent, EEBFLogSeverity aSeverity);
 
 protected:
