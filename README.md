@@ -543,7 +543,11 @@ virtual EEBFResult Out(const char* aStr) = 0;
 
 ### `IEBFLogger`
 
-Abstract logger interface derived from `std::ostream`.
+Abstract logger interface derived from `std::ostream`. The logging API supports
+both **printf-style formatting** (a format string followed by variadic
+arguments) and **C++ stream-style formatting** (message composition with
+`operator<<`). Both styles use the same logger and can be used according to
+the needs of the call site.
 
 #### Initialization and channels
 
@@ -603,6 +607,13 @@ EEBFResult LogPanic(const char* aComponent, const char* aFormat, ...);
 Formatted logging methods accept a component name where applicable, a
 printf-style format string, and its corresponding arguments.
 
+Example:
+
+```cpp
+framework->Logger().LogInfo(
+    "network", "Connected; session = %u", sessionId);
+```
+
 #### Stream-style logging
 
 ```cpp
@@ -623,6 +634,9 @@ Example:
 framework->Logger().Info("network")
     << "Connected; session = " << sessionId << std::endl;
 ```
+
+Use the printf-style overloads when a format string is convenient, or the
+stream-style methods when composing a message with C++ stream operators.
 
 #### Logging macros
 
