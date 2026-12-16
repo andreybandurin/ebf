@@ -604,6 +604,10 @@ void CEBFChannelBuffer::out(const string& aStr) {
 CEBFThreadStreamBuffer::CEBFThreadStreamBuffer(CEBFLogger& aLogger)
     : mLogger(aLogger) {}
 
+CEBFThreadStreamBuffer::~CEBFThreadStreamBuffer() {
+    Flush();
+}
+
 void CEBFThreadStreamBuffer::Begin(const char* aComponent,
                                    EEBFLogSeverity aSeverity) {
     /* Finish an unterminated previous message before starting a new one. */
