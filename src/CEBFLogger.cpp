@@ -444,7 +444,6 @@ EEBFResult CEBFChannelBuffer::SetComponentSeverity(char const* aComponent,
 
 EEBFResult CEBFChannelBuffer::Log(const char* aFormat, va_list aArgs) {
     EEBFResult ret = EEBFResOk;
-
     string buf;
     int size = 0;
     va_list argsCpy;
@@ -532,8 +531,10 @@ EEBFResult CEBFChannelBuffer::Log(const char* aComponent,
 }
 
 void CEBFChannelBuffer::LogStream(const char* aComponent,
-                                   EEBFLogSeverity aSeverity,
-                                   const std::string& aMessage) {
+                                  EEBFLogSeverity aSeverity,
+                                  const std::string& aMessage) {
+    EEBFLogSeverity allowedSeverity(mDefaultSeverity);
+
     if (!aComponent) {
         return;
     }
@@ -551,22 +552,24 @@ void CEBFChannelBuffer::LogStream(const char* aComponent,
 
     const std::string prefix = CEBFLogHelper::Prefix(aComponent, aSeverity);
 
-    lock_guard<mutex> lock(mMutex);
-    EEBFLogSeverity allowedSeverity(mDefaultSeverity);
+    {
+        lock_guard<mutex> lock(mMutex);
+        (void)lock;
 
-    auto it = mComponentSeverity.find(std::string(aComponent));
-    if (it != mComponentSeverity.end()) {
-        allowedSeverity = it->second;
-    }
+        auto it = mComponentSeverity.find(std::string(aComponent));
+        if (it != mComponentSeverity.end()) {
+            allowedSeverity = it->second;
+        }
 
 #ifdef DISABLE_EBF_LOGGING
-    if (isEBF) {
-        allowedSeverity = EEBFLogSeverityMax;
-    }
+        if (isEBF) {
+            allowedSeverity = EEBFLogSeverityMax;
+        }
 #endif
 
-    if (aSeverity >= allowedSeverity) {
-        out(prefix + message);
+        if (aSeverity >= allowedSeverity) {
+            out(prefix + message);
+        }
     }
 }
 
@@ -644,24 +647,26 @@ void CEBFThreadStreamBuffer::Flush() {
 }
 
 std::ostream& CEBFLogger::Stream(const char* aComponent,
-                                EEBFLogSeverity aSeverity) {
-    lock_guard<mutex> lock(mThreadStreamMutex);
+                                 EEBFLogSeverity aSeverity) {
     const std::thread::id threadId = std::this_thread::get_id();
-
+    lock_guard<mutex> lock(mThreadStreamMutex);
     auto it = mThreadStreams.find(threadId);
+    (void)lock;
+
     if (it == mThreadStreams.end()) {
-        it = mThreadStreams.emplace(
-            threadId, std::unique_ptr<CEBFThreadStream>(
-                          new CEBFThreadStream(*this))).first;
+        it = mThreadStreams
+                 .emplace(threadId, std::unique_ptr<CEBFThreadStream>(
+                                        new CEBFThreadStream(*this)))
+                 .first;
     }
 
     it->second->mStream.clear();
     it->second->mBuffer.Begin(aComponent, aSeverity);
+
     return it->second->mStream;
 }
 
-void CEBFLogger::WriteStream(const char* aComponent,
-                             EEBFLogSeverity aSeverity,
+void CEBFLogger::WriteStream(const char* aComponent, EEBFLogSeverity aSeverity,
                              const std::string& aMessage) {
     mChannelBuffer.LogStream(aComponent, aSeverity, aMessage);
 }
@@ -800,15 +805,17 @@ string CEBFLogHelper::Prefix(char const* aComponent,
     string ret(PREFIX_LEN, 0x20);
 
 #if defined(_WIN32) || defined(_WIN64)
-    tm localTm = { 0 };
+    tm localTm = {0};
     localtime_s(&localTm, &tt);
-#elif defined (__unix__)
+#elif defined(__unix__)
     localtime_r(&localTm, &tt);
 #endif
+
     /* Add timestamp w/ '\0' */
     strftime(&ret[offset], DATA_LEN + 1 + TIME_LEN + 1, "%d:%m:%Y %H:%M:%S",
              &localTm);
     offset += DATA_LEN + 1 + TIME_LEN;
+
     // Add milliseconds
     sprintf(&ret[offset], ":%03d", static_cast<uint8_t>(ms.count()));
     offset += MS_LEN + 1;

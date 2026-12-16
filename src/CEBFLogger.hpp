@@ -17,12 +17,12 @@
  *****************************************************************************/
 
 #include <iostream>
-#include <memory>
-#include <thread>
 #include <list>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <streambuf>
+#include <thread>
 
 #include "IEBFLogger.hpp"
 

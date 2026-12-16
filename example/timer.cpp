@@ -117,6 +117,8 @@ int main() {
             LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Create consumers");
             list<shared_ptr<IEBFEventConsumer>> consumers{
                 make_shared<CTimerStartedConsumer>(*ebf, "T1"),
+                make_shared<CTimerStartedConsumer>(*ebf, "T2"),
+                make_shared<CTimerExpiredConsumer>(*ebf, "T1"),
                 make_shared<CTimerExpiredConsumer>(*ebf, "T2")};
             (void)consumers;
 
@@ -127,12 +129,6 @@ int main() {
             LOG_INFO_NA(*ebf, EXM_PROJECT_NAME,
                         "Start timer T1, twice, 300 ms");
             ebf->StartTimer("T2", 300, 2);
-
-            // We should not call IEBFramework::Exit() directly here immediately
-            // because the events processing itself is being performed by
-            // IEBFramework::Run() method in the dedicated thread.
-            // Instead, we call Exit() after last timer expiration to be sure
-            // all the previous events have already been processed
 
             runThread->join();
             LOG_INFO((*ebf), EXM_PROJECT_NAME, "Close %s app...",

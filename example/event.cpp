@@ -78,8 +78,6 @@ struct EXMData {
 EBF_DECLARE_EVENT(CEvent1, IEvent1Consumer)
 EBF_DECLARE_DATA_EVENT(CDataEvent2, IDataEvent2Consumer, std::string)
 EBF_DECLARE_DATA_EVENT(CDataEvent3, IDataEvent3Consumer, EXMData)
-// 'Exit' event declaration
-EBF_DECLARE_EVENT(CEventExit, IEventExitConsumer)
 
 // Implement consumer class for CEvent1
 class CEvent1Consumer : public IEvent1Consumer {
@@ -142,27 +140,6 @@ protected:
     IEBFramework& mEBF;
 };
 
-// Implement consumer class for CEventExit
-class CEventExitConsumer : public IEventExitConsumer {
-public:
-    CEventExitConsumer(IEBFramework& aEBF) : mEBF(aEBF) {
-        mEBF.SubscribeConsumer(this);
-    }
-    virtual ~CEventExitConsumer() { mEBF.UnsubscribeConsumer(this); }
-
-    void HandleEvent(const CEventExit&) override {
-        LOG_INFO_NA(mEBF, EXM_PROJECT_NAME, "Exit received!");
-        // According to the example logic the main thread completed its task
-        // and therefore Run() can complete as well
-        // Note: call of Exit() method inside of a method called by Run() is
-        // safe as well as the calling it from everythere
-        mEBF.Exit();
-    }
-
-protected:
-    IEBFramework& mEBF;
-};
-
 int main() {
     {
 #if defined(_WIN32) || defined(_WIN64)
@@ -197,8 +174,7 @@ int main() {
                 make_shared<CEvent1Consumer>(*ebf, "First"),
                 make_shared<CEvent1Consumer>(*ebf, "Second"),
                 make_shared<CDataEvent2Consumer>(*ebf),
-                make_shared<CDataEvent3Consumer>(*ebf),
-                make_shared<CEventExitConsumer>(*ebf)};
+                make_shared<CDataEvent3Consumer>(*ebf)};
             (void)consumers;
 
             // Send CEvent1. Both 'First' and 'Second' consumers will receive
@@ -220,14 +196,12 @@ int main() {
             LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Send CDataEvent3");
             ebf->SendEvent(CDataEvent3({"Data3", 48}));
 
-            // We completed; send CEventExit
-            // We should not call IEBFramework::Exit() directly here immediately
-            // because the events processing itself is being performed by
-            // IEBFramework::Run() method in the dedicated thread.
-            // Instead, we send CEventExit last to be sure the previous ones
-            // have already been processed
-            LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Send CEventExit");
-            ebf->SendEvent(CEventExit());
+            // We completed; call IEBFramework::Exit()
+            // According to EBF implementation Exit() adds ServiceCmdExit event
+            // to the end of the events queue so we're garantee all the events
+            // have been processed before Exit()
+            LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Exit");
+            ebf->Exit();
 
             // Waiting for the dedicate thread complete
             runThread->join();
