@@ -626,7 +626,12 @@ std::ostream& Panic(const char* aComponent);
 ```
 
 These methods return an output stream for composing a message with standard
-C++ stream operators.
+C++ stream operators. Each thread uses an independent stream buffer, so message
+characters are accumulated without taking the logger's output mutex for every
+character. A message is sent to the configured channels when a newline is
+written (for example, with `std::endl`) or when the stream is flushed with
+`std::flush`. The logger serializes completed messages when writing to its
+channels.
 
 Example:
 
