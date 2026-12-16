@@ -19,8 +19,10 @@
 #include <iostream>
 #include <list>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <streambuf>
+#include <thread>
 
 #include "IEBFLogger.hpp"
 
@@ -63,6 +65,8 @@ public:
     EEBFResult Log(const char* aFormat, va_list aArgs);
     EEBFResult Log(const char* aComponent, EEBFLogSeverity aSeverity,
                    const char* aFormat, va_list aArgs);
+    void LogStream(const char* aComponent, EEBFLogSeverity aSeverity,
+                   const std::string& aMessage);
 
 protected:
     void out(const std::string& aStr);
@@ -90,6 +94,34 @@ protected:
     std::string mBuffer;
     const EEBFLogSeverity mDefaultSeverity = EEBFLogSeverityInfo;
     std::map<std::string, EEBFLogSeverity> mComponentSeverity;
+};
+
+class CEBFThreadStreamBuffer : public std::streambuf {
+public:
+    explicit CEBFThreadStreamBuffer(CEBFLogger& aLogger);
+    ~CEBFThreadStreamBuffer() override;
+    void Begin(const char* aComponent, EEBFLogSeverity aSeverity);
+
+protected:
+    int overflow(int aChar) override;
+    int sync() override;
+
+private:
+    void Flush();
+
+    CEBFLogger& mLogger;
+    std::string mComponent;
+    EEBFLogSeverity mSeverity = EEBFLogSeverityInfo;
+    std::string mBuffer;
+};
+
+class CEBFThreadStream {
+public:
+    explicit CEBFThreadStream(CEBFLogger& aLogger)
+        : mBuffer(aLogger), mStream(&mBuffer) {}
+
+    CEBFThreadStreamBuffer mBuffer;
+    std::ostream mStream;
 };
 
 class CEBFLogger : public IEBFLogger {
@@ -158,6 +190,15 @@ public:
 
 protected:
     CEBFChannelBuffer mChannelBuffer;
+
+private:
+    friend class CEBFThreadStreamBuffer;
+    std::ostream& Stream(const char* aComponent, EEBFLogSeverity aSeverity);
+    void WriteStream(const char* aComponent, EEBFLogSeverity aSeverity,
+                     const std::string& aMessage);
+
+    std::mutex mThreadStreamMutex;
+    std::map<std::thread::id, std::unique_ptr<CEBFThreadStream>> mThreadStreams;
 };
 
 class CEBFLogHelper {

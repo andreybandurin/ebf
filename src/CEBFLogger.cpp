@@ -444,7 +444,6 @@ EEBFResult CEBFChannelBuffer::SetComponentSeverity(char const* aComponent,
 
 EEBFResult CEBFChannelBuffer::Log(const char* aFormat, va_list aArgs) {
     EEBFResult ret = EEBFResOk;
-
     string buf;
     int size = 0;
     va_list argsCpy;
@@ -531,6 +530,49 @@ EEBFResult CEBFChannelBuffer::Log(const char* aComponent,
     return ret;
 }
 
+void CEBFChannelBuffer::LogStream(const char* aComponent,
+                                  EEBFLogSeverity aSeverity,
+                                  const std::string& aMessage) {
+    EEBFLogSeverity allowedSeverity(mDefaultSeverity);
+
+    if (!aComponent) {
+        return;
+    }
+
+    std::string message(aMessage);
+    while (!message.empty() && '\n' == message.back()) {
+        message.pop_back();
+    }
+    message += "\n";
+
+    const bool isEBF = strcmp(aComponent, EBF_COMPONENT) == 0;
+    if (isEBF) {
+        message = CEBFLogHelper::CleanupLogStr(message);
+    }
+
+    const std::string prefix = CEBFLogHelper::Prefix(aComponent, aSeverity);
+
+    {
+        lock_guard<mutex> lock(mMutex);
+        (void)lock;
+
+        auto it = mComponentSeverity.find(std::string(aComponent));
+        if (it != mComponentSeverity.end()) {
+            allowedSeverity = it->second;
+        }
+
+#ifdef DISABLE_EBF_LOGGING
+        if (isEBF) {
+            allowedSeverity = EEBFLogSeverityMax;
+        }
+#endif
+
+        if (aSeverity >= allowedSeverity) {
+            out(prefix + message);
+        }
+    }
+}
+
 int CEBFChannelBuffer::sync() {
     flush();
     return 0;
@@ -560,6 +602,73 @@ void CEBFChannelBuffer::out(const string& aStr) {
             channel->Out(aStr.c_str());
         }
     }
+}
+
+CEBFThreadStreamBuffer::CEBFThreadStreamBuffer(CEBFLogger& aLogger)
+    : mLogger(aLogger) {}
+
+CEBFThreadStreamBuffer::~CEBFThreadStreamBuffer() {
+    Flush();
+}
+
+void CEBFThreadStreamBuffer::Begin(const char* aComponent,
+                                   EEBFLogSeverity aSeverity) {
+    /* Finish an unterminated previous message before starting a new one. */
+    Flush();
+    mComponent = aComponent ? aComponent : "";
+    mSeverity = aSeverity;
+}
+
+int CEBFThreadStreamBuffer::overflow(int aChar) {
+    if (traits_type::eof() == aChar) {
+        return traits_type::not_eof(aChar);
+    }
+
+    mBuffer += static_cast<char>(aChar);
+    if ('\n' == aChar) {
+        Flush();
+    }
+
+    return aChar;
+}
+
+int CEBFThreadStreamBuffer::sync() {
+    Flush();
+    return 0;
+}
+
+void CEBFThreadStreamBuffer::Flush() {
+    if (mBuffer.empty()) {
+        return;
+    }
+
+    mLogger.WriteStream(mComponent.c_str(), mSeverity, mBuffer);
+    mBuffer.clear();
+}
+
+std::ostream& CEBFLogger::Stream(const char* aComponent,
+                                 EEBFLogSeverity aSeverity) {
+    const std::thread::id threadId = std::this_thread::get_id();
+    lock_guard<mutex> lock(mThreadStreamMutex);
+    auto it = mThreadStreams.find(threadId);
+    (void)lock;
+
+    if (it == mThreadStreams.end()) {
+        it = mThreadStreams
+                 .emplace(threadId, std::unique_ptr<CEBFThreadStream>(
+                                        new CEBFThreadStream(*this)))
+                 .first;
+    }
+
+    it->second->mStream.clear();
+    it->second->mBuffer.Begin(aComponent, aSeverity);
+
+    return it->second->mStream;
+}
+
+void CEBFLogger::WriteStream(const char* aComponent, EEBFLogSeverity aSeverity,
+                             const std::string& aMessage) {
+    mChannelBuffer.LogStream(aComponent, aSeverity, aMessage);
 }
 
 EEBFResult CEBFLogger::Init() {
@@ -602,8 +711,7 @@ EEBFResult CEBFLogger::LogTrace(char const* aComponent, char const* aFormat,
 }
 
 ostream& CEBFLogger::Trace(const char* aComponent) {
-    *this << CEBFLogHelper::Prefix(aComponent, EEBFLogSeverityTrace).c_str();
-    return *this;
+    return Stream(aComponent, EEBFLogSeverityTrace);
 }
 
 EEBFResult CEBFLogger::LogDebug(char const* aComponent, char const* aFormat,
@@ -619,8 +727,7 @@ EEBFResult CEBFLogger::LogDebug(char const* aComponent, char const* aFormat,
 }
 
 ostream& CEBFLogger::Debug(const char* aComponent) {
-    *this << CEBFLogHelper::Prefix(aComponent, EEBFLogSeverityDebug).c_str();
-    return *this;
+    return Stream(aComponent, EEBFLogSeverityDebug);
 }
 
 EEBFResult CEBFLogger::LogInfo(char const* aComponent, char const* aFormat,
@@ -636,8 +743,7 @@ EEBFResult CEBFLogger::LogInfo(char const* aComponent, char const* aFormat,
 }
 
 ostream& CEBFLogger::Info(const char* aComponent) {
-    *this << CEBFLogHelper::Prefix(aComponent, EEBFLogSeverityInfo).c_str();
-    return *this;
+    return Stream(aComponent, EEBFLogSeverityInfo);
 }
 
 EEBFResult CEBFLogger::LogWarning(char const* aComponent, char const* aFormat,
@@ -653,8 +759,7 @@ EEBFResult CEBFLogger::LogWarning(char const* aComponent, char const* aFormat,
 }
 
 ostream& CEBFLogger::Warning(const char* aComponent) {
-    *this << CEBFLogHelper::Prefix(aComponent, EEBFLogSeverityWarning).c_str();
-    return *this;
+    return Stream(aComponent, EEBFLogSeverityWarning);
 }
 
 EEBFResult CEBFLogger::LogError(char const* aComponent, char const* aFormat,
@@ -670,8 +775,7 @@ EEBFResult CEBFLogger::LogError(char const* aComponent, char const* aFormat,
 }
 
 ostream& CEBFLogger::Error(const char* aComponent) {
-    *this << CEBFLogHelper::Prefix(aComponent, EEBFLogSeverityError).c_str();
-    return *this;
+    return Stream(aComponent, EEBFLogSeverityError);
 }
 
 EEBFResult CEBFLogger::LogPanic(char const* aComponent, char const* aFormat,
@@ -687,8 +791,7 @@ EEBFResult CEBFLogger::LogPanic(char const* aComponent, char const* aFormat,
 }
 
 ostream& CEBFLogger::Panic(const char* aComponent) {
-    *this << CEBFLogHelper::Prefix(aComponent, EEBFLogSeverityPanic).c_str();
-    return *this;
+    return Stream(aComponent, EEBFLogSeverityPanic);
 }
 
 string CEBFLogHelper::Prefix(char const* aComponent,
@@ -700,17 +803,18 @@ string CEBFLogHelper::Prefix(char const* aComponent,
         1000;
     uint32_t offset = 0;
     string ret(PREFIX_LEN, 0x20);
-
+    tm localTm = {0};
 #if defined(_WIN32) || defined(_WIN64)
-    tm localTm = { 0 };
     localtime_s(&localTm, &tt);
-#elif defined (__unix__)
-    localtime_r(&localTm, &tt);
+#elif defined(__unix__)
+    localtime_r(&tt, &localTm);
 #endif
+
     /* Add timestamp w/ '\0' */
     strftime(&ret[offset], DATA_LEN + 1 + TIME_LEN + 1, "%d:%m:%Y %H:%M:%S",
              &localTm);
     offset += DATA_LEN + 1 + TIME_LEN;
+
     // Add milliseconds
     sprintf(&ret[offset], ":%03d", static_cast<uint8_t>(ms.count()));
     offset += MS_LEN + 1;

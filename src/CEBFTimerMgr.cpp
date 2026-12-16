@@ -224,7 +224,8 @@ void CEBFTimerMgr::checkAndSendEvent() {
                             "%s timer restarted: timeout: %d ms, repeat: %d",
                             timer.Name().c_str(), timer.Timeout(),
                             timer.Repeat());
-                        timer2notifyStarted.emplace_back(timer.Name(), timer.EndTime());
+                        timer2notifyStarted.emplace_back(timer.Name(),
+                                                         timer.EndTime());
                         /* Sort timers as restarted one can break the original
                          * sorted order */
                         mTimerList.sort(
@@ -232,7 +233,8 @@ void CEBFTimerMgr::checkAndSendEvent() {
                                 return item1.EndTime() <= item2.EndTime();
                             });
                     }
-                    timer2notifyExpired.emplace_back(timer.Name(), timer.EndTime());
+                    timer2notifyExpired.emplace_back(timer.Name(),
+                                                     timer.EndTime());
                 } else {
                     EBF_LOG_TRACE(
                         "Timer %s not expired yet: %d ms to complete",
