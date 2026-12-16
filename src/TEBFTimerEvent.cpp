@@ -16,6 +16,8 @@
  * along with this program.  If not, see <https://gnu.org>.
  *****************************************************************************/
 
+#include <typeinfo>
+
 #include "TEBFTimerEvent.hpp"
 
 void IEBFTimerEventConsumer::HandleEvent(const IEBFEvent& aEvent) {
@@ -25,31 +27,31 @@ void IEBFTimerEventConsumer::HandleEvent(const IEBFEvent& aEvent) {
         if (Name() == timerEvent.Name()) {
             HandleEvent(timerEvent);
         }
-    } catch (...) {}
+    } catch (const std::bad_cast&) {}
 }
 
 void IEBFTimerStartedEventConsumer::HandleEvent(const IEBFTimerEvent& aEvent) {
     try {
         HandleEvent(dynamic_cast<const IEBFTimerStartedEvent&>(aEvent));
-    } catch (...) {}
+    } catch (const std::bad_cast&) {}
 }
 
 void IEBFTimerExpiredEventConsumer::HandleEvent(const IEBFTimerEvent& aEvent) {
     try {
         HandleEvent(dynamic_cast<const IEBFTimerExpiredEvent&>(aEvent));
-    } catch (...) {}
+    } catch (const std::bad_cast&) {}
 }
 
 void CEBFTimerStartedEventConsumer::HandleEvent(
     const IEBFTimerStartedEvent& aEvent) {
     try {
         HandleEvent(dynamic_cast<const CEBFTimerStartedEvent&>(aEvent));
-    } catch (...) {}
+    } catch (const std::bad_cast&) {}
 }
 
 void CEBFTimerExpiredEventConsumer::HandleEvent(
     const IEBFTimerExpiredEvent& aEvent) {
     try {
         HandleEvent(dynamic_cast<const CEBFTimerExpiredEvent&>(aEvent));
-    } catch (...) {}
+    } catch (const std::bad_cast&) {}
 }

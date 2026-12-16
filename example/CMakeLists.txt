@@ -14,7 +14,6 @@ set(EXM_APP_NAMES
     pause-resume
     run
     timer
-#    timer-event-exit
 )
 
 list(APPEND EXM_INCLUDES ${CMAKE_CURRENT_SOURCE_DIR})

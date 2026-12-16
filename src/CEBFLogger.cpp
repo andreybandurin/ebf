@@ -526,7 +526,7 @@ EEBFResult CEBFChannelBuffer::Log(const char* aComponent,
                 out(prefix + buf);
             }
         }
-    } while(0);
+    } while (0);
 
     return ret;
 }

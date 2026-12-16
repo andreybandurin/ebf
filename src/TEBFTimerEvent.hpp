@@ -19,6 +19,8 @@
 #ifndef TEBFTIMEREVENT_H
 #define TEBFTIMEREVENT_H
 
+#include <typeinfo>
+
 #include "IEBFTimerEvent.hpp"
 
 template <typename T>
@@ -113,7 +115,7 @@ protected:
         void HandleEvent(const IEBFTimerStartedEvent& aEvent) final {          \
             try {                                                              \
                 HandleEvent(dynamic_cast<const EVENT&>(aEvent));               \
-            } catch (...) {}                                                   \
+            } catch (const std::bad_cast&) {}                                  \
         }                                                                      \
         virtual void HandleEvent(const EVENT&) = 0;                            \
     };                                                                         \
@@ -161,7 +163,7 @@ protected:
         void HandleEvent(const IEBFTimerStartedEvent& aEvent) final {          \
             try {                                                              \
                 HandleEvent(dynamic_cast<const EVENT&>(aEvent));               \
-            } catch (...) {}                                                   \
+            } catch (const std::bad_cast&) {}                                  \
         }                                                                      \
         virtual void HandleEvent(const EVENT&) = 0;                            \
     };                                                                         \
@@ -208,7 +210,7 @@ protected:
         void HandleEvent(const IEBFTimerExpiredEvent& aEvent) final {          \
             try {                                                              \
                 HandleEvent(dynamic_cast<const EVENT&>(aEvent));               \
-            } catch (...) {}                                                   \
+            } catch (const std::bad_cast&) {}                                  \
         }                                                                      \
         virtual void HandleEvent(const EVENT&) = 0;                            \
     };                                                                         \
@@ -256,7 +258,7 @@ protected:
         void HandleEvent(const IEBFTimerExpiredEvent& aEvent) final {          \
             try {                                                              \
                 HandleEvent(dynamic_cast<const EVENT&>(aEvent));               \
-            } catch (...) {}                                                   \
+            } catch (const std::bad_cast&) {}                                  \
         }                                                                      \
         virtual void HandleEvent(const EVENT&) = 0;                            \
     };                                                                         \

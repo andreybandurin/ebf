@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.10)
 project(ebf)
 
+set(PROJECT_DOCUMENTATION README.md)
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -pthread -std=c++0x")
 set(CMAKE_BUILD_TYPE "DEBUG")
 
@@ -34,6 +35,7 @@ set(EBF_SOURCE_FILES
     src/CEBFWatchdog.cpp
     src/CEBFTimer.cpp
     src/TEBFTimerEvent.cpp
+    README.md
 )
 
 if(DISABLE_EBF_LOGGING)

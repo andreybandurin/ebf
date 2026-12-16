@@ -174,10 +174,9 @@ int main() {
         if (!ebf) {
             cout << "Cannot create EBF!" << endl;
         } else {
-            ebf->Logger().SetComponentSeverity("EBF", EEBFLogSeverityTrace);
             // Add logging to cout
             ebf->Logger().AddLogChannel(EEBFLogChannelConsole);
-            LOG_INFO((*ebf), EXM_PROJECT_NAME, "Start %s app...",
+            LOG_INFO(*ebf, EXM_PROJECT_NAME, "Start %s app...",
                      EXM_PROJECT_NAME);
 
             // We call Run() without additional parameters; in this case Run()
@@ -232,7 +231,7 @@ int main() {
 
             // Waiting for the dedicate thread complete
             runThread->join();
-            LOG_INFO((*ebf), EXM_PROJECT_NAME, "Close %s app...",
+            LOG_INFO(*ebf, EXM_PROJECT_NAME, "Close %s app...",
                      EXM_PROJECT_NAME);
         }
     }

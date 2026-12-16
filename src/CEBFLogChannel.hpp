@@ -3,6 +3,7 @@
 
 #include <fstream>
 #include <mutex>
+#include <typeinfo>
 #if defined(__WIN32) || defined(__WIN64)
 #include <windows.h>
 #endif
@@ -49,7 +50,7 @@ public:
 
             ret = IEBFLogChannel::operator==(aInstance) &&
                   mFileName == castedChannel.FileName();
-        } catch (...) {}
+        } catch (const std::bad_cast&) {}
 
         return ret;
     }
@@ -102,7 +103,7 @@ public:
 
             ret = IEBFLogChannel::operator==(aInstance) &&
                   mPortName == castedChannel.PortName();
-        } catch (...) {}
+        } catch (const std::bad_cast&) {}
 
         return ret;
     }
