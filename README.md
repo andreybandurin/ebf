@@ -1,62 +1,84 @@
 # EBF — Event-Based Framework
 
-EBF is a C++ event-based framework that provides a central event loop, event
-consumers, timer events, and logging facilities. Application components
-communicate by sending events to the framework and subscribing consumers to
-receive them.
+EBF is a C++ event-based framework for communication between application
+components through events. It provides an event-processing loop, event
+consumers, timer management, and configurable logging.
 
-This document describes the public interfaces declared in `inc/`. Implementation details that are not exposed
-by those headers are intentionally not specified here.
+The public API is declared in the `inc/` directory. This README describes the
+public interfaces and, where useful, behavior confirmed by the current
+implementation and examples.
+
+## Features
+
+- Event-based communication between application components.
+- Broadcast events and events addressed to a specific consumer.
+- Custom events with optional typed payloads.
+- A controllable event loop with run, pause, resume, abort, and exit operations.
+- Named timers with finite or infinite repetition.
+- Timer-expired notifications and public timer-started event types.
+- Severity-based logging with configurable output channels.
+- A timer manager running on a separate worker thread.
 
 ## Contents
 
-- [Main concepts](#main-concepts)
+- [Build](#build)
 - [Quick start](#quick-start)
+- [Architecture and event delivery](#architecture-and-event-delivery)
 - [Framework API](#framework-api)
 - [Events and consumers](#events-and-consumers)
 - [Declaring custom events](#declaring-custom-events)
 - [Timer API](#timer-api)
 - [Logging API](#logging-api)
 - [Common types and constants](#common-types-and-constants)
-- [Header reference](#header-reference)
-- [Build and platform notes](#build-and-platform-notes)
+- [Public headers](#public-headers)
+- [Platform support](#platform-support)
+- [License](#license)
 
-## Main concepts
+## Build
 
-| Concept | API | Purpose |
-|---|---|---|
-| Framework | `IEBFramework` | Controls the main loop, event subscriptions, event delivery, timers, and logger access. |
-| Event | `IEBFEvent` | Base class for events sent through EBF. |
-| Event consumer | `IEBFEventConsumer` | Receives events through `HandleEvent()`. |
-| Data event | `TEBFDataEvent<T>` | Event carrying a value of type `T`. |
-| Timer event | `IEBFTimerEvent` and derived classes | Represents timer-started and timer-expired notifications. |
-| Logger | `IEBFLogger` | Provides severity-based logging and configurable output channels. |
+EBF uses CMake.
 
-The framework API uses raw pointers for consumer registration and a
-`std::shared_ptr` factory return is not provided: `IEBFramework::Create()`
-returns an `IEBFramework*`. The examples wrap that pointer in a
-`std::shared_ptr<IEBFramework>` to manage its lifetime.
+### Requirements
+
+- CMake 3.10 or later.
+- A C++ compiler supporting the C++11-era language mode selected by the
+  project (`-std=c++0x`).
+- POSIX threads for the currently configured build.
+
+### Build the library and examples
+
+Run these commands from the repository root:
+
+```bash
+cmake -S . -B build
+cmake --build build --parallel
+```
+
+The top-level CMake configuration builds the shared library `ebf` and adds the
+`example/` subdirectory.
+
+The project maintainer has verified the library build and examples on Ubuntu.
 
 ## Quick start
 
-The following example demonstrates the usage pattern shown by the repository's
-examples: create the framework, start its event loop, subscribe a consumer,
-send an event, then stop and join the loop thread.
+This example creates the framework, registers a consumer, starts the event
+loop, sends an event, requests framework exit, and waits for the event-loop
+thread to finish.
 
 ```cpp
 #include <memory>
 #include <thread>
 
-#include "IEBFramework.hpp"
 #include "IEBFLogger.hpp"
+#include "IEBFramework.hpp"
 #include "TEBFEvent.hpp"
 
 EBF_DECLARE_EVENT(CPingEvent, CPingEventConsumer)
 
 class CPingConsumer : public CPingEventConsumer {
 public:
-    explicit CPingConsumer(IEBFramework& framework)
-        : mFramework(framework) {
+    explicit CPingConsumer(IEBFramework& aFramework)
+        : mFramework(aFramework) {
         mFramework.SubscribeConsumer(this);
     }
 
@@ -64,8 +86,9 @@ public:
         mFramework.UnsubscribeConsumer(this);
     }
 
-    void HandleEvent(const CPingEvent&) override {
-        mFramework.Logger().Info("example") << "Ping received" << std::endl;
+    void HandleEvent(const CPingEvent& aEvent) override {
+        mFramework.Logger().Info("example")
+            << "Received " << aEvent.LogType() << std::endl;
     }
 
 private:
@@ -78,22 +101,68 @@ int main() {
         return 1;
     }
 
+    framework->Logger().AddLogChannel(EEBFLogChannelConsole);
+
+    // Keep the consumer alive until the event loop has stopped.
+    CPingConsumer consumer(*framework);
+
     std::thread eventLoop([&framework]() {
         framework->Run();
     });
 
-    CPingConsumer consumer(*framework);
     framework->SendEvent(CPingEvent());
 
+    // Exit() enqueues an internal service event. The event above is already
+    // enqueued, so the loop processes it before the exit request.
     framework->Exit();
+
     eventLoop.join();
     return 0;
 }
 ```
 
-The example illustrates the API shape; applications should ensure that all
-registered consumers remain alive while they are subscribed and that the
-framework outlives consumers that call it from their destructors.
+`IEBFramework::Create()` returns a raw pointer. The example wraps it in
+`std::shared_ptr` to manage its lifetime.
+
+Consumers are registered as non-owning pointers. Keep each consumer alive
+while it is subscribed and while the event loop may call its handler. Stop and
+join the event-loop thread before destroying consumers or the framework.
+
+## Architecture and event delivery
+
+The framework has an event processor and a timer manager:
+
+- The thread that calls `IEBFramework::Run()` processes queued events and calls
+  consumer handlers.
+- The timer manager has its own worker thread. When a timer expires, it sends
+  a timer-expired event to the framework's event queue.
+- Events are queued and processed by the event processor.
+- A broadcast event (created without a target consumer) is delivered to the
+  subscribed consumers that are eligible to handle that event type.
+- A targeted event (created with a consumer pointer) is delivered only to the
+  specified consumer; it is not broadcast to the other subscribers.
+- The event's target consumer is a non-owning pointer. The framework does not
+  extend the consumer's lifetime.
+
+In practice, event delivery has two dimensions: the event type determines
+which typed consumer callback can handle the event, while the optional consumer
+pointer determines whether delivery is broadcast or directed to one particular
+consumer. Subscribe consumers before sending events that they need to receive.
+
+The target consumer pointer stored in an event is non-owning. The pointed-to
+consumer must remain alive until the event has been processed. Likewise, keep
+broadcast subscribers alive until they have been unsubscribed and the event
+processor has completed any pending dispatch involving them.
+
+`HandleEvent()` runs as part of event-loop processing. Keep handlers short and
+avoid blocking operations: a long-running handler delays processing of other
+queued events and timer notifications.
+
+The event declaration macros provide a typed `HandleEvent(const EVENT&)`
+callback. Their generated `HandleEvent(const IEBFEvent&)` adapter uses
+`dynamic_cast` inside a `try`/`catch (...)` block. Consequently, exceptions
+thrown by the typed handler are also swallowed by that adapter. Do not rely on
+exceptions escaping a consumer callback.
 
 ## Framework API
 
@@ -117,27 +186,69 @@ static IEBFramework* Create(
 
 | Parameter | Description |
 |---|---|
-| `aDefaultMainloopTimeoutMs` | Default main-loop timeout in milliseconds. |
-| `aDefaultWatchdogTimeoutMs` | Default watchdog timeout in milliseconds. |
+| `aDefaultMainloopTimeoutMs` | Default timeout used by `Run()`, in milliseconds. The no-argument factory uses `EBF_MAINLOOP_TIMEOUT_INFINITE`. |
+| `aDefaultWatchdogTimeoutMs` | Watchdog timeout for event-loop processing, in milliseconds. `EBF_NO_WATCHDOG` disables the watchdog. |
 | `aDefaultSeverity` | Default logging severity. Defaults to `EEBFLogSeverityInfo`. |
 
-**Returns:** A pointer to a newly created framework, or a null pointer if
-creation fails (as handled by the implementation).
+**Returns:** A pointer to an initialized framework, or `nullptr` if
+initialization fails.
+
+The caller owns the returned pointer and must release it. Copy and move
+construction and assignment of `IEBFramework` are deleted.
 
 #### Main-loop management
 
-| Method | Description | Return |
-|---|---|---|
-| `bool NothingToDo() const` | Reports whether the framework has nothing to process. | `bool` |
-| `EEBFResult Run()` | Runs the framework main loop using its default timeout. | `EEBFResult` |
-| `EEBFResult Run(uint32_t aMainloopTimeoutMs)` | Runs the main loop with the specified timeout in milliseconds. | `EEBFResult` |
-| `EEBFResult Pause()` | Requests that the main loop pause. | `EEBFResult` |
-| `EEBFResult Resume()` | Requests that a paused main loop resume. | `EEBFResult` |
-| `EEBFResult Abort()` | Requests abortion of the current main-loop operation. | `EEBFResult` |
-| `EEBFResult Exit()` | Requests framework shutdown / main-loop exit. | `EEBFResult` |
+| Method | Description |
+|---|---|
+| `bool NothingToDo() const` | Returns `true` when the event processor is idle and its event queue is empty. |
+| `EEBFResult Run()` | Runs the event loop using the configured default timeout. |
+| `EEBFResult Run(uint32_t aMainloopTimeoutMs)` | Runs the event loop using the specified timeout or one of the special modes below. |
+| `EEBFResult Pause()` | Changes the framework to the paused state. |
+| `EEBFResult Resume()` | Changes a paused framework back to the idle state. Call `Run()` again to resume event processing. |
+| `EEBFResult Abort()` | Closes the framework's main-loop state. |
+| `EEBFResult Exit()` | Enqueues an internal exit service event. The event loop handles the request and closes. |
 
-The precise scheduling and state-transition semantics are implementation
-details and are not fully specified by the public header.
+`Run()` is blocking. For an application that must continue doing other work,
+run it on a dedicated thread.
+
+The `Run(uint32_t)` overload supports four operating modes. Three are
+selected by the named constants; the fourth uses an ordinary timeout value in
+milliseconds.
+
+| Mode | Argument | Behavior |
+|---|---|---|
+| Process all queued events, then return | `EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN` (`0`) | Processes events from the queue until it becomes empty, then returns. |
+| Process one event, then return | `EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN` (`1`) | Processes one event and returns. |
+| Run without an overall timeout | `EBF_MAINLOOP_TIMEOUT_INFINITE` (`UINT32_MAX`) | Waits for and processes events continuously until the loop is stopped. |
+| Run for a specified duration | Any other timeout value | Runs for the specified number of milliseconds, processing events while the time budget remains. |
+
+`Run()` with no argument uses the default timeout configured when the
+framework is created. The no-argument factory configures
+`EBF_MAINLOOP_TIMEOUT_INFINITE`, so `Run()` runs continuously until stopped.
+
+The values `0` and `1` are mode selectors, not millisecond durations. To
+request a finite run duration, pass the desired millisecond value other than
+the three reserved constants.
+
+#### `Exit()` versus `Abort()`
+
+These methods intentionally have different shutdown semantics:
+
+- `Exit()` appends an internal exit service event to the end of the event
+  queue. The event processor continues handling events already ahead of that
+  service event. When it reaches the exit event, it processes the request and
+  leaves the main loop. Use `Exit()` when queued events should be allowed to
+  complete before shutdown.
+- `Abort()` does not enqueue an exit event. It allows the event currently
+  being processed to finish, then exits the main loop without processing the
+  remaining queued events. Use `Abort()` when the pending queue should not be
+  drained.
+
+Both operations are subject to the framework's current-state rules and can
+return `EEBFResInvalidState` when the requested transition is not valid.
+
+`Pause()` changes the framework to the paused state. `Resume()` changes it
+back to the idle state; call `Run()` again to continue processing.
 
 #### Event consumer management
 
@@ -146,8 +257,17 @@ EEBFResult SubscribeConsumer(IEBFEventConsumer* aConsumer);
 EEBFResult UnsubscribeConsumer(IEBFEventConsumer* aConsumer);
 ```
 
-Registers or unregisters an event consumer. The consumer is passed as a
-non-owning pointer; the caller is responsible for its lifetime.
+Registers or unregisters a consumer.
+
+- A null pointer is rejected with `EEBFResInvalidArgument`.
+- Subscribing an already subscribed consumer returns
+  `EEBFResAlreadyExists`. A consumer can be registered only once at a time.
+- Unsubscribing a consumer that is not registered, or is already unsubscribed,
+  returns `EEBFResInvalidArgument`.
+- Unsubscription marks the consumer for removal; cleanup is performed by the
+  event processor.
+
+The framework does not take ownership of consumer objects.
 
 #### Sending events
 
@@ -155,9 +275,8 @@ non-owning pointer; the caller is responsible for its lifetime.
 void SendEvent(const IEBFEvent& aEvent);
 ```
 
-Sends an event to the framework for processing. `IEBFEvent` requires a
-`Clone()` implementation, allowing the framework to obtain a shared event
-instance from the supplied event object.
+Clones and queues the supplied event for processing. The event type must
+implement `Clone()`.
 
 #### Timers
 
@@ -172,12 +291,15 @@ EEBFResult StopTimer(const char* aName);
 
 | Parameter | Description |
 |---|---|
-| `aName` | Timer name. |
-| `aTimeoutMs` | Timer timeout in milliseconds. |
-| `aRepeat` | Repeat setting. `EBF_TIMER_REPEAT_INFINITY` (`-1`) is the declared constant for infinite repetition. |
+| `aName` | Timer name. Timer names must be unique among active timers. |
+| `aTimeoutMs` | Timer interval in milliseconds. |
+| `aRepeat` | Number of repetitions. `EBF_TIMER_REPEAT_INFINITY` (`-1`) requests infinite repetition. |
 
-`StopTimer()` stops the timer identified by name. Exact behavior for unknown
-names, repeat counts, and timer replacement is determined by the implementation.
+`StartTimer()` returns `EEBFResAlreadyExists` if a timer with the same name
+already exists. This prevents two active timers from sharing a name.
+`StopTimer()` returns `EEBFResNoEntity` if no timer with that name exists;
+otherwise it removes the timer and returns `EEBFResOk`. These return values
+are part of the API's intended behavior.
 
 #### Logger access
 
@@ -194,9 +316,8 @@ Header: `IEBFEvent.hpp`
 
 ### `IEBFEvent`
 
-Abstract base class for framework events.
-
-Constructors are protected, so concrete event types derive from this class.
+Abstract base class for framework events. Its constructors are protected, so
+application event types derive from it.
 
 ```cpp
 virtual std::shared_ptr<IEBFEvent> Clone() const = 0;
@@ -208,20 +329,20 @@ const IEBFEventConsumer* Consumer() const;
 
 | Method | Description |
 |---|---|
-| `Clone()` | Creates and returns a shared copy of the event. Must be implemented by concrete event types. |
+| `Clone()` | Creates a shared copy of the event. Concrete event types must implement it. |
 | `Type()` | Returns the event type string. |
-| `LogType()` | Returns the event type string intended for logging; derived event classes may override it. |
-| `Consumer()` | Returns the optional consumer pointer associated with the event, or `nullptr` when none was supplied. |
+| `LogType()` | Returns the event type string used for logging; derived types may override it. |
+| `Consumer()` | Returns the optional target consumer pointer, or `nullptr` for broadcast delivery. |
 
-The event constructors accept a type string and, optionally, a pointer to an
-`IEBFEventConsumer`. The consumer pointer is stored as a non-owning pointer.
+The event constructors accept a type string and optionally a pointer to an
+`IEBFEventConsumer`. The pointer is non-owning.
 
 ### `IEBFEventConsumer`
 
 Abstract base class for event consumers.
 
 ```cpp
-explicit IEBFEventConsumer(const std::string& aType);
+IEBFEventConsumer(const std::string& aType);
 
 virtual void HandleEvent(const IEBFEvent& aEvent) = 0;
 
@@ -232,12 +353,13 @@ virtual const std::string LogType() const;
 | Member | Description |
 |---|---|
 | Constructor | Initializes the consumer's type string. |
-| `HandleEvent()` | Pure virtual callback invoked by event dispatch for an event accepted by the consumer. |
+| `HandleEvent()` | Pure virtual callback invoked when an event is delivered to the consumer. |
 | `Type()` | Returns the consumer type string. |
-| `LogType()` | Returns the consumer type string for logging; derived classes can override it. |
+| `LogType()` | Returns the consumer type string for logging; derived classes may override it. |
 
-A typical consumer subscribes itself during construction and unsubscribes during
-destruction. This pattern is used in the repository examples.
+A common pattern is to subscribe in the consumer constructor and unsubscribe
+in its destructor. Ensure the framework outlives consumers that use it during
+destruction.
 
 ## Declaring custom events
 
@@ -251,19 +373,32 @@ Template base class for events carrying a payload of type `T`.
 template <typename T>
 class TEBFDataEvent : public IEBFEvent {
 public:
+    TEBFDataEvent(const std::string& aType, const T& aData);
+    TEBFDataEvent(
+        const std::string& aType,
+        const T& aData,
+        const IEBFEventConsumer* aConsumer);
+
     T& Data();
     const T& Data() const;
 };
 ```
 
-`Data()` provides mutable and const access to the stored payload.
+`Data()` provides mutable and const access to the stored payload. The payload
+is copied into the event, so `T` must be copy-constructible for the provided
+constructors and generated `Clone()` implementation.
 
 ### `EBF_DECLARE_EVENT(EVENT, CONSUMER)`
 
-Declares:
-- an event class named `EVENT`, derived from `IEBFEvent`;
-- a consumer interface named `CONSUMER`, derived from `IEBFEventConsumer`;
-- a typed pure virtual callback `HandleEvent(const EVENT&)`.
+Declares an event class named `EVENT` and its typed consumer interface named
+`CONSUMER`.
+
+- The event derives from `IEBFEvent`.
+- The consumer derives from `IEBFEventConsumer`.
+- The consumer exposes a pure virtual `HandleEvent(const EVENT&)`.
+- The generated event has a default constructor and a constructor accepting a
+  pointer to its corresponding consumer interface.
+- The generated event implements `Clone()`.
 
 Example:
 
@@ -272,42 +407,47 @@ EBF_DECLARE_EVENT(CReadyEvent, CReadyEventConsumer)
 
 class CReadyHandler : public CReadyEventConsumer {
 public:
-    void HandleEvent(const CReadyEvent& event) override {
+    void HandleEvent(const CReadyEvent& aEvent) override {
         // Handle the event.
     }
 };
 ```
 
-The generated event has a default constructor and a constructor accepting a
-pointer to its corresponding consumer interface.
-
 ### `EBF_DECLARE_DATA_EVENT(EVENT, CONSUMER, DATA)`
 
 Declares an event carrying a payload of type `DATA`, plus its typed consumer
-interface.
+interface. The generated event constructor accepts the payload by
+`const DATA&` and optionally a pointer to its corresponding consumer.
 
 Example:
 
 ```cpp
-EBF_DECLARE_DATA_EVENT(CMessageEvent, CMessageEventConsumer, std::string)
+#include <string>
+
+EBF_DECLARE_DATA_EVENT(
+    CMessageEvent,
+    CMessageEventConsumer,
+    std::string)
 
 class CMessageHandler : public CMessageEventConsumer {
 public:
-    void HandleEvent(const CMessageEvent& event) override {
-        const std::string& message = event.Data();
+    void HandleEvent(const CMessageEvent& aEvent) override {
+        const std::string& message = aEvent.Data();
         // Process message.
     }
 };
 ```
 
-The generated event constructor accepts the payload by `const DATA&`. It also
-provides an overload accepting the corresponding consumer pointer.
+The macro-generated adapter dispatches to the typed callback using
+`dynamic_cast`. See [Architecture and event delivery](#architecture-and-event-delivery)
+for the exception-handling behavior of this adapter.
 
 ## Timer API
 
 Header: `IEBFTimerEvent.hpp`
 
-EBF declares event types for timer lifecycle notifications.
+The framework provides timer-started and timer-expired event types. Timer
+notifications are delivered through the normal event queue.
 
 ### `IEBFTimerEvent`
 
@@ -318,17 +458,17 @@ const std::string LogType() const override;
 const std::string& Name() const;
 ```
 
-`Name()` returns the timer name. `LogType()` formats the event type and timer
-name as `type(name)`.
+`Name()` returns the timer name. `LogType()` returns the event type together
+with the timer name in the form `type(name)`.
 
-### Timer-started event
+### Timer-started notifications
 
-| Type | Purpose |
-|---|---|
-| `IEBFTimerStartedEvent` | Abstract base for timer-started notifications. |
-| `IEBFTimerStartedEventConsumer` | Typed consumer interface for timer-started notifications. |
-| `CEBFTimerStartedEvent` | Concrete timer-started event. |
-| `CEBFTimerStartedEventConsumer` | Consumer interface for `CEBFTimerStartedEvent`. |
+The public types are:
+
+- `IEBFTimerStartedEvent`
+- `IEBFTimerStartedEventConsumer`
+- `CEBFTimerStartedEvent`
+- `CEBFTimerStartedEventConsumer`
 
 `IEBFTimerStartedEvent` exposes:
 
@@ -336,20 +476,10 @@ name as `type(name)`.
 const std::chrono::system_clock::time_point& EndTime() const;
 ```
 
-`EndTime()` returns the timer end time stored in the event.
+`EndTime()` returns the end time stored in the event.
 
-`CEBFTimerStartedEvent` is constructed with a timer name and end time:
-
-```cpp
-CEBFTimerStartedEvent(
-    const std::string& aName,
-    const std::chrono::system_clock::time_point& aEndTime);
-
-CEBFTimerStartedEvent(
-    const std::string& aName,
-    const std::chrono::system_clock::time_point& aEndTime,
-    const IEBFTimerStartedEventConsumer* aConsumer);
-```
+`CEBFTimerStartedEvent` can be constructed with a timer name and end time, and
+optionally a pointer to an `IEBFTimerStartedEventConsumer`.
 
 A concrete consumer derives from `CEBFTimerStartedEventConsumer` and
 implements:
@@ -358,14 +488,14 @@ implements:
 virtual void HandleEvent(const CEBFTimerStartedEvent& aEvent) = 0;
 ```
 
-### Timer-expired event
+### Timer-expired notifications
 
-| Type | Purpose |
-|---|---|
-| `IEBFTimerExpiredEvent` | Abstract base for timer-expired notifications. |
-| `IEBFTimerExpiredEventConsumer` | Typed consumer interface for timer-expired notifications. |
-| `CEBFTimerExpiredEvent` | Concrete timer-expired event. |
-| `CEBFTimerExpiredEventConsumer` | Consumer interface for `CEBFTimerExpiredEvent`. |
+The public types are:
+
+- `IEBFTimerExpiredEvent`
+- `IEBFTimerExpiredEventConsumer`
+- `CEBFTimerExpiredEvent`
+- `CEBFTimerExpiredEventConsumer`
 
 `IEBFTimerExpiredEvent` exposes the same accessor:
 
@@ -373,17 +503,19 @@ virtual void HandleEvent(const CEBFTimerStartedEvent& aEvent) = 0;
 const std::chrono::system_clock::time_point& EndTime() const;
 ```
 
-`CEBFTimerExpiredEvent` constructors accept the timer name, end time, and
-optionally a pointer to an `IEBFTimerExpiredEventConsumer`.
+`CEBFTimerExpiredEvent` accepts a timer name and end time, and optionally a
+pointer to an `IEBFTimerExpiredEventConsumer`.
 
-A concrete consumer implements:
+A concrete consumer derives from `CEBFTimerExpiredEventConsumer` and
+implements:
 
 ```cpp
 virtual void HandleEvent(const CEBFTimerExpiredEvent& aEvent) = 0;
 ```
 
-The repository's timer examples subscribe consumers and log timer-started and
-timer-expired notifications. See `example/timer.cpp`.
+The timer manager runs independently of the event loop and enqueues timer
+notifications for normal event processing. Timer callbacks therefore execute
+on the thread calling `Run()`, not on the timer manager's worker thread.
 
 ## Logging API
 
@@ -403,8 +535,8 @@ virtual EEBFResult Out(const char* aStr) = 0;
 
 | Method | Description |
 |---|---|
-| `Init()` | Base implementation marks the channel as ready and returns `EEBFResOk`. |
-| `operator==()` | Compares channels by channel type in the base implementation. |
+| `Init()` | Base implementation marks the channel ready and returns `EEBFResOk`. |
+| `operator==()` | Base implementation compares channels by channel type. |
 | `IsReady()` | Indicates whether the channel has been marked ready. |
 | `Type()` | Returns the channel type. |
 | `Out()` | Writes the supplied string to the channel; implemented by derived classes. |
@@ -437,7 +569,8 @@ virtual EEBFResult RemoveLogChannel(
 
 The overloads allow adding a channel by type, by file path, by file path and
 separator, by port name and baud rate, or by supplying a custom channel object.
-The supported combinations depend on the concrete logger implementation.
+Available channel types are listed under
+[Common types and constants](#common-types-and-constants).
 
 #### Severity configuration
 
@@ -447,26 +580,18 @@ virtual EEBFResult SetComponentSeverity(
     EEBFLogSeverity aSeverity) = 0;
 ```
 
-Sets the minimum logging severity for the named component, as implemented by
-the concrete logger.
+Sets the logging severity for the named component.
 
 #### Formatted logging
 
 ```cpp
-EEBFResult Log(char const* aFormat, ...);
+EEBFResult Log(const char* aFormat, ...);
 
 EEBFResult Log(
-    char const* aComponent,
+    const char* aComponent,
     EEBFLogSeverity aSeverity,
-    char const* aFormat, ...);
-```
+    const char* aFormat, ...);
 
-The first overload logs a formatted message. The second additionally specifies
-a component and severity.
-
-Severity-specific methods are also available:
-
-```cpp
 EEBFResult LogTrace(const char* aComponent, const char* aFormat, ...);
 EEBFResult LogDebug(const char* aComponent, const char* aFormat, ...);
 EEBFResult LogInfo(const char* aComponent, const char* aFormat, ...);
@@ -475,8 +600,8 @@ EEBFResult LogError(const char* aComponent, const char* aFormat, ...);
 EEBFResult LogPanic(const char* aComponent, const char* aFormat, ...);
 ```
 
-Each accepts a component name and a printf-style format string followed by
-format arguments.
+Formatted logging methods accept a component name where applicable, a
+printf-style format string, and its corresponding arguments.
 
 #### Stream-style logging
 
@@ -489,22 +614,21 @@ std::ostream& Error(const char* aComponent);
 std::ostream& Panic(const char* aComponent);
 ```
 
-These methods return an output stream for composing a message with the standard
+These methods return an output stream for composing a message with standard
 C++ stream operators.
 
 Example:
 
 ```cpp
-framework->Logger().Info("my-component")
+framework->Logger().Info("network")
     << "Connected; session = " << sessionId << std::endl;
 ```
 
-### Logging macros
+#### Logging macros
 
-The header defines convenience macros that prepend the current function name
-using `PRETTY_FUNCTION`:
+The header defines convenience macros that prepend the current function name:
 
-| Macro | Severity / behavior |
+| Macro | Behavior |
 |---|---|
 | `TRACE_FUNC(ebf, comp)` | Writes the current function name at trace level. |
 | `LOG_TRACE(ebf, comp, fmt, ...)` | Formatted trace message. |
@@ -513,12 +637,13 @@ using `PRETTY_FUNCTION`:
 | `LOG_WARNING(ebf, comp, fmt, ...)` | Formatted warning message. |
 | `LOG_ERROR(ebf, comp, fmt, ...)` | Formatted error message. |
 | `LOG_PANIC(ebf, comp, fmt, ...)` | Formatted panic message. |
-| `LOG_*_NA(ebf, comp, fmt)` | Variant for a message without additional format arguments. |
+| `LOG_TRACE_NA`, `LOG_DEBUG_NA`, `LOG_INFO_NA`, `LOG_WARNING_NA`, `LOG_ERROR_NA`, `LOG_PANIC_NA` | Variants for messages without additional format arguments. |
 
 Example:
 
 ```cpp
-LOG_INFO((*framework), "my-component", "Started: %s", name);
+LOG_INFO((*framework), "application", "Started: %s", name);
+LOG_INFO_NA((*framework), "application", "Initialization complete");
 ```
 
 ## Common types and constants
@@ -526,8 +651,6 @@ LOG_INFO((*framework), "my-component", "Started: %s", name);
 Header: `EBFGeneral.hpp`
 
 ### `EEBFResult`
-
-Result codes declared by EBF:
 
 | Value | Meaning |
 |---|---|
@@ -539,7 +662,7 @@ Result codes declared by EBF:
 | `EEBFResTimeout` | Timeout occurred. |
 | `EEBFResInvalidState` | Operation is invalid in the current state. |
 | `EEBFResInvalidArgument` | Invalid argument. |
-| `EEBFResNoMemory` | Memory allocation failed / memory unavailable. |
+| `EEBFResNoMemory` | Memory allocation failed or memory is unavailable. |
 | `EEBFResAccess` | Access error. |
 | `EEBFResNoEntity` | Requested entity does not exist. |
 | `EEBFResAlreadyExists` | Entity already exists. |
@@ -572,22 +695,19 @@ result codes.
 | `EEBFLogChannelFile` | File output |
 | `EEBFLogChannelCSVFile` | CSV file output |
 | `EEBFLogChannelMax` | Sentinel |
-| `EEEBFLogChannelCustomOffset` | Starting offset declared for custom channel values (`0x100`) |
+| `EEEBFLogChannelCustomOffset` | Starting offset for custom channel values (`0x100`). |
 
 ### Constants
 
 | Constant | Value / meaning |
 |---|---|
-| `EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN` | `0`; documented by its name as process-all-then-return mode. |
-| `EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN` | `1`; documented by its name as process-one-then-return mode. |
-| `EBF_MAINLOOP_TIMEOUT_INFINITE` | `UINT32_MAX`; infinite main-loop timeout. |
+| `EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN` | `0`; process queued events until the queue is empty, then return. |
+| `EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN` | `1`; process one event-processing step, then return. |
+| `EBF_MAINLOOP_TIMEOUT_INFINITE` | `UINT32_MAX`; no fixed overall event-loop timeout. |
 | `EBF_TIMER_REPEAT_INFINITY` | `-1`; infinite timer repetition. |
-| `EBF_NO_WATCHDOG` | `0`; disables the watchdog timeout. |
+| `EBF_NO_WATCHDOG` | `0`; disables the main-loop watchdog. |
 
-The two `EBF_MAINLOOP_PROCESS_*` constants are declared in the public header;
-their exact use is not exposed by the `IEBFramework` interface.
-
-## Header reference
+## Public headers
 
 | Header | Public declarations |
 |---|---|
@@ -598,14 +718,17 @@ their exact use is not exposed by the `IEBFramework` interface.
 | `IEBFTimerEvent.hpp` | Timer event and timer consumer interfaces; concrete started/expired event types. |
 | `IEBFLogger.hpp` | `IEBFLogger`, `IEBFLogChannel`, logging macros. |
 
-## Build and platform notes
+## Platform support
 
-The supplied `CMakeLists.txt` builds a shared library named `ebf`, includes
-headers from `inc/`, compiles the implementation in `src/`, and adds the
-`example/` subdirectory. It sets the C++ language mode to `-std=c++0x` and
-links `pthread` and `stdc++`.
+The maintainer has verified the build and examples on Ubuntu.
+
+The public headers and build configuration currently include POSIX-specific
+dependencies, including `unistd.h` and `pthread`. The source also contains
+some Windows-specific code paths, but those alone do not establish that the
+library builds unchanged on Windows or macOS. Treat Ubuntu as the currently
+verified platform until the other platforms have been built and tested.
 
 ## License
 
-The repository includes a `LICENSE` file. Refer to that file for the applicable
-license terms.
+EBF is distributed under the GNU General Public License, version 3. See
+[LICENSE](LICENSE) for the full license text.

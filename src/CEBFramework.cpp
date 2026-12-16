@@ -419,6 +419,21 @@ EEBFResult CEBFramework::StopTimer(const char* aName) {
     return ret;
 }
 
+void CEBFramework::NotifyTimerStarted(
+    const string& aName, const steady_clock::time_point& aEndTime) {
+    if (EFWStateNotInitialized == mState) {
+        if (mLogger) {
+            EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
+        }
+    } else {
+        auto systemEnd =
+            system_clock::now() + duration_cast<system_clock::duration>(
+                                      aEndTime - steady_clock::now());
+
+        SendEvent(CEBFTimerStartedEvent(aName, systemEnd));
+    }
+}
+
 void CEBFramework::NotifyTimerExpired(
     const string& aName, const steady_clock::time_point& aEndTime) {
     if (EFWStateNotInitialized == mState) {

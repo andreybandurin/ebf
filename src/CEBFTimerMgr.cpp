@@ -97,6 +97,7 @@ EEBFResult CEBFTimerMgr::StartTimer(const char* aName, uint32_t aTimeoutMs,
             // Ok for both cbegin() of empty list and for cend() if the later
             // timer not found
             mTimerList.insert(it, {aName, aTimeoutMs, aRepeat});
+            mEBF.NotifyTimerStarted(aName, endTime);
             EBF_LOG_INFO("%s timer started: timeout: %d ms, repeat: %d", aName,
                          aTimeoutMs, aRepeat);
         }
@@ -189,7 +190,8 @@ void CEBFTimerMgr::exec() {
 }
 
 void CEBFTimerMgr::checkAndSendEvent() {
-    list<pair<string, steady_clock::time_point>> timer2notify;
+    list<pair<string, steady_clock::time_point>> timer2notifyStarted;
+    list<pair<string, steady_clock::time_point>> timer2notifyExpired;
 
     {
         auto now = steady_clock::now();
@@ -222,6 +224,7 @@ void CEBFTimerMgr::checkAndSendEvent() {
                             "%s timer restarted: timeout: %d ms, repeat: %d",
                             timer.Name().c_str(), timer.Timeout(),
                             timer.Repeat());
+                        timer2notifyStarted.emplace_back(timer.Name(), timer.EndTime());
                         /* Sort timers as restarted one can break the original
                          * sorted order */
                         mTimerList.sort(
@@ -229,7 +232,7 @@ void CEBFTimerMgr::checkAndSendEvent() {
                                 return item1.EndTime() <= item2.EndTime();
                             });
                     }
-                    timer2notify.emplace_back(timer.Name(), timer.EndTime());
+                    timer2notifyExpired.emplace_back(timer.Name(), timer.EndTime());
                 } else {
                     EBF_LOG_TRACE(
                         "Timer %s not expired yet: %d ms to complete",
@@ -244,7 +247,10 @@ void CEBFTimerMgr::checkAndSendEvent() {
             [](CEBFTimer& timer) { return !timer.IsActive(); });
     }
 
-    for (const auto& timer : timer2notify) {
+    for (const auto& timer : timer2notifyExpired) {
         mEBF.NotifyTimerExpired(timer.first, timer.second);
+    }
+    for (const auto& timer : timer2notifyStarted) {
+        mEBF.NotifyTimerStarted(timer.first, timer.second);
     }
 }

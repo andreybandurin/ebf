@@ -64,6 +64,9 @@ public:
                           int32_t aRepeat) override;
     EEBFResult StopTimer(const char* aName) override;
 
+    void NotifyTimerStarted(
+        const std::string& aName,
+        const std::chrono::steady_clock::time_point& aEndTime);
     void NotifyTimerExpired(
         const std::string& aName,
         const std::chrono::steady_clock::time_point& aEndTime);
