@@ -41,9 +41,9 @@ EBF uses CMake.
 ### Requirements
 
 - CMake 3.10 or later.
-- A C++ compiler supporting the C++11-era language mode selected by the
-  project (`-std=c++0x`).
-- POSIX threads for the currently configured build.
+- A C++ compiler with support for the C++11 language features used by EBF.
+- On POSIX systems, a POSIX threads implementation.
+- On Windows, a supported Windows compiler toolchain and the Windows SDK.
 
 ### Build the library and examples
 
@@ -57,7 +57,7 @@ cmake --build build --parallel
 The top-level CMake configuration builds the shared library `ebf` and adds the
 `example/` subdirectory.
 
-The project maintainer has verified the library build and examples on Ubuntu.
+The project maintainer has verified the library build and examples on Ubuntu 24.04 and Windows 11.
 
 ## Quick start
 
@@ -734,13 +734,14 @@ result codes.
 
 ## Platform support
 
-The maintainer has verified the build and examples on Ubuntu.
+The project maintainer has verified the library build and examples on:
 
-The public headers and build configuration currently include POSIX-specific
-dependencies, including `unistd.h` and `pthread`. The source also contains
-some Windows-specific code paths, but those alone do not establish that the
-library builds unchanged on Windows or macOS. Treat Ubuntu as the currently
-verified platform until the other platforms have been built and tested.
+- Ubuntu 24.04.
+- Windows 11.
+
+The implementation contains platform-specific code paths for POSIX systems
+and Windows. Build with a CMake generator and compiler toolchain appropriate
+for the target operating system.
 
 ## License
 
