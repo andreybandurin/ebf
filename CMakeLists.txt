@@ -54,18 +54,40 @@ target_link_libraries(${PROJECT_NAME} ${EBF_LIBRARIES})
 
 add_subdirectory(example)
 
-include(CTest)
-if(BUILD_TESTING)
+option(EBF_BUILD_TESTS "Build EBF unit tests" OFF)
+if(EBF_BUILD_TESTS)
+  enable_testing()
   find_package(GTest REQUIRED)
 
   add_executable(ebf_logger_tests
       test/CEBFLoggerTest.cpp
   )
   target_include_directories(ebf_logger_tests PRIVATE src inc)
+
+  if(TARGET GTest::gmock)
+    set(EBF_GMOCK_TARGET GTest::gmock)
+  elseif(TARGET GTest::GMock)
+    set(EBF_GMOCK_TARGET GTest::GMock)
+  else()
+    find_library(EBF_GMOCK_LIBRARY NAMES gmock)
+    if(NOT EBF_GMOCK_LIBRARY)
+      message(FATAL_ERROR "Google Mock library (gmock) was not found")
+    endif()
+    set(EBF_GMOCK_TARGET ${EBF_GMOCK_LIBRARY})
+  endif()
+
+  if(TARGET GTest::gtest_main)
+    set(EBF_GTEST_MAIN_TARGET GTest::gtest_main)
+  elseif(TARGET GTest::Main)
+    set(EBF_GTEST_MAIN_TARGET GTest::Main)
+  else()
+    message(FATAL_ERROR "Google Test main target was not found")
+  endif()
+
   target_link_libraries(ebf_logger_tests PRIVATE
       ebf
-      GTest::gmock
-      GTest::gtest_main
+      ${EBF_GMOCK_TARGET}
+      ${EBF_GTEST_MAIN_TARGET}
   )
 
   add_test(NAME ebf_logger_tests COMMAND ebf_logger_tests)
