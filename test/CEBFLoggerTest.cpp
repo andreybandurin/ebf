@@ -13,7 +13,6 @@
 
 #include <algorithm>
 #include <memory>
-#include <mutex>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -99,10 +98,11 @@ TEST_F(CEBFLoggerTest, StreamWritesWhenNewlineIsInserted) {
 }
 
 TEST_F(CEBFLoggerTest, StreamFlushWritesUnterminatedMessage) {
-    logger_.Debug("Unit") << "flushed message";
+    std::ostream& stream = logger_.Info("Unit");
+    stream << "flushed message";
     EXPECT_TRUE(messages_.empty());
 
-    logger_.Debug("Unit") << std::flush;
+    stream << std::flush;
 
     ASSERT_EQ(1u, messages_.size());
     EXPECT_NE(std::string::npos, messages_[0].find("flushed message"));
