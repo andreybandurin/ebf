@@ -803,12 +803,11 @@ string CEBFLogHelper::Prefix(char const* aComponent,
         1000;
     uint32_t offset = 0;
     string ret(PREFIX_LEN, 0x20);
-
-#if defined(_WIN32) || defined(_WIN64)
     tm localTm = {0};
+#if defined(_WIN32) || defined(_WIN64)
     localtime_s(&localTm, &tt);
 #elif defined(__unix__)
-    localtime_r(&localTm, &tt);
+    localtime_r(&tt, &localTm);
 #endif
 
     /* Add timestamp w/ '\0' */
