@@ -546,8 +546,8 @@ void CEBFChannelBuffer::flush() {
         (void)lock;
 
         out(mBuffer);
+        mBuffer.clear();
     }
-    mBuffer.clear();
 }
 
 void CEBFChannelBuffer::out(const string& aStr) {
@@ -695,7 +695,11 @@ string CEBFLogHelper::Prefix(char const* aComponent,
                              EEBFLogSeverity aSeverity) {
     auto now = chrono::system_clock::now();
     auto tt = chrono::system_clock::to_time_t(now);
-    auto* tm = localtime(&tt);
+#if defined(_WIN32) || defined(_WIN64)
+    auto* tm = localtime_s(&tt);
+#elif defined (__unix__)
+    auto* tm = localtime_r(&tt);
+#endif
     auto ms =
         chrono::duration_cast<chrono::milliseconds>(now.time_since_epoch()) %
         1000;
