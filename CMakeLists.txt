@@ -1,7 +1,8 @@
 cmake_minimum_required(VERSION 3.10)
 project(ebf)
 
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -pthread -std=c++0x")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -pthread")
+# -std=c++0x")
 set(CMAKE_BUILD_TYPE "DEBUG")
 
 if(NOT DISABLE_EBF_LOGGING)
@@ -53,11 +54,12 @@ add_library(${PROJECT_NAME} SHARED ${EBF_INCLUDE_FILES} ${EBF_SOURCE_FILES})
 target_link_libraries(${PROJECT_NAME} ${EBF_LIBRARIES})
 
 add_subdirectory(example)
+add_subdirectory(googletest)
 
-option(EBF_BUILD_TESTS "Build EBF unit tests" OFF)
+option(EBF_BUILD_TESTS "Build EBF unit tests" ON)
 if(EBF_BUILD_TESTS)
   enable_testing()
-  find_package(GTest REQUIRED)
+#  find_package(GTest REQUIRED)
 
   add_executable(ebf_logger_tests
       test/CEBFLoggerTest.cpp
