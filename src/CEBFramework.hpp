@@ -28,9 +28,11 @@
 #include "IEBFramework.hpp"
 
 class CEBFEventProcessor;
+class CEBFAsyncTaskProcessor;
 class CEBFWatchdog;
 class CEBFTimerMgr;
 class CEBFServiceEventConsumer;
+class IEBFAsyncTaskEvent;
 enum EEBFServiceEvent : unsigned;
 
 class CEBFramework : public IEBFramework {
@@ -62,14 +64,28 @@ public:
 
     EEBFResult StartTimer(const char* aName, uint32_t aTimeoutMs,
                           int32_t aRepeat) override;
+    EEBFResult RestartTimer(const char* aName, uint32_t aTimeoutMs,
+                            int32_t aRepeat) override;
     EEBFResult StopTimer(const char* aName) override;
 
+    EEBFResult ExecAsyncTask(const IEBFAsyncTask& aTask) override;
+    EEBFResult PauseAsyncTask(const char* aName) override;
+    EEBFResult ResumeAsyncTask(const char* aName) override;
+    EEBFResult AbortAsyncTask(const char* aName) override;
+    EEBFResult ExitAsyncTask(const char* aName) override;
+
+    // Timer Manager notifications handling
     void NotifyTimerStarted(
         const std::string& aName,
         const std::chrono::steady_clock::time_point& aEndTime);
     void NotifyTimerExpired(
         const std::string& aName,
         const std::chrono::steady_clock::time_point& aEndTime);
+
+    // Async Task Processor notifications handling
+    void NotifyAsyncTaskStarted(const std::string& aName, EEBFResult aResult);
+    void NotifyAsyncTaskCompleted(const std::string& aName,
+                                  const IEBFAsyncTaskEvent& aCompletedEvent);
 
     const CEBFWatchdog& Watchdog() const { return *mWatchdog; }
     CEBFWatchdog& Watchdog() { return *mWatchdog; }
@@ -102,6 +118,7 @@ protected:
     std::shared_ptr<IEBFLogger> mLogger;
 
     std::shared_ptr<CEBFEventProcessor> mEventProcessor;
+    std::shared_ptr<CEBFAsyncTaskProcessor> mAsyncTaskProcessor;
     std::shared_ptr<CEBFServiceEventConsumer> mServiceEventConsumer;
 
     EEBFLogSeverity mDefaultSeverity;
@@ -110,7 +127,7 @@ protected:
     std::shared_ptr<CEBFTimerMgr> mTimerMgr;
 
     std::mutex mSleepMtx;
-    std::condition_variable mSleepCvr;
+    std::condition_variable mSleepCnd;
     bool mSleep = false;
 };
 

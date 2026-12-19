@@ -22,6 +22,7 @@
 #include <iostream>
 #include <memory>
 #include <stdexcept>
+#include <typeinfo>
 #include <utility>
 
 #include "IEBFEvent.hpp"
@@ -79,7 +80,7 @@ protected:
         void HandleEvent(const IEBFEvent& aEvent) final {         \
             try {                                                 \
                 HandleEvent(dynamic_cast<const EVENT&>(aEvent));  \
-            } catch (...) {}                                      \
+            } catch (const std::bad_cast&) {}                     \
         }                                                         \
         virtual void HandleEvent(const EVENT&) = 0;               \
     };                                                            \

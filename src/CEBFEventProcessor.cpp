@@ -57,7 +57,7 @@ const char* CEBFEventProcessor::StrEEPState[] = {
     "EEPStateMax"};
 
 CEBFEventProcessor::CEBFEventProcessor(IEBFramework& aParent)
-    : mEBF(aParent)
+    : IEBFEventProcessor(aParent)
     , mState(EEPStateNotInitialized)
     , mConsumerIt(mConsumerList.cend()) {
     static_assert(

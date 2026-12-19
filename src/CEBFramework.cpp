@@ -19,6 +19,7 @@
 #include <chrono>
 #include <iostream>
 
+#include "CEBFAsyncTaskProcessor.hpp"
 #include "CEBFEventProcessor.hpp"
 #include "CEBFLogger.hpp"
 #include "CEBFServiceEvent.hpp"
@@ -31,18 +32,29 @@ using namespace chrono;
 
 #define MIN_TIME_TO_PROCESS_EVENT 2
 #define WAIT_INFINITY UINT32_MAX
-#define EBF_MAIN_THREAD_NAME "RunThread"
+#define EBF_MAIN_THREAD_NAME "_EBF:RunThread"
 
 const char* EBF_COMPONENT = "EBF";
 
-const char* StrEEBFResult[] = {"EEBFResOk",           "EEBFResNotSupported",
-                               "EEBFResIOError",      "EEBFResNetError",
-                               "EEBFResBusy",         "EEBFResTimeout",
-                               "EEBFResInvalidState", "EEBFResInvalidArgument",
-                               "EEBFResNoMemory",     "EEBFResAccess",
-                               "EEBFResNoEntity",     "EEBFResAlreadyExists",
-                               "EEBFResFatal",        "EEBFResUnknown",
+const char* StrEEBFResult[] = {"EEBFResOk",
+                               "EEBFResNotSupported",
+                               "EEBFResIOError",
+                               "EEBFResNetError",
+                               "EEBFResBusy",
+                               "EEBFResTimeout",
+                               "EEBFResInvalidState",
+                               "EEBFResInvalidArgument",
+                               "EEBFResNoMemory",
+                               "EEBFResAccess",
+                               "EEBFResNoEntity",
+                               "EEBFResPending",
+                               "EEBFResAlreadyExists",
+                               "EEBFResFatal",
+                               "EEBFResUnknown",
                                "EEBFResMax"};
+const char* StrEEBFTaskPriority[] = {
+    "EEBFTaskPriImmediately", "EEBFTaskPriHigh",       "EEBFTaskPriMedium",
+    "EEBFTaskPriLow",         "EEBFTaskPriIfPossible", "EEBFTaskPriMax"};
 const char* CEBFramework::StrEFWState[] = {
     "EFWStateNotInitialized", "EFWStateIdle",   "EFWStateRunnng",
     "EFWStatePaused",         "EFWStateClosed", "EFWStateMax"};
@@ -87,6 +99,10 @@ CEBFramework::CEBFramework(uint32_t aDefaultMainloopTimeoutMs,
         sizeof(StrEEBFResult) / sizeof(StrEEBFResult[0]) == EEBFResMax + 1,
         "StrEEBFResult & EEBFResult size mismatch");
     static_assert(
+        sizeof(StrEEBFTaskPriority) / sizeof(StrEEBFTaskPriority[0]) ==
+            EEBFTaskPriMax + 1,
+        "StrEEBFTaskPriority & EEBFTaskPriority size mismatch");
+    static_assert(
         sizeof(StrEFWState) / sizeof(StrEFWState[0]) == EFWStateMax + 1,
         "StrEFWState & EFWState size mismatch");
 }
@@ -122,6 +138,15 @@ EEBFResult CEBFramework::init() {
         if (ret != EEBFResOk) {
             ret = EEBFResNoMemory;
             EBF_LOG_ERROR("Cannot create CEBFEventProcessor, error: %s!",
+                          StrEEBFResult[(int)ret]);
+            break;
+        }
+
+        mAsyncTaskProcessor = make_shared<CEBFAsyncTaskProcessor>(*this);
+        ret = mAsyncTaskProcessor->Init();
+        if (ret != EEBFResOk) {
+            ret = EEBFResNoMemory;
+            EBF_LOG_ERROR("Cannot create CEBFAsyncTaskProcessor, error: %s!",
                           StrEEBFResult[(int)ret]);
             break;
         }
@@ -404,6 +429,22 @@ EEBFResult CEBFramework::StartTimer(const char* aName, uint32_t aTimeoutMs,
     return ret;
 }
 
+EEBFResult CEBFramework::RestartTimer(const char* aName, uint32_t aTimeoutMs,
+                                      int32_t aRepeat) {
+    EEBFResult ret = EEBFResOk;
+
+    if (EFWStateNotInitialized == mState) {
+        if (mLogger) {
+            EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
+        }
+        ret = EEBFResInvalidState;
+    } else {
+        ret = mTimerMgr->RestartTimer(aName, aTimeoutMs, aRepeat);
+    }
+
+    return ret;
+}
+
 EEBFResult CEBFramework::StopTimer(const char* aName) {
     EEBFResult ret = EEBFResOk;
 
@@ -415,6 +456,36 @@ EEBFResult CEBFramework::StopTimer(const char* aName) {
     } else {
         ret = mTimerMgr->StopTimer(aName);
     }
+
+    return ret;
+}
+
+EEBFResult CEBFramework::ExecAsyncTask(const IEBFAsyncTask& aTask) {
+    EEBFResult ret = EEBFResOk;
+
+    return ret;
+}
+
+EEBFResult CEBFramework::PauseAsyncTask(const char* aName) {
+    EEBFResult ret = EEBFResOk;
+
+    return ret;
+}
+
+EEBFResult CEBFramework::ResumeAsyncTask(const char* aName) {
+    EEBFResult ret = EEBFResOk;
+
+    return ret;
+}
+
+EEBFResult CEBFramework::AbortAsyncTask(const char* aName) {
+    EEBFResult ret = EEBFResOk;
+
+    return ret;
+}
+
+EEBFResult CEBFramework::ExitAsyncTask(const char* aName) {
+    EEBFResult ret = EEBFResOk;
 
     return ret;
 }
@@ -459,7 +530,7 @@ void CEBFramework::notify() {
     (void)lock;
 
     mSleep = true;
-    mSleepCvr.notify_one();
+    mSleepCnd.notify_one();
 }
 
 void CEBFramework::callWatched(const function<void()>& aLambda) {
@@ -508,7 +579,7 @@ bool CEBFramework::sleepThenExit(uint32_t aMainloopTimeoutMs,
         unique_lock<mutex> lock(mSleepMtx);
 
         EBF_LOG_TRACE_NA("No more events to process, waiting for condvar");
-        mSleepCvr.wait(lock, [this]() { return mSleep; });
+        mSleepCnd.wait(lock, [this]() { return mSleep; });
         mSleep = false;
         EBF_LOG_TRACE_NA("Condvar notified");
     } else if (EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN == aMainloopTimeoutMs ||
@@ -526,7 +597,7 @@ bool CEBFramework::sleepThenExit(uint32_t aMainloopTimeoutMs,
             if (!mSleep) {
                 EBF_LOG_TRACE("No more events to process, waiting for %d ms",
                               milliseconds(aMainloopTimeoutMs) - elapsed);
-                status = mSleepCvr.wait_for(
+                status = mSleepCnd.wait_for(
                     lock, milliseconds(aMainloopTimeoutMs) - elapsed);
 
                 if (cv_status::no_timeout == status) {

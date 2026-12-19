@@ -1,0 +1,63 @@
+/*****************************************************************************
+ * CEBFAsyncTaskProcessor.hpp - EBF Async task processing class declaration
+ * Copyright (C) 2026 Andrey Bandurin <Andrey.Bandurin@gmail.com>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://gnu.org>.
+ *****************************************************************************/
+
+#ifndef CEBFASYNCTASKPROCESSOR_HPP
+#define CEBFASYNCTASKPROCESSOR_HPP
+
+#include <condition_variable>
+#include <list>
+#include <mutex>
+#include <string>
+#include <thread>
+
+#include "IEBFAsyncTaskProcessor.hpp"
+
+class CEBFAsyncTaskThread;
+class CEBFThreadPoolTimerExpiredEventConsumer;
+class CEBFAnyAsyncTaskCompletedEventConsumer;
+
+class CEBFAsyncTaskProcessor : public IEBFAsyncTaskProcessor {
+public:
+    CEBFAsyncTaskProcessor(IEBFramework& aEBF);
+    virtual ~CEBFAsyncTaskProcessor();
+
+    EEBFResult Init() override;
+
+    EEBFResult ExecAsyncTask(
+        const std::shared_ptr<IEBFAsyncTask>& aTask) override;
+
+    void ReduceThreadPool();
+    void RunPendingTask();
+
+protected:
+    template <typename E>
+    void notifyAsyncTaskEvent(const E& aEvent);
+
+protected:
+    const uint32_t mMaxThreadCount = 4;
+    std::list<std::shared_ptr<IEBFAsyncTask>> mPendingAsyncTask;
+    std::list<std::shared_ptr<CEBFAsyncTaskThread>> mActiveAsyncTask;
+    mutable std::mutex mAsyncTaskMtx;
+
+    std::unique_ptr<CEBFThreadPoolTimerExpiredEventConsumer>
+        mThreadPoolTimerExpiredEventConsumer;
+    std::unique_ptr<CEBFAnyAsyncTaskCompletedEventConsumer>
+        mAsyncTaskCompletedEventConsumer;
+};
+
+#endif  // CEBFASYNCTASKPROCESSOR_HPP
