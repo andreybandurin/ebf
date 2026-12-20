@@ -105,7 +105,7 @@ shared_ptr<IEBFAsyncTaskEvent> IEBFAsyncTask::GetResult(
     return make_shared<CEBFAsyncTaskCompletedEvent>(Name(), aResult);
 }
 
-CEBFAsyncTaskProcessor::CEBFAsyncTaskProcessor(IEBFramework& aEBF)
+CEBFAsyncTaskProcessor::CEBFAsyncTaskProcessor(CEBFramework& aEBF)
     : IEBFAsyncTaskProcessor(aEBF)
     , mHWCoreCount(thread::hardware_concurrency())
     , mMaxThreadsCount((mHWCoreCount >= THREAD_POOL_ABSOLUTE_MAX_SIZE)
@@ -236,7 +236,7 @@ void CEBFAsyncTaskProcessor::enqueueNextTask() {
             if ((task->Priority() == EEBFTaskPriImmediately &&
                  mActiveAsyncTask.size() < THREAD_POOL_ABSOLUTE_MAX_SIZE) ||
                 mActiveAsyncTask.size() < mMaxThreadsCount) {
-                mActiveAsyncTask.emplace_back(new CEBFAsyncTaskThread(mEBF));
+                mActiveAsyncTask.emplace_back(new CEBFAsyncTaskThread(static_cast<CEBFramework&>(mEBF)));
                 enqueued = EEBFResOk == mActiveAsyncTask.back()->Set(task);
                 EBF_LOG_DEBUG("%s async task is now enqueued to run",
                               task->Name().c_str());
