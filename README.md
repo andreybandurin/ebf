@@ -462,6 +462,9 @@ const std::string& Name() const;
 `Name()` returns the timer name. `LogType()` returns the event type together
 with the timer name in the form `type(name)`.
 
+Timer names beginning with the `_EBF` prefix are reserved for internal EBF
+use. Applications must not use this prefix for their own timers.
+
 ### Timer-started notifications
 
 The public types are:
@@ -566,6 +569,9 @@ std::shared_ptr<IEBFAsyncTask> Clone() const override;
 Tasks also have a name, priority, and watchdog timeout. The task name is used
 to match active/pending tasks and to route task events to consumers; use
 distinct names for concurrently outstanding tasks.
+
+Task names beginning with the `_EBF` prefix are reserved for internal EBF
+use. Applications must not use this prefix for their own tasks.
 
 ### Priority and submission results
 
