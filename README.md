@@ -28,6 +28,7 @@ implementation and examples.
 - [Events and consumers](#events-and-consumers)
 - [Declaring custom events](#declaring-custom-events)
 - [Timer API](#timer-api)
+- [Asynchronous tasks](#asynchronous-tasks)
 - [Logging API](#logging-api)
 - [Common types and constants](#common-types-and-constants)
 - [Public headers](#public-headers)
@@ -516,6 +517,95 @@ virtual void HandleEvent(const CEBFTimerExpiredEvent& aEvent) = 0;
 The timer manager runs independently of the event loop and enqueues timer
 notifications for normal event processing. Timer callbacks therefore execute
 on the thread calling `Run()`, not on the timer manager's worker thread.
+
+
+## Asynchronous tasks
+
+The asynchronous task API is declared in `IEBFAsyncTask.hpp` and
+`TEBFAsyncTaskEvent.hpp`. It allows an application to submit work to the
+framework without executing the task body on the event-loop thread.
+
+### Defining and submitting a task
+
+Derive a task from `IEBFAsyncTask` and implement `Exec()` and `Clone()`.
+The framework clones the submitted task, so the task type must provide a
+working copy operation through `Clone()`.
+
+```cpp
+class CExampleTask : public IEBFAsyncTask {
+public:
+    CExampleTask()
+        : IEBFAsyncTask("example", EEBFTaskPriNormal, EBF_NO_WATCHDOG) {}
+
+    EEBFResult Exec(IEBFramework& aFramework) override {
+        // Perform the work. This runs on an async-task worker thread.
+        return EEBFResOk;
+    }
+
+    std::shared_ptr<IEBFAsyncTask> Clone() const override {
+        return std::make_shared<CExampleTask>(*this);
+    }
+};
+
+// Submit through the framework:
+const EEBFResult result = framework->ExecAsyncTask(CExampleTask());
+```
+
+The public submission method is:
+
+```cpp
+EEBFResult IEBFramework::ExecAsyncTask(const IEBFAsyncTask& aTask);
+```
+
+The framework clones the task before passing it to the internal processor.
+The task name is used as its identity by the current processor, so avoid
+submitting another task with a name that is already pending or active.
+
+### Priority and execution results
+
+Tasks carry an `EEBFTaskPriority` value. The available priorities, from
+highest to lowest, are:
+
+- `EEBFTaskPriImmediately`
+- `EEBFTaskPriHigh`
+- `EEBFTaskPriNormal`
+- `EEBFTaskPriLow`
+- `EEBFTaskPriIfPossible`
+
+The processor queues tasks by priority and uses worker threads to execute
+them. The current implementation caps the worker pool and may leave tasks
+pending when no worker is available. The `IfPossible` priority is intended
+for work that may be discarded when capacity is unavailable.
+
+Submission can return `EEBFResOk`, `EEBFResPending`, `EEBFResBusy`,
+`EEBFResAlreadyExists`, or another framework result depending on the
+processor state and scheduling outcome. Treat the result as the submission
+status; completion is reported separately through events.
+
+### Task lifecycle events
+
+The async-task event API provides notifications for pending, started, and
+completed states. The concrete event types are:
+
+- `CEBFAsyncTaskPendingEvent`
+- `CEBFAsyncTaskStartedEvent`
+- `CEBFAsyncTaskCompletedEvent`
+
+Each event has a corresponding typed consumer interface declared in
+`TEBFAsyncTaskEvent.hpp`. Subscribe consumers with the normal framework
+consumer-registration API. Completion events carry the task's result; task
+implementations may override `GetResult()` to return a specialized completion
+event.
+
+Task bodies execute on worker threads, while the lifecycle notifications are
+sent through the framework event queue and handled by the event-loop thread.
+Keep task implementations thread-safe when they access shared application
+state. The framework object passed to `Exec()` is the same framework instance
+used to submit the task.
+
+**Implementation note:** thread-pool reduction is not implemented yet
+(`ReduceThreadPool()` is currently empty). Do not rely on idle workers being
+automatically retired.
 
 ## Logging API
 
