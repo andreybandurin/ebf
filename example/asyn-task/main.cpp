@@ -152,5 +152,9 @@ int main() {
              StrEEBFResult[static_cast<int>(dataResult)]);
 
     runThread.join();
-    return (basicResult == EEBFResOk && dataResult == EEBFResOk) ? 0 : 1;
+    const bool basicAccepted =
+        basicResult == EEBFResOk || basicResult == EEBFResPending;
+    const bool dataAccepted =
+        dataResult == EEBFResOk || dataResult == EEBFResPending;
+    return (basicAccepted && dataAccepted) ? 0 : 1;
 }
