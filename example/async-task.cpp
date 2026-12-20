@@ -86,12 +86,15 @@ public:
     CDataAsyncTask()
         : IEBFAsyncTask(DATA_TASK_NAME, EEBFTaskPriNormal,
                         EBF_NO_WATCHDOG) {}
+    // This work is independent of the framework event loop and runs on a
+    // worker thread, just like Exec() in the basic task above.
     EEBFResult Exec(IEBFramework& aEBF) override {
         LOG_INFO_NA(aEBF, EXM_PROJECT_NAME, "Data task: sleeping for 1800 ms...");
         this_thread::sleep_for(milliseconds(1800));
         LOG_INFO_NA(aEBF, EXM_PROJECT_NAME, "Data task: work completed");
         return EEBFResOk;
     }
+    // Provide the framework with a copy of this task instance.
     shared_ptr<IEBFAsyncTask> Clone() const override {
         return make_shared<CDataAsyncTask>(*this);
     }
@@ -139,9 +142,6 @@ public:
     ~CBasicCompletedConsumer() override { mEBF.UnsubscribeConsumer(this); }
     // Completion handlers are called by the framework's event-processing
     // thread. Keep them short: do not perform long-running task work here.
-    // A consumer is not guaranteed to receive a custom event type unless it
-    // is subscribed to the corresponding task. Validate the cast before
-    // reading the extra fields.
     void HandleEvent(const CEBFAsyncTaskCompletedEvent& aEvent) override {
         LOG_INFO(mEBF, EXM_PROJECT_NAME, "Basic completion: result=%s",
                  StrEEBFResult[static_cast<int>(aEvent.Result())]);
@@ -162,6 +162,8 @@ public:
         mEBF.SubscribeConsumer(this);
     }
     ~CDataCompletedConsumer() override { mEBF.UnsubscribeConsumer(this); }
+    // The event arrives through the common completion-event interface. Check
+    // its dynamic type before reading the custom string and uint32_t fields.
     void HandleEvent(const CEBFAsyncTaskCompletedEvent& aEvent) override {
         const CDataCompletedEvent* data =
             dynamic_cast<const CDataCompletedEvent*>(&aEvent);
