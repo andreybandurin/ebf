@@ -163,7 +163,3 @@ void CEBFAsyncTaskThread::exit() {
     mExit = true;
     notify();
 }
-
-CEBFAsyncTaskPool::CEBFAsyncTaskPool(CEBFramework& aEBF) : mEBF(aEBF) {
-    EBF_TRACE_FUNC();
-}

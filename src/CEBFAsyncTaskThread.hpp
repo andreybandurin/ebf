@@ -94,12 +94,4 @@ protected:
     std::thread mThread;
 };
 
-class CEBFAsyncTaskPool {
-public:
-    CEBFAsyncTaskPool(CEBFramework& aEBF);
-
-protected:
-    IEBFramework& mEBF;
-};
-
 #endif  // CEBFASYNCTASKTHREAD_H
