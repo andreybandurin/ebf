@@ -28,12 +28,13 @@
 #include "IEBFAsyncTaskProcessor.hpp"
 
 class CEBFAsyncTaskThread;
+class CEBFramework;
 class CEBFThreadPoolTimerExpiredEventConsumer;
 class CEBFAnyAsyncTaskCompletedEventConsumer;
 
 class CEBFAsyncTaskProcessor : public IEBFAsyncTaskProcessor {
 public:
-    CEBFAsyncTaskProcessor(IEBFramework& aEBF);
+    CEBFAsyncTaskProcessor(CEBFramework& aEBF);
     virtual ~CEBFAsyncTaskProcessor();
 
     EEBFResult Init() override;
