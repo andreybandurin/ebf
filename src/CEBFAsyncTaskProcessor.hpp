@@ -43,10 +43,10 @@ public:
 
     void ReduceThreadPool();
     void RunPendingTask();
+    void EnqueueNextTask();
 
 protected:
-    template <typename E>
-    void notifyAsyncTaskEvent(const E& aEvent);
+    void enqueueNextTask();
 
 protected:
     const uint32_t mMaxThreadCount = 4;

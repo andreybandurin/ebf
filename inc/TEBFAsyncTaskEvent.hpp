@@ -139,6 +139,8 @@ protected:
         : TEBFAsyncTaskDataEvent<DATA>(#EVENT, aName, aResult, aData,          \
                                        aConsumer) {}
 
+EBF_DECLARE_ASYNC_TASK_EVENT(CEBFAsyncTaskPendingEvent,
+                             IEBFAsyncTaskPendingEventConsumer)
 EBF_DECLARE_ASYNC_TASK_EVENT(CEBFAsyncTaskStartedEvent,
                              IEBFAsyncTaskStartedEventConsumer)
 EBF_DECLARE_ASYNC_TASK_EVENT(CEBFAsyncTaskCompletedEvent,

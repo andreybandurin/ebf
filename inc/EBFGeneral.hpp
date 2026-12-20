@@ -72,7 +72,7 @@ enum EEBFLogChannel : uint32_t {
 enum EEBFTaskPriority {
     EEBFTaskPriImmediately = 0,
     EEBFTaskPriHigh,
-    EEBFTaskPriMedium,
+    EEBFTaskPriNormal,
     EEBFTaskPriLow,
     EEBFTaskPriIfPossible,
     EEBFTaskPriMax

@@ -83,6 +83,7 @@ public:
         const std::chrono::steady_clock::time_point& aEndTime);
 
     // Async Task Processor notifications handling
+    void NotifyAsyncTaskPending(const std::string& aName, EEBFResult aResult);
     void NotifyAsyncTaskStarted(const std::string& aName, EEBFResult aResult);
     void NotifyAsyncTaskCompleted(const std::string& aName,
                                   const IEBFAsyncTaskEvent& aCompletedEvent);

@@ -53,7 +53,7 @@ const char* StrEEBFResult[] = {"EEBFResOk",
                                "EEBFResUnknown",
                                "EEBFResMax"};
 const char* StrEEBFTaskPriority[] = {
-    "EEBFTaskPriImmediately", "EEBFTaskPriHigh",       "EEBFTaskPriMedium",
+    "EEBFTaskPriImmediately", "EEBFTaskPriHigh",       "EEBFTaskPriNormal",
     "EEBFTaskPriLow",         "EEBFTaskPriIfPossible", "EEBFTaskPriMax"};
 const char* CEBFramework::StrEFWState[] = {
     "EFWStateNotInitialized", "EFWStateIdle",   "EFWStateRunnng",

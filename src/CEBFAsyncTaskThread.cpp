@@ -30,7 +30,6 @@ using namespace std;
 const char* CEBFAsyncTaskThread::StrEATState[] = {
     "EATStateEmpty", "EATStatePending", "EATStateRunning", "EATStateActive",
     "EATStateMax"};
-const std::string CEBFAsyncTaskThread::mEmptyString("");
 
 CEBFAsyncTaskThread::CEBFAsyncTaskThread(IEBFramework& aEBF)
     : mEBF(aEBF)
@@ -73,8 +72,11 @@ EEBFResult CEBFAsyncTaskThread::Set(
             ret = EEBFResAlreadyExists;
         } else {
             mTask = aTask;
+            mName = aTask->Name();
             mState = EATStatePending;
-            EBF_LOG_DEBUG("Set new task %s", mTask->Name().c_str());
+            dynamic_cast<CEBFramework&>(mEBF).NotifyAsyncTaskPending(Name(),
+                                                                     ret);
+            EBF_LOG_DEBUG("Set new task %s", Name().c_str());
         }
     }
 
@@ -90,29 +92,11 @@ EEBFResult CEBFAsyncTaskThread::Exec() {
         ret = EEBFResInvalidState;
     } else {
         mState = EATStateRunning;
-        EBF_LOG_DEBUG("Set new task %s", mTask->Name().c_str());
+        EBF_LOG_DEBUG("Set new task %s", Name().c_str());
         notify();
     }
 
     return ret;
-}
-
-const string& CEBFAsyncTaskThread::Name() const {
-    const string* ret = &mEmptyString;
-
-    if (mState != EATStateEmpty) {
-        lock_guard<mutex> lock(mTaskMtx);
-        (void)lock;
-
-        if (!mTask) {
-            EBF_LOG_ERROR("Task state is %s, but mTask is empty!",
-                          StrEATState[(int)mState]);
-        } else {
-            ret = &mTask->Name();
-        }
-    }
-
-    return *ret;
 }
 
 void CEBFAsyncTaskThread::exec() {
@@ -149,6 +133,7 @@ void CEBFAsyncTaskThread::exec() {
                 Name(), *mTask->GetResult(res));
 
             mTask.reset();
+            mName = "";
             mState = EATStateEmpty;
         } else {
             EBF_LOG_ERROR("Cannot run task %s, wrong state: %s!",

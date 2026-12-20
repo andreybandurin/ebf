@@ -62,7 +62,7 @@ public:
     virtual EEBFResult Exec();
 
     EATState State() const { return mState; }
-    const std::string& Name() const;
+    const std::string& Name() const { return mName; }
 
 protected:
     /* Thread function */
@@ -72,10 +72,12 @@ protected:
     /* Exit the thread */
     void exit();
 
+public:
+    static const char* StrEATState[];
+
 protected:
     IEBFramework& mEBF;
     std::atomic<EATState> mState;
-    static const char* StrEATState[];
 
     std::thread mThread;
     std::shared_ptr<IEBFAsyncTask> mTask;
@@ -84,7 +86,7 @@ protected:
     bool mTaskReady = false;
 
     std::atomic_bool mExit;
-    static const std::string mEmptyString;
+    std::string mName = "";
 };
 
 class CEBFAsyncTaskPool {

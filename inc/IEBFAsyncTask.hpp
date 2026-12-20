@@ -54,7 +54,7 @@ public:
     EEBFTaskPriority Priority() const { return mPriority; }
 
 protected:
-    const EEBFTaskPriority mPriority = EEBFTaskPriIfPossible;
+    const EEBFTaskPriority mPriority = EEBFTaskPriNormal;
     const uint32_t mWatchdogTimeoutMs = EBF_NO_WATCHDOG;
 };
 
