@@ -29,14 +29,13 @@
 
 #include "EBFGeneral.hpp"
 
-class IEBFramework;
 class CEBFramework;
 class IEBFAsyncTask;
 class CEBFAsyncTaskProcessor;
 
 class CEBFAsyncTaskThread {
 public:
-    CEBFAsyncTaskThread(IEBFramework& aEBF);
+    CEBFAsyncTaskThread(CEBFramework& aEBF);
     virtual ~CEBFAsyncTaskThread();
 
     CEBFAsyncTaskThread(const CEBFAsyncTaskThread&) = delete;
@@ -81,7 +80,7 @@ public:
     static const char* StrEATState[];
 
 protected:
-    IEBFramework& mEBF;
+    CEBFramework& mEBF;
     std::atomic<EATState> mState;
 
     std::shared_ptr<IEBFAsyncTask> mTask;
