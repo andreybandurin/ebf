@@ -521,35 +521,35 @@ on the thread calling `Run()`, not on the timer manager's worker thread.
 
 ## Asynchronous tasks
 
-The asynchronous task API is declared in `IEBFAsyncTask.hpp` and
-`TEBFAsyncTaskEvent.hpp`. It allows an application to submit work to the
-framework without executing the task body on the event-loop thread.
+Headers: `IEBFAsyncTask.hpp`, `IEBFAsyncTaskEvent.hpp`, and
+`TEBFAsyncTaskEvent.hpp`.
 
-### Defining and submitting a task
+An asynchronous task implements `IEBFAsyncTask::Exec()` and `Clone()`.
+Submit it with `IEBFramework::ExecAsyncTask()`. The framework clones the task
+and schedules it on a worker thread; the task body therefore does not block the
+event-loop thread.
 
-Derive a task from `IEBFAsyncTask` and implement `Exec()` and `Clone()`.
-The framework clones the submitted task, so the task type must provide a
-working copy operation through `Clone()`.
+### Complete example
 
-```cpp
-class CExampleTask : public IEBFAsyncTask {
-public:
-    CExampleTask()
-        : IEBFAsyncTask("example", EEBFTaskPriNormal, EBF_NO_WATCHDOG) {}
+Build and run the `asyn-task` example from the `example/asyn-task/main.cpp`
+source. It demonstrates two task/result patterns in one program:
 
-    EEBFResult Exec(IEBFramework& aFramework) override {
-        // Perform the work. This runs on an async-task worker thread.
-        return EEBFResOk;
-    }
+1. **Basic completion:** `CBasicAsyncTask::Exec()` logs a message, sleeps
+   with `std::this_thread::sleep_for()`, and returns `EEBFResOk`. The default
+   `IEBFAsyncTask::GetResult()` creates a `CEBFAsyncTaskCompletedEvent`.
+2. **Completion with custom data:** `CDataAsyncTask` performs the same kind
+   of delayed work and overrides `GetResult()`. It returns
+   `CDataCompletedEvent`, derived from `CEBFAsyncTaskCompletedEvent`, carrying
+   a `std::string` and a `uint32_t`. Its `Clone()` override preserves the
+   derived event type when the framework queues the event.
 
-    std::shared_ptr<IEBFAsyncTask> Clone() const override {
-        return std::make_shared<CExampleTask>(*this);
-    }
-};
+The example registers task-name-filtered completion consumers before
+submitting either task. The callbacks run on the framework event-loop thread,
+inspect the result, and request framework exit after both completions have
+been delivered. This keeps the example self-contained and demonstrates that
+the task's worker-thread execution and event-loop callbacks are separate.
 
-// Submit through the framework:
-const EEBFResult result = framework->ExecAsyncTask(CExampleTask());
-```
+### Task interface
 
 The public submission method is:
 
@@ -557,14 +557,20 @@ The public submission method is:
 EEBFResult IEBFramework::ExecAsyncTask(const IEBFAsyncTask& aTask);
 ```
 
-The framework clones the task before passing it to the internal processor.
-The task name is used as its identity by the current processor, so avoid
-submitting another task with a name that is already pending or active.
+A task implementation must provide:
 
-### Priority and execution results
+```cpp
+EEBFResult Exec(IEBFramework& aFramework) override;
+std::shared_ptr<IEBFAsyncTask> Clone() const override;
+```
 
-Tasks carry an `EEBFTaskPriority` value. The available priorities, from
-highest to lowest, are:
+Tasks also have a name, priority, and watchdog timeout. The task name is used
+to match active/pending tasks and to route task events to consumers; use
+distinct names for concurrently outstanding tasks.
+
+### Priority and submission results
+
+The priorities, from highest to lowest, are:
 
 - `EEBFTaskPriImmediately`
 - `EEBFTaskPriHigh`
@@ -573,40 +579,36 @@ highest to lowest, are:
 - `EEBFTaskPriIfPossible`
 
 The processor queues tasks by priority and uses worker threads to execute
-them. The current implementation caps the worker pool and may leave tasks
-pending when no worker is available. The `IfPossible` priority is intended
-for work that may be discarded when capacity is unavailable.
+them. Submission results describe scheduling, not task completion:
+`EEBFResOk` means the task was enqueued, `EEBFResPending` means it remains
+in the pending queue, and `EEBFResBusy` may mean a low-priority
+`IfPossible` task was discarded because capacity was unavailable.
+`EEBFResAlreadyExists` indicates a task with the same name is already
+pending or active. Completion is reported separately through events.
 
-Submission can return `EEBFResOk`, `EEBFResPending`, `EEBFResBusy`,
-`EEBFResAlreadyExists`, or another framework result depending on the
-processor state and scheduling outcome. Treat the result as the submission
-status; completion is reported separately through events.
+### Lifecycle and custom completion events
 
-### Task lifecycle events
-
-The async-task event API provides notifications for pending, started, and
-completed states. The concrete event types are:
+The built-in lifecycle event types are:
 
 - `CEBFAsyncTaskPendingEvent`
 - `CEBFAsyncTaskStartedEvent`
 - `CEBFAsyncTaskCompletedEvent`
 
-Each event has a corresponding typed consumer interface declared in
-`TEBFAsyncTaskEvent.hpp`. Subscribe consumers with the normal framework
-consumer-registration API. Completion events carry the task's result; task
-implementations may override `GetResult()` to return a specialized completion
-event.
+Each has a corresponding typed consumer interface in
+`TEBFAsyncTaskEvent.hpp`. Consumers can be constructed with a task name to
+receive events for that task, or an empty name to receive events for all tasks.
 
-Task bodies execute on worker threads, while the lifecycle notifications are
-sent through the framework event queue and handled by the event-loop thread.
-Keep task implementations thread-safe when they access shared application
-state. The framework object passed to `Exec()` is the same framework instance
-used to submit the task.
+Override `GetResult(EEBFResult)` to return a specialized event derived from
+`CEBFAsyncTaskCompletedEvent`. If the event adds fields, override
+`Clone()` in the derived event so the queued clone retains those fields and
+the dynamic type. A completion consumer receives the base
+`CEBFAsyncTaskCompletedEvent&`; it can safely downcast to the custom event
+type when it needs the additional payload.
 
-**Implementation note:** thread-pool reduction is not implemented yet
-(`ReduceThreadPool()` is currently empty). Do not rely on idle workers being
-automatically retired.
-
+Task bodies execute on worker threads. Lifecycle event consumers execute on
+the event-loop thread. Protect shared application state accessed by both.
+Thread-pool reduction is not implemented yet (`ReduceThreadPool()` is empty),
+so idle workers are not automatically retired.
 ## Logging API
 
 Header: `IEBFLogger.hpp`
