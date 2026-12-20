@@ -34,8 +34,8 @@ const char* CEBFAsyncTaskThread::StrEATState[] = {
 CEBFAsyncTaskThread::CEBFAsyncTaskThread(IEBFramework& aEBF)
     : mEBF(aEBF)
     , mState(EATStateEmpty)
-    , mThread([this] { exec(); })
-    , mExit(false) {
+    , mExit(false)
+    , mThread([this] { exec(); }) {
     static_assert(
         sizeof(StrEATState) / sizeof(StrEATState[0]) == EATStateMax + 1,
         "StrEATState & EEATState size mismatch");
@@ -125,16 +125,21 @@ void CEBFAsyncTaskThread::exec() {
             mState = EATStateActive;
             dynamic_cast<CEBFramework&>(mEBF).NotifyAsyncTaskStarted(Name(),
                                                                      EEBFResOk);
+            shared_ptr<IEBFAsyncTaskEvent> resEvent;
+
             try {
                 res = mTask->Exec(mEBF);
+                resEvent = mTask->GetResult(res);
             } catch (...) {
                 res = EEBFResUnknown;
+                resEvent =
+                    make_shared<CEBFAsyncTaskCompletedEvent>(Name(), res);
             }
 
             EBF_LOG_INFO("Task %s completed, result: %s", Name().c_str(),
                          StrEEBFResult[(int)res]);
             dynamic_cast<CEBFramework&>(mEBF).NotifyAsyncTaskCompleted(
-                Name(), *mTask->GetResult(res));
+                Name(), *resEvent);
 
             mTask.reset();
             mName = "";

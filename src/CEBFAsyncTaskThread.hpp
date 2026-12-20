@@ -62,7 +62,12 @@ public:
     virtual EEBFResult Exec();
 
     EATState State() const { return mState; }
-    const std::string& Name() const { return mName; }
+    const std::string Name() const {
+        std::lock_guard<std::mutex> lock(mTaskMtx);
+        (void)lock;
+
+        return mName;
+    }
 
 protected:
     /* Thread function */
@@ -79,7 +84,6 @@ protected:
     IEBFramework& mEBF;
     std::atomic<EATState> mState;
 
-    std::thread mThread;
     std::shared_ptr<IEBFAsyncTask> mTask;
     mutable std::mutex mTaskMtx;
     std::condition_variable mTaskCnd;
@@ -87,6 +91,8 @@ protected:
 
     std::atomic_bool mExit;
     std::string mName = "";
+
+    std::thread mThread;
 };
 
 class CEBFAsyncTaskPool {

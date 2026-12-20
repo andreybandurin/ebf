@@ -49,7 +49,7 @@ protected:
     void enqueueNextTask();
 
 protected:
-    const uint32_t mHWCoreCount = 4;
+    const uint32_t mHWCoreCount;
     const uint32_t mMaxThreadsCount;
     std::list<std::shared_ptr<IEBFAsyncTask>> mPendingAsyncTask;
     std::list<std::shared_ptr<CEBFAsyncTaskThread>> mActiveAsyncTask;

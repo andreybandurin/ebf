@@ -31,6 +31,7 @@ using namespace std;
 #define THREAD_POOL_TIMER_NAME "_EBF:ThreadPool"
 #define THREAD_POOL_TIMEOUT_MS 3600000
 #define THREAD_POOL_ABSOLUTE_MAX_SIZE 10
+#define THREAD_POOL_MAX_SIZE 4
 
 class CEBFThreadPoolTimerExpiredEventConsumer
     : public IEBFTimerExpiredEventConsumer {
@@ -106,9 +107,11 @@ shared_ptr<IEBFAsyncTaskEvent> IEBFAsyncTask::GetResult(
 
 CEBFAsyncTaskProcessor::CEBFAsyncTaskProcessor(IEBFramework& aEBF)
     : IEBFAsyncTaskProcessor(aEBF)
+    , mHWCoreCount(thread::hardware_concurrency())
     , mMaxThreadsCount((mHWCoreCount >= THREAD_POOL_ABSOLUTE_MAX_SIZE)
                            ? THREAD_POOL_ABSOLUTE_MAX_SIZE
-                           : mHWCoreCount)
+                       : (mHWCoreCount > 0) ? mHWCoreCount
+                                            : THREAD_POOL_MAX_SIZE)
     , mThreadPoolTimerExpiredEventConsumer(
           new CEBFThreadPoolTimerExpiredEventConsumer(aEBF, *this))
     , mAsyncTaskCompletedEventConsumer(
@@ -148,7 +151,8 @@ EEBFResult CEBFAsyncTaskProcessor::ExecAsyncTask(
         auto it = mPendingAsyncTask.begin();
 
         // Insert task according to its priority
-        while ((int)(*it)->Priority() <= (int)aTask->Priority()) {
+        while (it != mPendingAsyncTask.end() &&
+               (int)(*it)->Priority() <= (int)aTask->Priority()) {
             ++it;
         }
         mPendingAsyncTask.insert(it, aTask);
@@ -167,7 +171,7 @@ EEBFResult CEBFAsyncTaskProcessor::ExecAsyncTask(
             if (find_if(mPendingAsyncTask.cbegin(), mPendingAsyncTask.cend(),
                         [&](const std::shared_ptr<IEBFAsyncTask>& aItem) {
                             return *aItem == *aTask;
-                        }) != mPendingAsyncTask.cend()) {
+                        }) == mPendingAsyncTask.cend()) {
                 // Task was removed as low priority
                 ret = EEBFResBusy;
             } else {
@@ -221,6 +225,7 @@ void CEBFAsyncTaskProcessor::enqueueNextTask() {
                     EBF_LOG_DEBUG("%s async task is now enqueued to run",
                                   task->Name().c_str());
                     mPendingAsyncTask.pop_front();
+                    break;
                 }
             }
         }
