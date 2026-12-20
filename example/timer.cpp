@@ -3,8 +3,8 @@
 #include <thread>
 
 #include "IEBFLogger.hpp"
-#include "IEBFTimerEvent.hpp"
 #include "IEBFramework.hpp"
+#include "TEBFTimerEvent.hpp"
 
 #if defined(_WIN32) || defined(_WIN64)
 #pragma comment(lib, "winmm.lib")
@@ -34,10 +34,10 @@ using namespace chrono;
  * Classes names don't obey to any restriction and are up to the user
  */
 
-class CTimerStartedConsumer : public CEBFTimerStartedEventConsumer {
+class CTimerStartedConsumer : public IEBFTimerStartedEventConsumer {
 public:
     CTimerStartedConsumer(IEBFramework& aEBF, const std::string& aName)
-        : CEBFTimerStartedEventConsumer(aName), mEBF(aEBF) {
+        : IEBFTimerStartedEventConsumer(aName), mEBF(aEBF) {
         mEBF.SubscribeConsumer(this);
     }
     virtual ~CTimerStartedConsumer() { mEBF.UnsubscribeConsumer(this); }
@@ -51,10 +51,10 @@ protected:
     IEBFramework& mEBF;
 };
 
-class CTimerExpiredConsumer : public CEBFTimerExpiredEventConsumer {
+class CTimerExpiredConsumer : public IEBFTimerExpiredEventConsumer {
 public:
     CTimerExpiredConsumer(IEBFramework& aEBF, const std::string& aName)
-        : CEBFTimerExpiredEventConsumer(aName), mEBF(aEBF) {
+        : IEBFTimerExpiredEventConsumer(aName), mEBF(aEBF) {
         mEBF.SubscribeConsumer(this);
     }
     virtual ~CTimerExpiredConsumer() { mEBF.UnsubscribeConsumer(this); }

@@ -53,13 +53,9 @@ typedef HANDLE native_handle_type;
 class CEBFramework;
 class CEBFWatchdog;
 class CEBFServiceEvent;
-class IEBFTimerExpiredEvent;
-
-EBF_DECLARE_TIMER_EXPIRED_EVENT(CEBFWDTimerExpiredEvent,
-                                CEBFWDTimerExpiredEventConsumer)
 
 #ifndef EBF_CALL_WATCHDOG_DIRECTLY
-class CEBFWatcher : public CEBFWDTimerExpiredEventConsumer {
+class CEBFWatcher : public IEBFTimerExpiredEventConsumer {
 #else
 class CEBFWatcher {
 #endif
@@ -77,7 +73,7 @@ public:
     bool operator==(const std::native_handle_type& aHandler) const {
         return mWatchedThread == aHandler;
     }
-    bool operator==(const IEBFTimerExpiredEvent& aEvent) const {
+    bool operator==(const CEBFTimerExpiredEvent& aEvent) const {
         return operator==(aEvent.Name());
     }
     const std::string& Name() const { return mName; }
@@ -88,9 +84,9 @@ public:
     void AbortWatchedThread();
 
 #ifdef EBF_CALL_WATCHDOG_DIRECTLY
-    void HandleEvent(const CEBFWDTimerExpiredEvent& aEvent);
+    void HandleEvent(const CEBFTimerExpiredEvent& aEvent);
 #else
-    void HandleEvent(const CEBFWDTimerExpiredEvent& aEvent) override;
+    void HandleEvent(const CEBFTimerExpiredEvent& aEvent) override;
 #endif
 
     /* Platform-dependent */

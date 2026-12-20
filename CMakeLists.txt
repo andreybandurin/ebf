@@ -4,7 +4,7 @@ project(ebf)
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -pthread -std=c++0x")
 set(CMAKE_BUILD_TYPE "DEBUG")
 
-if(NOT DISABLE_EBF_LOGGING)
+if(NOT DEFINED DISABLE_EBF_LOGGING)
   set(DISABLE_EBF_LOGGING TRUE)
 endif()
 if(NOT DEFINED ENABLE_EBF_CALL_WATCHDOG_DIRECTLY)
@@ -25,17 +25,17 @@ set(EBF_INCLUDES inc)
 file(GLOB EBF_INCLUDE_FILES "inc/*.h*" "src/*.h*" "inc/sm/*.h*")
 
 set(EBF_SOURCE_FILES
+    src/CEBFAsyncTaskProcessor.cpp
+    src/CEBFAsyncTaskThread.cpp
     src/CEBFEventProcessor.cpp
     src/CEBFramework.cpp
     src/CEBFLogChannel.cpp
     src/CEBFLogger.cpp
     src/CEBFServiceEvent.cpp
+    src/CEBFTimer.cpp
     src/CEBFTimerMgr.cpp
     src/CEBFWatchdog.cpp
-    src/CEBFTimer.cpp
-    src/TEBFTimerEvent.cpp
-    README.md
-)
+    README.md)
 
 if(DISABLE_EBF_LOGGING)
   add_definitions(-DDISABLE_EBF_LOGGING)

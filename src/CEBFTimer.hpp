@@ -51,6 +51,17 @@ public:
         return mRepeat > 0 || EBF_TIMER_REPEAT_INFINITY == mRepeat;
     }
 
+    EEBFResult Restart(uint32_t aTimeoutMs, int32_t aRepeat) {
+        EEBFResult ret = EEBFResOk;
+
+        mTimeoutMs = aTimeoutMs;
+        mRepeat = aRepeat;
+        mEndTime = std::chrono::steady_clock::now() +
+                   std::chrono::milliseconds(aTimeoutMs);
+
+        return ret;
+    }
+
     const std::string& Name() const { return mName; }
     uint32_t Timeout() const { return mTimeoutMs; }
     int32_t Repeat() const { return mRepeat; }

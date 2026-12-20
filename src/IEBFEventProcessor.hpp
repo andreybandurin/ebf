@@ -1,5 +1,5 @@
 /******************************************************************************
- * IEBFEventProcessor.hpp - Event processing interface class
+ * IEBFEventProcessor.hpp - EBF Event processing interface class
  * Copyright (C) 2026 Andrey Bandurin <Andrey.Bandurin@gmail.com>
  *
  * This program is free software: you can redistribute it and/or modify
@@ -23,13 +23,14 @@
 
 #include "EBFGeneral.hpp"
 
+class IEBFramework;
 class IEBFEvent;
 class IEBFEventConsumer;
 class IEBFTimerEventConsumer;
 
 class IEBFEventProcessor {
 public:
-    IEBFEventProcessor() {}
+    IEBFEventProcessor(IEBFramework& aEBF) : mEBF(aEBF) {}
     IEBFEventProcessor(const IEBFEventProcessor&) = delete;
     IEBFEventProcessor(IEBFEventProcessor&&) = delete;
     virtual ~IEBFEventProcessor() = default;
@@ -46,6 +47,9 @@ public:
     virtual EEBFResult UnsubscribeConsumer(IEBFEventConsumer*) = 0;
 
     virtual void SendEvent(const IEBFEvent& aEvent) = 0;
+
+protected:
+    IEBFramework& mEBF;
 };
 
 #endif /* IEBFEVENTPROCESSOR_H */
