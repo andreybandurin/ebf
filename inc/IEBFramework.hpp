@@ -98,10 +98,6 @@ public:
      * Async Tasks
      */
     virtual EEBFResult ExecAsyncTask(const IEBFAsyncTask& aTask) = 0;
-    virtual EEBFResult PauseAsyncTask(const char* aName) = 0;
-    virtual EEBFResult ResumeAsyncTask(const char* aName) = 0;
-    virtual EEBFResult AbortAsyncTask(const char* aName) = 0;
-    virtual EEBFResult ExitAsyncTask(const char* aName) = 0;
 
 protected:
     virtual EEBFResult init() = 0;

@@ -48,6 +48,8 @@ public:
     bool operator==(const std::string& aName) const { return Name() == aName; }
 
     EEBFResult Exec(IEBFramework& aEBF) override = 0;
+    virtual std::shared_ptr<IEBFAsyncTask> Clone() const = 0;
+
     virtual std::shared_ptr<IEBFAsyncTaskEvent> GetResult(
         EEBFResult aResult) const;
 

@@ -26,6 +26,8 @@
 #include "CEBFTimerMgr.hpp"
 #include "CEBFWatchdog.hpp"
 #include "CEBFramework.hpp"
+#include "IEBFAsyncTask.hpp"
+#include "TEBFAsyncTaskEvent.hpp"
 
 using namespace std;
 using namespace chrono;
@@ -463,29 +465,14 @@ EEBFResult CEBFramework::StopTimer(const char* aName) {
 EEBFResult CEBFramework::ExecAsyncTask(const IEBFAsyncTask& aTask) {
     EEBFResult ret = EEBFResOk;
 
-    return ret;
-}
-
-EEBFResult CEBFramework::PauseAsyncTask(const char* aName) {
-    EEBFResult ret = EEBFResOk;
-
-    return ret;
-}
-
-EEBFResult CEBFramework::ResumeAsyncTask(const char* aName) {
-    EEBFResult ret = EEBFResOk;
-
-    return ret;
-}
-
-EEBFResult CEBFramework::AbortAsyncTask(const char* aName) {
-    EEBFResult ret = EEBFResOk;
-
-    return ret;
-}
-
-EEBFResult CEBFramework::ExitAsyncTask(const char* aName) {
-    EEBFResult ret = EEBFResOk;
+    if (EFWStateNotInitialized == mState) {
+        if (mLogger) {
+            EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
+        }
+        ret = EEBFResInvalidState;
+    } else {
+        ret = mAsyncTaskProcessor->ExecAsyncTask(aTask.Clone());
+    }
 
     return ret;
 }
@@ -522,6 +509,39 @@ void CEBFramework::NotifyTimerExpired(
         SendEvent(CEBFWDTimerExpiredEvent(aName, systemEnd));
 #endif
         SendEvent(CEBFTimerExpiredEvent(aName, systemEnd));
+    }
+}
+
+void CEBFramework::NotifyAsyncTaskPending(const std::string& aName,
+                                          EEBFResult aResult) {
+    if (EFWStateNotInitialized == mState) {
+        if (mLogger) {
+            EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
+        }
+    } else {
+        SendEvent(CEBFAsyncTaskPendingEvent(aName, aResult));
+    }
+}
+
+void CEBFramework::NotifyAsyncTaskStarted(const std::string& aName,
+                                          EEBFResult aResult) {
+    if (EFWStateNotInitialized == mState) {
+        if (mLogger) {
+            EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
+        }
+    } else {
+        SendEvent(CEBFAsyncTaskStartedEvent(aName, aResult));
+    }
+}
+
+void CEBFramework::NotifyAsyncTaskCompleted(
+    const std::string&, const IEBFAsyncTaskEvent& aCompletedEvent) {
+    if (EFWStateNotInitialized == mState) {
+        if (mLogger) {
+            EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
+        }
+    } else {
+        SendEvent(aCompletedEvent);
     }
 }
 

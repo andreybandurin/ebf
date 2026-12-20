@@ -56,6 +56,8 @@ public:
 
         mTimeoutMs = aTimeoutMs;
         mRepeat = aRepeat;
+        mEndTime = std::chrono::steady_clock::now() +
+                   std::chrono::milliseconds(aTimeoutMs);
 
         return ret;
     }

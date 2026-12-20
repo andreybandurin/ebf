@@ -69,10 +69,6 @@ public:
     EEBFResult StopTimer(const char* aName) override;
 
     EEBFResult ExecAsyncTask(const IEBFAsyncTask& aTask) override;
-    EEBFResult PauseAsyncTask(const char* aName) override;
-    EEBFResult ResumeAsyncTask(const char* aName) override;
-    EEBFResult AbortAsyncTask(const char* aName) override;
-    EEBFResult ExitAsyncTask(const char* aName) override;
 
     // Timer Manager notifications handling
     void NotifyTimerStarted(

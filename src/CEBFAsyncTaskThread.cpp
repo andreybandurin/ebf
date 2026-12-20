@@ -125,7 +125,11 @@ void CEBFAsyncTaskThread::exec() {
             mState = EATStateActive;
             dynamic_cast<CEBFramework&>(mEBF).NotifyAsyncTaskStarted(Name(),
                                                                      EEBFResOk);
-            res = mTask->Exec(mEBF);
+            try {
+                res = mTask->Exec(mEBF);
+            } catch (...) {
+                res = EEBFResUnknown;
+            }
 
             EBF_LOG_INFO("Task %s completed, result: %s", Name().c_str(),
                          StrEEBFResult[(int)res]);

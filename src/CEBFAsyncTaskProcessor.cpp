@@ -29,7 +29,8 @@
 using namespace std;
 
 #define THREAD_POOL_TIMER_NAME "_EBF:ThreadPool"
-#define THREAD_POOLTIMEOUT_MS 3600000
+#define THREAD_POOL_TIMEOUT_MS 3600000
+#define THREAD_POOL_ABSOLUTE_MAX_SIZE 10
 
 class CEBFThreadPoolTimerExpiredEventConsumer
     : public IEBFTimerExpiredEventConsumer {
@@ -45,7 +46,6 @@ public:
         EBF_LOG_DEBUG_NA(
             "Thread pool timout expired, try to reduce thread pool size");
         mParent.ReduceThreadPool();
-        mEBF.SubscribeConsumer(this);
     }
 
 protected:
@@ -99,8 +99,16 @@ protected:
     CEBFAsyncTaskProcessor& mParent;
 };
 
+shared_ptr<IEBFAsyncTaskEvent> IEBFAsyncTask::GetResult(
+    EEBFResult aResult) const {
+    return make_shared<CEBFAsyncTaskCompletedEvent>(Name(), aResult);
+}
+
 CEBFAsyncTaskProcessor::CEBFAsyncTaskProcessor(IEBFramework& aEBF)
     : IEBFAsyncTaskProcessor(aEBF)
+    , mMaxThreadsCount((mHWCoreCount >= THREAD_POOL_ABSOLUTE_MAX_SIZE)
+                           ? THREAD_POOL_ABSOLUTE_MAX_SIZE
+                           : mHWCoreCount)
     , mThreadPoolTimerExpiredEventConsumer(
           new CEBFThreadPoolTimerExpiredEventConsumer(aEBF, *this))
     , mAsyncTaskCompletedEventConsumer(
@@ -137,7 +145,14 @@ EEBFResult CEBFAsyncTaskProcessor::ExecAsyncTask(
         ret = EEBFResAlreadyExists;
         EBF_LOG_WARNING("%s async task already exists!", aTask->Name().c_str());
     } else {
-        mPendingAsyncTask.emplace_back(aTask);
+        auto it = mPendingAsyncTask.begin();
+
+        // Insert task according to its priority
+        while ((int)(*it)->Priority() <= (int)aTask->Priority()) {
+            ++it;
+        }
+        mPendingAsyncTask.insert(it, aTask);
+
         EBF_LOG_DEBUG("%s async task is now pending to run",
                       aTask->Name().c_str());
 
@@ -213,8 +228,9 @@ void CEBFAsyncTaskProcessor::enqueueNextTask() {
         if (!enqueued) {
             // Add Immediately priority task anyway
             // also add in case thread pool is extendable
-            if (task->Priority() == EEBFTaskPriImmediately ||
-                mActiveAsyncTask.size() < mMaxThreadCount) {
+            if ((task->Priority() == EEBFTaskPriImmediately &&
+                 mActiveAsyncTask.size() < THREAD_POOL_ABSOLUTE_MAX_SIZE) ||
+                mActiveAsyncTask.size() < mMaxThreadsCount) {
                 mActiveAsyncTask.emplace_back(new CEBFAsyncTaskThread(mEBF));
                 enqueued = EEBFResOk == mActiveAsyncTask.back()->Set(task);
                 EBF_LOG_DEBUG("%s async task is now enqueued to run",
