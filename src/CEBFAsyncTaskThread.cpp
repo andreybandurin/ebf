@@ -31,7 +31,7 @@ const char* CEBFAsyncTaskThread::StrEATState[] = {
     "EATStateEmpty", "EATStatePending", "EATStateRunning", "EATStateActive",
     "EATStateMax"};
 
-CEBFAsyncTaskThread::CEBFAsyncTaskThread(IEBFramework& aEBF)
+CEBFAsyncTaskThread::CEBFAsyncTaskThread(CEBFramework& aEBF)
     : mEBF(aEBF)
     , mState(EATStateEmpty)
     , mExit(false)
@@ -74,7 +74,7 @@ EEBFResult CEBFAsyncTaskThread::Set(
             mTask = aTask;
             mName = aTask->Name();
             mState = EATStatePending;
-            dynamic_cast<CEBFramework&>(mEBF).NotifyAsyncTaskPending(Name(),
+            mEBF.NotifyAsyncTaskPending(Name(),
                                                                      ret);
             EBF_LOG_DEBUG("Set new task %s", Name().c_str());
         }
@@ -123,7 +123,7 @@ void CEBFAsyncTaskThread::exec() {
 
             EBF_LOG_INFO("Run task %s...", Name().c_str());
             mState = EATStateActive;
-            dynamic_cast<CEBFramework&>(mEBF).NotifyAsyncTaskStarted(Name(),
+            mEBF.NotifyAsyncTaskStarted(Name(),
                                                                      EEBFResOk);
             shared_ptr<IEBFAsyncTaskEvent> resEvent;
 
@@ -138,7 +138,7 @@ void CEBFAsyncTaskThread::exec() {
 
             EBF_LOG_INFO("Task %s completed, result: %s", Name().c_str(),
                          StrEEBFResult[(int)res]);
-            dynamic_cast<CEBFramework&>(mEBF).NotifyAsyncTaskCompleted(
+            mEBF.NotifyAsyncTaskCompleted(
                 Name(), *resEvent);
 
             mTask.reset();
