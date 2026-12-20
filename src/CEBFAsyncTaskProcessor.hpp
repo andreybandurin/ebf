@@ -28,12 +28,13 @@
 #include "IEBFAsyncTaskProcessor.hpp"
 
 class CEBFAsyncTaskThread;
+class CEBFramework;
 class CEBFThreadPoolTimerExpiredEventConsumer;
 class CEBFAnyAsyncTaskCompletedEventConsumer;
 
 class CEBFAsyncTaskProcessor : public IEBFAsyncTaskProcessor {
 public:
-    CEBFAsyncTaskProcessor(IEBFramework& aEBF);
+    CEBFAsyncTaskProcessor(CEBFramework& aEBF);
     virtual ~CEBFAsyncTaskProcessor();
 
     EEBFResult Init() override;
@@ -53,6 +54,7 @@ protected:
     const uint32_t mMaxThreadsCount;
     std::list<std::shared_ptr<IEBFAsyncTask>> mPendingAsyncTask;
     std::list<std::shared_ptr<CEBFAsyncTaskThread>> mActiveAsyncTask;
+    CEBFramework& mFramework;
     mutable std::mutex mAsyncTaskMtx;
 
     std::unique_ptr<CEBFThreadPoolTimerExpiredEventConsumer>
