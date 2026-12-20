@@ -531,8 +531,7 @@ event-loop thread.
 
 ### Complete example
 
-Build and run the `asyn-task` example from the `example/asyn-task/main.cpp`
-source. It demonstrates two task/result patterns in one program:
+Build and run the `async-task` example from `example/async-task.cpp`. It demonstrates two task/result patterns in one program:
 
 1. **Basic completion:** `CBasicAsyncTask::Exec()` logs a message, sleeps
    with `std::this_thread::sleep_for()`, and returns `EEBFResOk`. The default
