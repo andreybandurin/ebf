@@ -591,6 +591,22 @@ in the pending queue, and `EEBFResBusy` may mean a low-priority
 `EEBFResAlreadyExists` indicates a task with the same name is already
 pending or active. Completion is reported separately through events.
 
+A task can fail to start after it has been accepted for scheduling. For
+example, the processor may fail to create a worker thread, or a worker may
+reject the task when it is assigned. In these cases the processor removes the
+task from the pending queue and sends a `CEBFAsyncTaskCompletedEvent` with
+the corresponding error result (`EEBFResUnknown` if worker-thread creation
+failed, or the result returned by the worker if task assignment failed).
+The task does not receive a `CEBFAsyncTaskStartedEvent`, because its
+`Exec()` method was never called.
+
+A task discarded because its priority is `EEBFTaskPriIfPossible` and no
+worker capacity is available also receives a
+`CEBFAsyncTaskCompletedEvent`, with `EEBFResLowPriority`. Thus, a
+`Completed` event is the terminal notification for an accepted task even
+when execution never started; consumers must not assume that every
+`Completed` event is preceded by a `Started` event.
+
 ### Lifecycle and custom completion events
 
 The built-in lifecycle event types are:
@@ -612,8 +628,8 @@ type when it needs the additional payload.
 
 Task bodies execute on worker threads. Lifecycle event consumers execute on
 the event-loop thread. Protect shared application state accessed by both.
-Thread-pool reduction is not implemented yet (`ReduceThreadPool()` is empty),
-so idle workers are not automatically retired.
+When the pool has been idle for the configured timeout, EBF can reduce it by
+retiring idle worker threads.
 ## Logging API
 
 Header: `IEBFLogger.hpp`
