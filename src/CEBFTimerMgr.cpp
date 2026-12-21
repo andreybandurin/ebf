@@ -149,6 +149,19 @@ EEBFResult CEBFTimerMgr::RestartTimer(const char* aName, uint32_t aTimeoutMs,
     return ret;
 }
 
+bool CEBFTimerMgr::IsTimerActive(const char* aName) {
+    bool ret = false;
+    lock_guard<mutex> lock(mTimerListMtx);
+    (void)lock;
+
+    ret = find_if(mTimerList.cbegin(), mTimerList.cend(),
+                  [&](const CEBFTimer& timer) {
+                      return timer == aName && timer.IsActive();
+                  }) != mTimerList.cend();
+
+    return ret;
+}
+
 EEBFResult CEBFTimerMgr::StopTimer(const char* aName) {
     EEBFResult ret = EEBFResNoEntity;
 

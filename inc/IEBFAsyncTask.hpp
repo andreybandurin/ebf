@@ -54,6 +54,7 @@ public:
         EEBFResult aResult) const;
 
     EEBFTaskPriority Priority() const { return mPriority; }
+    uint32_t Timeout() const { return mWatchdogTimeoutMs; }
 
 protected:
     const EEBFTaskPriority mPriority = EEBFTaskPriNormal;

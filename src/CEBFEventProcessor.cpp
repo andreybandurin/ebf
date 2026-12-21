@@ -116,6 +116,11 @@ void CEBFEventProcessor::Tick() {
         event = getProcessingEvent(consumer);
 
         /* Process event */
+        if (event && consumer) {
+            EBF_LOG_TRACE("Processing of event %s by consumer %s",
+                          event->LogType().c_str(),
+                          consumer->LogType().c_str());
+        }
         if (consumer && event &&
             (!event->Consumer() || event->Consumer() == consumer)) {
             consumer->HandleEvent(*event);

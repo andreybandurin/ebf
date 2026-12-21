@@ -45,9 +45,9 @@ public:
 
     enum EATState {
         EATStateEmpty = 0,
-        EATStatePending,
         EATStateRunning,
         EATStateActive,
+        EATStateFailed,
         EATStateMax
     };
 
@@ -57,16 +57,10 @@ public:
     bool operator==(const IEBFAsyncTask& aInstance) const;
     bool operator==(const std::string& aName) const { return Name() == aName; }
 
-    virtual EEBFResult Set(const std::shared_ptr<IEBFAsyncTask>& aTask);
-    virtual EEBFResult Exec();
+    virtual EEBFResult Exec(const std::shared_ptr<IEBFAsyncTask>& aTask);
 
     EATState State() const { return mState; }
-    const std::string Name() const {
-        std::lock_guard<std::mutex> lock(mTaskMtx);
-        (void)lock;
-
-        return mName;
-    }
+    const std::string Name() const;
 
 protected:
     /* Thread function */
@@ -89,8 +83,6 @@ protected:
     bool mTaskReady = false;
 
     std::atomic_bool mExit;
-    std::string mName = "";
-
     std::thread mThread;
 };
 
