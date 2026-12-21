@@ -289,9 +289,10 @@ void CEBFAsyncTaskProcessor::enqueueNextTask() {
                         EBF_LOG_DEBUG(
                             "Cannot run %s async task, result: %s, remove it",
                             task->Name().c_str(), StrEEBFResult[(int)res]);
+                        mActiveAsyncTask.pop_back();
                     }
-                    mPendingAsyncTask.pop_front();
                 }
+                mPendingAsyncTask.pop_front();
             } else {
                 if (task->Priority() == EEBFTaskPriIfPossible) {
                     EBF_LOG_DEBUG(

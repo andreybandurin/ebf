@@ -145,11 +145,17 @@ void CEBFAsyncTaskThread::exec() {
                 resEvent =
                     make_shared<CEBFAsyncTaskCompletedEvent>(task->Name(), res);
             }
+
+            {
+                lock_guard<mutex> lock(mTaskMtx);
+                (void)lock;
+
+                mTask.reset();
+            }
+            mState = EATStateEmpty;
+
             mEBF.NotifyAsyncTaskCompleted(task->Name(), *resEvent);
             mEBF.NotifyThreadFree();
-
-            mTask.reset();
-            mState = EATStateEmpty;
         } else {
             if (task) {
                 EBF_LOG_ERROR("Cannot run task %s, wrong state: %s!",
