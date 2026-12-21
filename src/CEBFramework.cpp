@@ -149,18 +149,10 @@ EEBFResult CEBFramework::init() {
             break;
         }
 
-        mAsyncTaskProcessor = make_shared<CEBFAsyncTaskProcessor>(*this);
-        ret = mAsyncTaskProcessor->Init();
+        mTimerMgr = make_shared<CEBFTimerMgr>(*this);
+        ret = mTimerMgr->Init();
         if (ret != EEBFResOk) {
-            ret = EEBFResNoMemory;
-            EBF_LOG_ERROR("Cannot create CEBFAsyncTaskProcessor, error: %s!",
-                          StrEEBFResult[(int)ret]);
-            break;
-        }
-
-        mServiceEventConsumer = make_shared<CEBFServiceEventConsumer>(*this);
-        if (ret != EEBFResOk) {
-            EBF_LOG_ERROR("Cannot init CEBFServiceEventConsumer, error: %s!",
+            EBF_LOG_ERROR("Cannot init CEBFTimerMgr, error: %s!",
                           StrEEBFResult[(int)ret]);
             break;
         }
@@ -173,10 +165,18 @@ EEBFResult CEBFramework::init() {
             break;
         }
 
-        mTimerMgr = make_shared<CEBFTimerMgr>(*this);
-        ret = mTimerMgr->Init();
+        mAsyncTaskProcessor = make_shared<CEBFAsyncTaskProcessor>(*this);
+        ret = mAsyncTaskProcessor->Init();
         if (ret != EEBFResOk) {
-            EBF_LOG_ERROR("Cannot init CEBFTimerMgr, error: %s!",
+            ret = EEBFResNoMemory;
+            EBF_LOG_ERROR("Cannot create CEBFAsyncTaskProcessor, error: %s!",
+                          StrEEBFResult[(int)ret]);
+            break;
+        }
+
+        mServiceEventConsumer = make_shared<CEBFServiceEventConsumer>(*this);
+        if (ret != EEBFResOk) {
+            EBF_LOG_ERROR("Cannot init CEBFServiceEventConsumer, error: %s!",
                           StrEEBFResult[(int)ret]);
             break;
         }

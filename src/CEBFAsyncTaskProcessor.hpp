@@ -29,7 +29,6 @@
 
 class CEBFAsyncTaskThread;
 class CEBFramework;
-class CEBFAnyAsyncTaskPendingEventConsumer;
 class CEBFAnyAsyncTaskCompletedEventConsumer;
 class CEBFThreadPoolTimerExpiredEventConsumer;
 class CEBFThreadRunEventConsumer;
@@ -46,7 +45,6 @@ public:
         const std::shared_ptr<IEBFAsyncTask>& aTask) override;
 
     void ReduceThreadPool();
-    void RunPendingTask();
     void EnqueueNextTask();
 
 protected:
@@ -61,8 +59,6 @@ protected:
     mutable std::mutex mAsyncTaskMtx;
 
     // Consumers
-    std::unique_ptr<CEBFAnyAsyncTaskPendingEventConsumer>
-        mAnyAsyncTaskPendingEventConsumer;
     std::unique_ptr<CEBFAnyAsyncTaskCompletedEventConsumer>
         mAnyAsyncTaskCompletedEventConsumer;
     std::unique_ptr<CEBFThreadPoolTimerExpiredEventConsumer>

@@ -119,13 +119,12 @@ protected:
     std::shared_ptr<IEBFLogger> mLogger;
 
     std::shared_ptr<CEBFEventProcessor> mEventProcessor;
+    std::shared_ptr<CEBFTimerMgr> mTimerMgr;
+    std::shared_ptr<CEBFWatchdog> mWatchdog;
     std::shared_ptr<CEBFAsyncTaskProcessor> mAsyncTaskProcessor;
     std::shared_ptr<CEBFServiceEventConsumer> mServiceEventConsumer;
 
     EEBFLogSeverity mDefaultSeverity;
-
-    std::shared_ptr<CEBFWatchdog> mWatchdog;
-    std::shared_ptr<CEBFTimerMgr> mTimerMgr;
 
     std::mutex mSleepMtx;
     std::condition_variable mSleepCnd;

@@ -29,8 +29,8 @@
 using namespace std;
 
 const char* CEBFAsyncTaskThread::StrEATState[] = {
-    "EATStateEmpty",  "EATStatePending", "EATStateRunning",
-    "EATStateActive", "EATStateFailed",  "EATStateMax"};
+    "EATStateEmpty", "EATStateRunning", "EATStateActive", "EATStateFailed",
+    "EATStateMax"};
 
 CEBFAsyncTaskThread::CEBFAsyncTaskThread(CEBFramework& aEBF)
     : mEBF(aEBF), mState(EATStateEmpty), mExit(false) {
@@ -62,7 +62,7 @@ bool CEBFAsyncTaskThread::operator==(const IEBFAsyncTask& aInstance) const {
     return operator==(aInstance.Name());
 }
 
-EEBFResult CEBFAsyncTaskThread::Set(
+EEBFResult CEBFAsyncTaskThread::Exec(
     const std::shared_ptr<IEBFAsyncTask>& aTask) {
     EEBFResult ret = EEBFResOk;
 
@@ -78,37 +78,26 @@ EEBFResult CEBFAsyncTaskThread::Set(
             EBF_LOG_ERROR(
                 "Task state is %s but the task is not empty, cannot set it!",
                 StrEATState[(int)mState], aTask->Name().c_str());
-            ret = EEBFResAlreadyExists;
-        } else {
-            mTask = aTask;
-            mName = aTask->Name();
-            mState = EATStatePending;
-            mEBF.NotifyThreadRun();
-            EBF_LOG_DEBUG("Set new task %s", Name().c_str());
         }
-    }
 
-    return ret;
-}
-
-EEBFResult CEBFAsyncTaskThread::Exec() {
-    EEBFResult ret = EEBFResOk;
-
-    if (mState != EATStatePending) {
-        EBF_LOG_ERROR("Task state is %s, cannot exec it!",
-                      StrEATState[(int)mState]);
-        ret = EEBFResInvalidState;
-    } else {
+        mTask = aTask;
         mState = EATStateRunning;
-        EBF_LOG_DEBUG("Run new task %s", Name().c_str());
+        EBF_LOG_DEBUG("Run new task %s", aTask->Name().c_str());
         notify();
     }
 
     return ret;
 }
+const std::string CEBFAsyncTaskThread::Name() const {
+    std::lock_guard<std::mutex> lock(mTaskMtx);
+    (void)lock;
+
+    return (mTask) ? mTask->Name() : "";
+}
 
 void CEBFAsyncTaskThread::exec() {
     for (;;) {
+        std::shared_ptr<IEBFAsyncTask> task;
 
         {
             unique_lock<mutex> lock(mTaskMtx);
@@ -117,6 +106,7 @@ void CEBFAsyncTaskThread::exec() {
             EBF_LOG_TRACE_NA("Waiting for either exit or new task...");
             mTaskCnd.wait(lock, [this] { return mExit || mTaskReady; });
             mTaskReady = false;
+            task = mTask;
         }
 
         // Exit upon appropriate flag
@@ -128,40 +118,46 @@ void CEBFAsyncTaskThread::exec() {
         // Run task outside of the mutex
         if (EATStateRunning == mState) {
             EEBFResult res = EEBFResOk;
-
-            EBF_LOG_INFO("Run task %s...", Name().c_str());
-            mState = EATStateActive;
-            mEBF.NotifyAsyncTaskStarted(Name(), EEBFResOk);
             shared_ptr<IEBFAsyncTaskEvent> resEvent;
 
+            assert(task);
+            EBF_LOG_INFO("Run task %s...", task->Name().c_str());
+            mState = EATStateActive;
+            mEBF.NotifyAsyncTaskStarted(task->Name(), EEBFResOk);
+            mEBF.NotifyThreadRun();
+
+            if (task->Timeout() != EBF_NO_WATCHDOG) {
+                mEBF.Watchdog().WatchMe(task->Name(), task->Timeout());
+            }
             try {
-                if (mTask->Timeout() != EBF_NO_WATCHDOG) {
-                    mEBF.Watchdog().WatchMe(mTask->Name(), mTask->Timeout());
-                    res = mTask->Exec(mEBF);
-                    mEBF.Watchdog().CoolDown(mTask->Name());
-                } else {
-                    res = mTask->Exec(mEBF);
-                }
-                resEvent = mTask->GetResult(res);
+                res = task->Exec(mEBF);
+                resEvent = task->GetResult(res);
             } catch (...) {
                 res = EEBFResUnknown;
             }
+            if (mTask->Timeout() != EBF_NO_WATCHDOG) {
+                mEBF.Watchdog().CoolDown(task->Name());
+            }
 
-            EBF_LOG_INFO("Task %s completed, result: %s", Name().c_str(),
+            EBF_LOG_INFO("Task %s completed, result: %s", task->Name().c_str(),
                          StrEEBFResult[(int)res]);
             if (!resEvent) {
                 resEvent =
-                    make_shared<CEBFAsyncTaskCompletedEvent>(Name(), res);
+                    make_shared<CEBFAsyncTaskCompletedEvent>(task->Name(), res);
             }
-            mEBF.NotifyAsyncTaskCompleted(Name(), *resEvent);
+            mEBF.NotifyAsyncTaskCompleted(task->Name(), *resEvent);
             mEBF.NotifyThreadFree();
 
             mTask.reset();
-            mName = "";
             mState = EATStateEmpty;
         } else {
-            EBF_LOG_ERROR("Cannot run task %s, wrong state: %s!",
-                          Name().c_str(), StrEATState[(int)mState]);
+            if (task) {
+                EBF_LOG_ERROR("Cannot run task %s, wrong state: %s!",
+                              task->Name().c_str(), StrEATState[(int)mState]);
+            } else {
+                EBF_LOG_ERROR("Cannot run task, wrong state: %s!",
+                              StrEATState[(int)mState]);
+            }
         }
     }
 }

@@ -57,29 +57,6 @@ protected:
     CEBFAsyncTaskProcessor& mParent;
 };
 
-class CEBFAnyAsyncTaskPendingEventConsumer
-    : public IEBFAsyncTaskPendingEventConsumer {
-public:
-    CEBFAnyAsyncTaskPendingEventConsumer(IEBFramework& aEBF,
-                                         CEBFAsyncTaskProcessor& aParent)
-        : IEBFAsyncTaskPendingEventConsumer(""), mEBF(aEBF), mParent(aParent) {
-        mEBF.SubscribeConsumer(this);
-    }
-    virtual ~CEBFAnyAsyncTaskPendingEventConsumer() {
-        mEBF.UnsubscribeConsumer(this);
-    }
-
-    void HandleEvent(const CEBFAsyncTaskPendingEvent& aEvent) {
-        EBF_LOG_DEBUG("Async task %s ready, try to run it",
-                      aEvent.Name().c_str());
-        mParent.RunPendingTask();
-    }
-
-protected:
-    IEBFramework& mEBF;
-    CEBFAsyncTaskProcessor& mParent;
-};
-
 class CEBFAnyAsyncTaskCompletedEventConsumer
     : public IEBFAsyncTaskCompletedEventConsumer {
 public:
@@ -165,8 +142,6 @@ CEBFAsyncTaskProcessor::CEBFAsyncTaskProcessor(CEBFramework& aEBF)
                            ? THREAD_POOL_ABSOLUTE_MAX_SIZE
                        : (mHWCoreCount > 0) ? mHWCoreCount
                                             : THREAD_POOL_MAX_SIZE)
-    , mAnyAsyncTaskPendingEventConsumer(
-          new CEBFAnyAsyncTaskPendingEventConsumer(aEBF, *this))
     , mAnyAsyncTaskCompletedEventConsumer(
           new CEBFAnyAsyncTaskCompletedEventConsumer(aEBF, *this))
     , mThreadPoolTimerExpiredEventConsumer(
@@ -213,8 +188,7 @@ EEBFResult CEBFAsyncTaskProcessor::ExecAsyncTask(
             ++it;
         }
         mPendingAsyncTask.insert(it, aTask);
-        dynamic_cast<CEBFramework&>(mEBF).NotifyAsyncTaskPending(aTask->Name(),
-                                                                 ret);
+        mFramework.NotifyAsyncTaskPending(aTask->Name(), ret);
         EBF_LOG_DEBUG("%s async task is now pending to run",
                       aTask->Name().c_str());
 
@@ -233,7 +207,7 @@ EEBFResult CEBFAsyncTaskProcessor::ExecAsyncTask(
                 // Task was removed as low priority
                 ret = EEBFResBusy;
             } else {
-                // The task was not enqueued
+                // The task was not run
                 ret = EEBFResPending;
             }
         }
@@ -272,37 +246,18 @@ void CEBFAsyncTaskProcessor::EnqueueNextTask() {
     enqueueNextTask();
 }
 
-void CEBFAsyncTaskProcessor::RunPendingTask() {
-    lock_guard<mutex> lock(mAsyncTaskMtx);
-    auto it = find_if(mActiveAsyncTask.cbegin(), mActiveAsyncTask.cend(),
-                      [](const std::shared_ptr<CEBFAsyncTaskThread>& aItem) {
-                          return aItem->State() ==
-                                 CEBFAsyncTaskThread::EATState::EATStatePending;
-                      });
-    (void)lock;
-
-    if (it == mActiveAsyncTask.end()) {
-        EBF_LOG_ERROR_NA("Cannot find enqueued to run async task!");
-    } else {
-        EBF_LOG_DEBUG("Run %s async task", (*it)->Name().c_str());
-        (*it)->Exec();
-    }
-}
-
 void CEBFAsyncTaskProcessor::enqueueNextTask() {
     bool enqueued = false;
 
     if (!mPendingAsyncTask.empty()) {
-        auto task = mPendingAsyncTask.front();
 
         // Check for free thread
         for (auto& thread : mActiveAsyncTask) {
             if (CEBFAsyncTaskThread::EATStateEmpty == thread->State()) {
-                enqueued = EEBFResOk == thread->Set(task);
-
+                enqueued = EEBFResOk == thread->Exec(mPendingAsyncTask.front());
                 if (enqueued) {
-                    EBF_LOG_DEBUG("%s async task is now enqueued to run",
-                                  task->Name().c_str());
+                    EBF_LOG_DEBUG("%s async task is now run",
+                                  thread->Name().c_str());
                     mPendingAsyncTask.pop_front();
                     break;
                 }
@@ -310,32 +265,42 @@ void CEBFAsyncTaskProcessor::enqueueNextTask() {
         }
 
         if (!enqueued) {
+            auto& task = mPendingAsyncTask.front();
+
             // Add Immediately priority task anyway
             // also add in case thread pool is extendable
             if ((task->Priority() == EEBFTaskPriImmediately &&
                  mActiveAsyncTask.size() < THREAD_POOL_ABSOLUTE_MAX_SIZE) ||
                 mActiveAsyncTask.size() < mMaxThreadsCount) {
+                EEBFResult res = EEBFResOk;
+
                 mActiveAsyncTask.emplace_back(
                     new CEBFAsyncTaskThread(mFramework));
-                EEBFResult res = mActiveAsyncTask.back()->Set(task);
-                if (EEBFResOk == res) {
-                    EBF_LOG_DEBUG("%s async task is now enqueued to run",
-                                  task->Name().c_str());
-                    mPendingAsyncTask.pop_front();
+                if (CEBFAsyncTaskThread::EATStateFailed ==
+                    mActiveAsyncTask.back()->State()) {
+                    // Cannot create thread, remove failed one
+                    mActiveAsyncTask.pop_back();
                 } else {
-                    EBF_LOG_DEBUG("Cannot enqueue %s async task, result: ",
-                                  task->Name().c_str(),
-                                  StrEEBFResult[(int)res]);
+                    res = mActiveAsyncTask.back()->Exec(task);
+                    if (EEBFResOk == res) {
+                        EBF_LOG_DEBUG("%s async task is now run",
+                                      task->Name().c_str());
+                    } else {
+                        EBF_LOG_DEBUG(
+                            "Cannot run %s async task, result: %s, remove it",
+                            task->Name().c_str(), StrEEBFResult[(int)res]);
+                    }
+                    mPendingAsyncTask.pop_front();
                 }
             } else {
                 if (task->Priority() == EEBFTaskPriIfPossible) {
                     EBF_LOG_DEBUG(
-                        "Cannot enqueue %s async task, remove it as lowest "
+                        "Cannot run %s async task, remove it as lowest "
                         "priority",
                         task->Name().c_str());
                     mPendingAsyncTask.pop_front();
                 } else {
-                    EBF_LOG_DEBUG("Cannot enqueue %s async task, still pending",
+                    EBF_LOG_DEBUG("Cannot run %s async task, still pending",
                                   task->Name().c_str());
                 }
             }
