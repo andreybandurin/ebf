@@ -280,6 +280,9 @@ void CEBFAsyncTaskProcessor::enqueueNextTask() {
                     mActiveAsyncTask.back()->State()) {
                     // Cannot create thread, remove failed one
                     mActiveAsyncTask.pop_back();
+                    mFramework.NotifyAsyncTaskCompleted(
+                        task->Name(), CEBFAsyncTaskCompletedEvent(
+                                          task->Name(), EEBFResUnknown));
                 } else {
                     res = mActiveAsyncTask.back()->Exec(task);
                     if (EEBFResOk == res) {
@@ -290,6 +293,9 @@ void CEBFAsyncTaskProcessor::enqueueNextTask() {
                             "Cannot run %s async task, result: %s, remove it",
                             task->Name().c_str(), StrEEBFResult[(int)res]);
                         mActiveAsyncTask.pop_back();
+                        mFramework.NotifyAsyncTaskCompleted(
+                            task->Name(),
+                            CEBFAsyncTaskCompletedEvent(task->Name(), res));
                     }
                 }
                 mPendingAsyncTask.pop_front();
@@ -300,6 +306,9 @@ void CEBFAsyncTaskProcessor::enqueueNextTask() {
                         "priority",
                         task->Name().c_str());
                     mPendingAsyncTask.pop_front();
+                    mFramework.NotifyAsyncTaskCompleted(
+                        task->Name(), CEBFAsyncTaskCompletedEvent(
+                                          task->Name(), EEBFResLowPriority));
                 } else {
                     EBF_LOG_DEBUG("Cannot run %s async task, still pending",
                                   task->Name().c_str());

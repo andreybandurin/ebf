@@ -45,6 +45,7 @@ enum EEBFResult {
     EEBFResAlreadyExists,
     EEBFResPending,
     EEBFResFatal,
+    EEBFResLowPriority,
     EEBFResUnknown,
     EEBFResMax
 };

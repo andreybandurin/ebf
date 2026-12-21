@@ -52,6 +52,7 @@ const char* StrEEBFResult[] = {"EEBFResOk",
                                "EEBFResPending",
                                "EEBFResAlreadyExists",
                                "EEBFResFatal",
+                               "EEBFResLowPriority",
                                "EEBFResUnknown",
                                "EEBFResMax"};
 const char* StrEEBFTaskPriority[] = {
