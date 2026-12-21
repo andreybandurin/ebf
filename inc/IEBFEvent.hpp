@@ -62,7 +62,7 @@ public:
 
     const std::string& Type() const { return mType; }
     virtual const std::string LogType() const { return mType; }
-    const IEBFEventConsumer* const Consumer() const { return mConsumer; }
+    const IEBFEventConsumer* Consumer() const { return mConsumer; }
 
 protected:
     const std::string mType;

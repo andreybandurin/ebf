@@ -84,6 +84,7 @@ protected:
         default;
 
 public:
+    using IEBFTaskEventConsumer::HandleEvent;
     void HandleEvent(const IEBFTaskEvent& aEvent) final;
     virtual void HandleEvent(const IEBFAsyncTaskEvent&) = 0;
 };

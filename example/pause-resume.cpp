@@ -7,7 +7,6 @@
 #include "IEBFramework.hpp"
 
 #if defined(_WIN32) || defined(_WIN64)
-#pragma comment(lib, "winmm.lib")
 // clang-format off
 #include <windows.h>
 #include <mmsystem.h>

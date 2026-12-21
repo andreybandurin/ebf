@@ -803,7 +803,7 @@ string CEBFLogHelper::Prefix(char const* aComponent,
         1000;
     uint32_t offset = 0;
     string ret(PREFIX_LEN, 0x20);
-    tm localTm = {0};
+    tm localTm = {};
 #if defined(_WIN32) || defined(_WIN64)
     localtime_s(&localTm, &tt);
 #elif defined(__unix__)
@@ -890,8 +890,8 @@ string CEBFLogHelper::CleanupLogStr(const std::string& aStr) {
         {"std::__cxx11::list<IEBFEventConsumer*>::const_iterator ", ""},
         {"(const IEBFEventConsumer*)", "()"},
         {"(std::shared_ptr<IEBFEvent>", "()"},
-        {"(const std::chrono::_V2::steady_clock::time_point&) const", "()"},
         {"(const std::chrono::_V2::steady_clock::time_point&)", "()"},
+        {"(uint32_t, const std::chrono::_V2::steady_clock::time_point&)", "()"},
         {"void ", ""}};
 
     for (const auto& replace : toReplace) {

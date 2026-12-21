@@ -1,8 +1,11 @@
 cmake_minimum_required(VERSION 3.10)
-project(ebf)
+project(ebf LANGUAGES C CXX)
 
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -pthread -std=c++0x")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++0x")
 set(CMAKE_BUILD_TYPE "DEBUG")
+
+set(THREADS_PREFER_PTHREAD_FLAG ON)
+find_package(Threads REQUIRED)
 
 if(NOT DEFINED DISABLE_EBF_LOGGING)
   set(DISABLE_EBF_LOGGING TRUE)
@@ -45,11 +48,16 @@ if(ENABLE_EBF_CALL_WATCHDOG_DIRECTLY)
 endif()
 
 include_directories(${EBF_INCLUDES} ${DEFAULT_INLUDE_DIRS})
-list(APPEND EBF_LIBRARIES pthread stdc++)
+list(APPEND EBF_LIBRARIES Threads::Threads stdc++)
 message(STATUS "EBF includes: ${EBF_INCLUDES}")
 message(STATUS "EBF libraries: ${EBF_LIBRARIES}")
 
 add_library(${PROJECT_NAME} SHARED ${EBF_INCLUDE_FILES} ${EBF_SOURCE_FILES})
+if(MSVC)
+    target_compile_options(${PROJECT_NAME} PRIVATE /W4)
+else()
+    target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Wextra -Wpedantic)
+endif()
 target_link_libraries(${PROJECT_NAME} ${EBF_LIBRARIES})
 
 add_subdirectory(example)

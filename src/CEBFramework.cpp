@@ -460,7 +460,6 @@ bool CEBFramework::IsTimerActive(const char* aName) const {
         if (mLogger) {
             EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
         }
-        ret = EEBFResInvalidState;
     } else {
         ret = mTimerMgr->IsTimerActive(aName);
     }

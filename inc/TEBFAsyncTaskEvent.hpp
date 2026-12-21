@@ -83,6 +83,7 @@ protected:
         CONSUMER& operator=(const CONSUMER& aInstance) = default;     \
         CONSUMER& operator=(CONSUMER&& aInstance) = default;          \
                                                                       \
+        using IEBFAsyncTaskEventConsumer::HandleEvent;                \
         void HandleEvent(const IEBFAsyncTaskEvent& aEvent) final {    \
             try {                                                     \
                 HandleEvent(dynamic_cast<const EVENT&>(aEvent));      \

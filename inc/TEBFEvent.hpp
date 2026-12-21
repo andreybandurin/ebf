@@ -77,6 +77,7 @@ protected:
         CONSUMER& operator=(const CONSUMER& aInstance) = default; \
         CONSUMER& operator=(CONSUMER&& aInstance) = default;      \
                                                                   \
+        using IEBFEventConsumer::HandleEvent;                     \
         void HandleEvent(const IEBFEvent& aEvent) final {         \
             try {                                                 \
                 HandleEvent(dynamic_cast<const EVENT&>(aEvent));  \
@@ -116,6 +117,7 @@ protected:
         CONSUMER& operator=(const CONSUMER& aInstance) = default;        \
         CONSUMER& operator=(CONSUMER&& aInstance) = default;             \
                                                                          \
+        using IEBFEventConsumer::HandleEvent;                            \
         void HandleEvent(const IEBFEvent& aEvent) final {                \
             try {                                                        \
                 HandleEvent(dynamic_cast<const EVENT&>(aEvent));         \

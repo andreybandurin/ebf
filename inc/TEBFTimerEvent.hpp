@@ -56,6 +56,7 @@
         CONSUMER& operator=(const CONSUMER&) = default;                        \
         CONSUMER& operator=(CONSUMER&&) = default;                             \
                                                                                \
+        using IEBFTimerEventConsumer::HandleEvent;                             \
         void HandleEvent(const IEBFTimerEvent& aEvent) final {                 \
             try {                                                              \
                 HandleEvent(dynamic_cast<const EVENT&>(aEvent));               \

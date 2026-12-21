@@ -4,6 +4,7 @@
 #include <iostream>
 #include <memory>
 #include <string>
+#include <list>
 #include <thread>
 
 #include "IEBFAsyncTask.hpp"
@@ -118,6 +119,38 @@ public:
     }
 };
 
+class CTaskPendingConsumer : public IEBFAsyncTaskPendingEventConsumer {
+public:
+    CTaskPendingConsumer(IEBFramework& aEBF, const string& aName)
+        : IEBFAsyncTaskPendingEventConsumer(aName), mEBF(aEBF) {
+        mEBF.SubscribeConsumer(this);
+    }
+    ~CTaskPendingConsumer() { mEBF.UnsubscribeConsumer(this); }
+
+    void HandleEvent(const CEBFAsyncTaskPendingEvent&) {
+        LOG_INFO(mEBF, EXM_PROJECT_NAME, "Task pending: %s", Name().c_str());
+    }
+
+private:
+    IEBFramework& mEBF;
+};
+
+class CTaskStartedConsumer : public IEBFAsyncTaskStartedEventConsumer {
+public:
+    CTaskStartedConsumer(IEBFramework& aEBF, const string& aName)
+        : IEBFAsyncTaskStartedEventConsumer(aName), mEBF(aEBF) {
+        mEBF.SubscribeConsumer(this);
+    }
+    ~CTaskStartedConsumer() { mEBF.UnsubscribeConsumer(this); }
+
+    void HandleEvent(const CEBFAsyncTaskStartedEvent&) {
+        LOG_INFO(mEBF, EXM_PROJECT_NAME, "Task started: %s", Name().c_str());
+    }
+
+private:
+    IEBFramework& mEBF;
+};
+
 // Common helper for both completion consumers. It counts handled completion
 // notifications and requests framework shutdown after both example tasks have
 // reported their results.
@@ -205,14 +238,18 @@ int main() {
 
     ebf->Logger().AddLogChannel(EEBFLogChannelConsole);
 
-    // Both consumers share one counter so the framework exits only after
-    // both completion notifications have been handled.
+    // Both Completed consumers share one counter so the framework exits only
+    // after both completion notifications have been handled.
     shared_ptr<atomic_uint32_t> completedCount =
         make_shared<atomic_uint32_t>(0);
-    CBasicCompletedConsumer basicConsumer(*ebf, completedCount);
-    CDataCompletedConsumer dataConsumer(*ebf, completedCount);
-    (void)basicConsumer;
-    (void)dataConsumer;
+    list<shared_ptr<IEBFEventConsumer>> consumers{
+        make_shared<CTaskPendingConsumer>(*ebf, BASIC_TASK_NAME),
+        make_shared<CTaskStartedConsumer>(*ebf, BASIC_TASK_NAME),
+        make_shared<CTaskPendingConsumer>(*ebf, DATA_TASK_NAME),
+        make_shared<CTaskStartedConsumer>(*ebf, DATA_TASK_NAME),
+        make_shared<CBasicCompletedConsumer>(*ebf, completedCount),
+        make_shared<CDataCompletedConsumer>(*ebf, completedCount)};
+    (void)consumers;
 
     // Run() is a blocking event loop, so execute it on a dedicated thread.
     // Consumers must be subscribed before tasks are submitted, otherwise a

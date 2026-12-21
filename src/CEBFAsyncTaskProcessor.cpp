@@ -39,7 +39,9 @@ class CEBFThreadPoolTimerExpiredEventConsumer
 public:
     CEBFThreadPoolTimerExpiredEventConsumer(IEBFramework& aEBF,
                                             CEBFAsyncTaskProcessor& aParent)
-        : IEBFTimerExpiredEventConsumer(""), mEBF(aEBF), mParent(aParent) {
+        : IEBFTimerExpiredEventConsumer(THREAD_POOL_TIMER_NAME)
+        , mEBF(aEBF)
+        , mParent(aParent) {
         mEBF.SubscribeConsumer(this);
     }
     virtual ~CEBFThreadPoolTimerExpiredEventConsumer() {

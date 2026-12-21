@@ -71,18 +71,22 @@ EEBFResult CEBFAsyncTaskThread::Exec(
                       StrEATState[(int)mState], aTask->Name().c_str());
         ret = EEBFResInvalidState;
     } else {
-        lock_guard<mutex> lock(mTaskMtx);
-        (void)lock;
 
-        if (mTask) {
-            EBF_LOG_ERROR(
-                "Task state is %s but the task is not empty, cannot set it!",
-                StrEATState[(int)mState], aTask->Name().c_str());
+        {
+            lock_guard<mutex> lock(mTaskMtx);
+            (void)lock;
+
+            if (mTask) {
+                EBF_LOG_ERROR(
+                    "Task state is %s but the task is not empty, cannot set "
+                    "it!",
+                    StrEATState[(int)mState], aTask->Name().c_str());
+            }
+
+            mTask = aTask;
+            mState = EATStateRunning;
+            EBF_LOG_DEBUG("Run new task %s", aTask->Name().c_str());
         }
-
-        mTask = aTask;
-        mState = EATStateRunning;
-        EBF_LOG_DEBUG("Run new task %s", aTask->Name().c_str());
         notify();
     }
 

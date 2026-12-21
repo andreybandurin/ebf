@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.10)
 project(example)
 
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -pthread -std=c++0x")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++0x")
 set(CMAKE_BUILD_TYPE "DEBUG")
 
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
@@ -19,7 +19,7 @@ set(EXM_APP_NAMES
 
 list(APPEND EXM_INCLUDES ${CMAKE_CURRENT_SOURCE_DIR})
 include_directories(${EXM_INCLUDES} ${EBF_INCLUDES} ${DEFAULT_INLUDE_DIRS})
-list(APPEND EXM_LIBRARIES stdc++ ebf)
+list(APPEND EXM_LIBRARIES Threads::Threads stdc++ ebf)
 message(STATUS "Example includes: ${EXM_INCLUDES}")
 message(STATUS "Example libraries: ${EXM_LIBRARIES}")
 
@@ -31,5 +31,10 @@ if(WIN32)
     target_link_libraries(${name} ${EXM_LIBRARIES} winmm)
 else()
     target_link_libraries(${name} ${EXM_LIBRARIES})
+endif()
+if(MSVC)
+    target_compile_options(${name} PRIVATE /W4)
+else()
+    target_compile_options(${name} PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 endforeach()
