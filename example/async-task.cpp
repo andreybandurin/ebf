@@ -23,15 +23,16 @@ using namespace chrono;
  * 2. CDataAsyncTask overrides GetResult() and creates a derived completion
  *    event with additional application-specific data.
  *
- * A task's Exec() method is executed by an EBF worker thread. It should not
- * block the framework's event-processing thread; that is why the simulated
- * work below uses sleep_for() inside Exec().
+ * A task's Exec() method is executed by an EBF worker thread, independently
+ * of the framework's event-processing thread. Blocking operations are
+ * therefore allowed inside Exec(); this example uses sleep_for() to simulate
+ * work that takes some time. Completion callbacks, in contrast, run on the
+ * event-processing thread and should return quickly.
  *
  * Task names are used to identify tasks and to route completion events to
  * consumers. Names beginning with "_EBF" are reserved for internal EBF use.
  */
 
-namespace {
 const char* const BASIC_TASK_NAME = "async-task-basic";
 const char* const DATA_TASK_NAME = "async-task-with-result-data";
 
@@ -192,8 +193,6 @@ public:
         OnTaskCompleted();
     }
 };
-}  // namespace
-
 int main() {
     // Create the framework instance. The shared pointer owns it for the
     // lifetime of the consumers and the Run() thread.
