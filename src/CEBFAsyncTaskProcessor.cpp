@@ -21,6 +21,7 @@
 #include "CEBFAsyncTaskProcessor.hpp"
 #include "CEBFAsyncTaskThread.hpp"
 #include "CEBFLogger.hpp"
+#include "CEBFServiceEvent.hpp"
 #include "CEBFramework.hpp"
 #include "IEBFAsyncTask.hpp"
 #include "TEBFAsyncTaskEvent.hpp"
@@ -38,7 +39,9 @@ class CEBFThreadPoolTimerExpiredEventConsumer
 public:
     CEBFThreadPoolTimerExpiredEventConsumer(IEBFramework& aEBF,
                                             CEBFAsyncTaskProcessor& aParent)
-        : IEBFTimerExpiredEventConsumer(""), mEBF(aEBF), mParent(aParent) {}
+        : IEBFTimerExpiredEventConsumer(""), mEBF(aEBF), mParent(aParent) {
+        mEBF.SubscribeConsumer(this);
+    }
     virtual ~CEBFThreadPoolTimerExpiredEventConsumer() {
         mEBF.UnsubscribeConsumer(this);
     }
@@ -67,7 +70,8 @@ public:
     }
 
     void HandleEvent(const CEBFAsyncTaskPendingEvent& aEvent) {
-        EBF_LOG_DEBUG("Async task %s ready, try to run it", aEvent.Name());
+        EBF_LOG_DEBUG("Async task %s ready, try to run it",
+                      aEvent.Name().c_str());
         mParent.RunPendingTask();
     }
 
@@ -90,9 +94,57 @@ public:
         mEBF.UnsubscribeConsumer(this);
     }
 
-    void HandleEvent(const CEBFAsyncTaskCompletedEvent&) {
-        EBF_LOG_DEBUG_NA("An async task completed, try to run a new one");
+    void HandleEvent(const CEBFAsyncTaskCompletedEvent& aEvent) {
+        EBF_LOG_DEBUG("An async task %s completed, try to run a new one",
+                      aEvent.Name().c_str());
         mParent.EnqueueNextTask();
+    }
+
+protected:
+    IEBFramework& mEBF;
+    CEBFAsyncTaskProcessor& mParent;
+};
+
+class CEBFThreadRunEventConsumer : public IEBFServiceEventConsumer {
+public:
+    CEBFThreadRunEventConsumer(IEBFramework& aEBF,
+                               CEBFAsyncTaskProcessor& aParent)
+        : mEBF(aEBF), mParent(aParent) {
+        mEBF.SubscribeConsumer(this);
+    }
+    virtual ~CEBFThreadRunEventConsumer() { mEBF.UnsubscribeConsumer(this); }
+
+    void HandleEvent(const CEBFServiceEvent& aEvent) {
+        if (aEvent.Data() == EEBFServiceEventThreadRun) {
+            if (mEBF.IsTimerActive(THREAD_POOL_TIMER_NAME)) {
+                // New task came, stop pool thread timer
+                mEBF.StopTimer(THREAD_POOL_TIMER_NAME);
+            }
+        }
+    }
+
+protected:
+    IEBFramework& mEBF;
+    CEBFAsyncTaskProcessor& mParent;
+};
+
+class CEBFThreadFreeEventConsumer : public IEBFServiceEventConsumer {
+public:
+    CEBFThreadFreeEventConsumer(IEBFramework& aEBF,
+                                CEBFAsyncTaskProcessor& aParent)
+        : mEBF(aEBF), mParent(aParent) {
+        mEBF.SubscribeConsumer(this);
+    }
+    virtual ~CEBFThreadFreeEventConsumer() { mEBF.UnsubscribeConsumer(this); }
+
+    void HandleEvent(const CEBFServiceEvent& aEvent) {
+        if (aEvent.Data() == EEBFServiceEventThreadFree) {
+            if (!mEBF.IsTimerActive(THREAD_POOL_TIMER_NAME)) {
+                // Decrease pool thread after timeout if no more tasks will come
+                mEBF.StartTimer(THREAD_POOL_TIMER_NAME, THREAD_POOL_TIMEOUT_MS,
+                                1);
+            }
+        }
     }
 
 protected:
@@ -113,10 +165,14 @@ CEBFAsyncTaskProcessor::CEBFAsyncTaskProcessor(CEBFramework& aEBF)
                            ? THREAD_POOL_ABSOLUTE_MAX_SIZE
                        : (mHWCoreCount > 0) ? mHWCoreCount
                                             : THREAD_POOL_MAX_SIZE)
+    , mAnyAsyncTaskPendingEventConsumer(
+          new CEBFAnyAsyncTaskPendingEventConsumer(aEBF, *this))
+    , mAnyAsyncTaskCompletedEventConsumer(
+          new CEBFAnyAsyncTaskCompletedEventConsumer(aEBF, *this))
     , mThreadPoolTimerExpiredEventConsumer(
           new CEBFThreadPoolTimerExpiredEventConsumer(aEBF, *this))
-    , mAsyncTaskCompletedEventConsumer(
-          new CEBFAnyAsyncTaskCompletedEventConsumer(aEBF, *this)) {
+    , mThreadRunEventConsumer(new CEBFThreadRunEventConsumer(aEBF, *this))
+    , mThreadFreeEventConsumer(new CEBFThreadFreeEventConsumer(aEBF, *this)) {
     EBF_TRACE_FUNC();
 }
 
@@ -157,7 +213,8 @@ EEBFResult CEBFAsyncTaskProcessor::ExecAsyncTask(
             ++it;
         }
         mPendingAsyncTask.insert(it, aTask);
-
+        dynamic_cast<CEBFramework&>(mEBF).NotifyAsyncTaskPending(aTask->Name(),
+                                                                 ret);
         EBF_LOG_DEBUG("%s async task is now pending to run",
                       aTask->Name().c_str());
 
@@ -185,7 +242,28 @@ EEBFResult CEBFAsyncTaskProcessor::ExecAsyncTask(
     return ret;
 }
 
-void CEBFAsyncTaskProcessor::ReduceThreadPool() {}
+void CEBFAsyncTaskProcessor::ReduceThreadPool() {
+    uint32_t normThreadPoolSize =
+        (mHWCoreCount >= THREAD_POOL_ABSOLUTE_MAX_SIZE)
+            ? THREAD_POOL_ABSOLUTE_MAX_SIZE
+        : (mHWCoreCount > 0) ? mHWCoreCount
+                             : THREAD_POOL_MAX_SIZE;
+    lock_guard<mutex> lock(mAsyncTaskMtx);
+    (void)lock;
+
+    EBF_LOG_DEBUG("Try to reduce pool thread from %d to %d",
+                  mActiveAsyncTask.size(), normThreadPoolSize);
+    for (auto it = mActiveAsyncTask.begin();
+         mActiveAsyncTask.size() > normThreadPoolSize &&
+         it != mActiveAsyncTask.end();) {
+        if ((*it)->State() == CEBFAsyncTaskThread::EATStateEmpty) {
+            EBF_LOG_DEBUG_NA("Erase thread");
+            it = mActiveAsyncTask.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
 
 void CEBFAsyncTaskProcessor::EnqueueNextTask() {
     lock_guard<mutex> lock(mAsyncTaskMtx);
@@ -215,7 +293,7 @@ void CEBFAsyncTaskProcessor::enqueueNextTask() {
     bool enqueued = false;
 
     if (!mPendingAsyncTask.empty()) {
-        auto& task = mPendingAsyncTask.front();
+        auto task = mPendingAsyncTask.front();
 
         // Check for free thread
         for (auto& thread : mActiveAsyncTask) {
@@ -237,11 +315,18 @@ void CEBFAsyncTaskProcessor::enqueueNextTask() {
             if ((task->Priority() == EEBFTaskPriImmediately &&
                  mActiveAsyncTask.size() < THREAD_POOL_ABSOLUTE_MAX_SIZE) ||
                 mActiveAsyncTask.size() < mMaxThreadsCount) {
-                mActiveAsyncTask.emplace_back(new CEBFAsyncTaskThread(mFramework));
-                enqueued = EEBFResOk == mActiveAsyncTask.back()->Set(task);
-                EBF_LOG_DEBUG("%s async task is now enqueued to run",
-                              task->Name().c_str());
-                mPendingAsyncTask.pop_front();
+                mActiveAsyncTask.emplace_back(
+                    new CEBFAsyncTaskThread(mFramework));
+                EEBFResult res = mActiveAsyncTask.back()->Set(task);
+                if (EEBFResOk == res) {
+                    EBF_LOG_DEBUG("%s async task is now enqueued to run",
+                                  task->Name().c_str());
+                    mPendingAsyncTask.pop_front();
+                } else {
+                    EBF_LOG_DEBUG("Cannot enqueue %s async task, result: ",
+                                  task->Name().c_str(),
+                                  StrEEBFResult[(int)res]);
+                }
             } else {
                 if (task->Priority() == EEBFTaskPriIfPossible) {
                     EBF_LOG_DEBUG(

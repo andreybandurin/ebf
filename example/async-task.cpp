@@ -41,16 +41,18 @@ const char* const DATA_TASK_NAME = "async-task-with-result-data";
 class CBasicAsyncTask : public IEBFAsyncTask {
 public:
     CBasicAsyncTask()
-        : IEBFAsyncTask(BASIC_TASK_NAME, EEBFTaskPriNormal,
-                        EBF_NO_WATCHDOG) {}
+        : IEBFAsyncTask(BASIC_TASK_NAME, EEBFTaskPriNormal, EBF_NO_WATCHDOG) {}
+
     // Exec() contains the actual task work and runs on a worker thread.
     // Return an EEBFResult status when the work is finished.
     EEBFResult Exec(IEBFramework& aEBF) override {
-        LOG_INFO_NA(aEBF, EXM_PROJECT_NAME, "Basic task: sleeping for 1200 ms...");
+        LOG_INFO_NA(aEBF, EXM_PROJECT_NAME,
+                    "Basic task: sleeping for 1200 ms...");
         this_thread::sleep_for(milliseconds(1200));
         LOG_INFO_NA(aEBF, EXM_PROJECT_NAME, "Basic task: work completed");
         return EEBFResOk;
     }
+
     // EBF stores its own task instance. Clone() therefore returns a copy of
     // this task object.
     shared_ptr<IEBFAsyncTask> Clone() const override {
@@ -66,14 +68,18 @@ public:
     CDataCompletedEvent(const string& aName, EEBFResult aResult,
                         const string& aMessage, uint32_t aValue)
         : CEBFAsyncTaskCompletedEvent(aName, aResult)
-        , mMessage(aMessage), mValue(aValue) {}
+        , mMessage(aMessage)
+        , mValue(aValue) {}
+
     const string& Message() const { return mMessage; }
     uint32_t Value() const { return mValue; }
+
     // Events are copied by the framework while being queued/dispatched, so
     // the derived event must clone itself without slicing off its payload.
     shared_ptr<IEBFEvent> Clone() const override {
         return make_shared<CDataCompletedEvent>(*this);
     }
+
 private:
     string mMessage;
     uint32_t mValue;
@@ -84,24 +90,28 @@ private:
 class CDataAsyncTask : public IEBFAsyncTask {
 public:
     CDataAsyncTask()
-        : IEBFAsyncTask(DATA_TASK_NAME, EEBFTaskPriNormal,
-                        EBF_NO_WATCHDOG) {}
+        : IEBFAsyncTask(DATA_TASK_NAME, EEBFTaskPriNormal, EBF_NO_WATCHDOG) {}
+
     // This work is independent of the framework event loop and runs on a
     // worker thread, just like Exec() in the basic task above.
     EEBFResult Exec(IEBFramework& aEBF) override {
-        LOG_INFO_NA(aEBF, EXM_PROJECT_NAME, "Data task: sleeping for 1800 ms...");
+        LOG_INFO_NA(aEBF, EXM_PROJECT_NAME,
+                    "Data task: sleeping for 1800 ms...");
         this_thread::sleep_for(milliseconds(1800));
         LOG_INFO_NA(aEBF, EXM_PROJECT_NAME, "Data task: work completed");
         return EEBFResOk;
     }
+
     // Provide the framework with a copy of this task instance.
     shared_ptr<IEBFAsyncTask> Clone() const override {
         return make_shared<CDataAsyncTask>(*this);
     }
+
     // Called by EBF after Exec() finishes. Instead of the default completion
     // event, return our derived event with extra application-specific data.
     // The returned event is later delivered through the usual event mechanism.
-    shared_ptr<IEBFAsyncTaskEvent> GetResult(EEBFResult aResult) const override {
+    shared_ptr<IEBFAsyncTaskEvent> GetResult(
+        EEBFResult aResult) const override {
         return make_shared<CDataCompletedEvent>(
             Name(), aResult, "Payload produced by CDataAsyncTask", 20261220u);
     }
@@ -115,6 +125,7 @@ protected:
     CCompletedConsumerBase(IEBFramework& aEBF,
                            const shared_ptr<atomic_uint32_t>& aCount)
         : mEBF(aEBF), mCompletedCount(aCount) {}
+
     // Exit() schedules framework shutdown after already queued events have
     // been processed. It is safe to request it from an event handler.
     void OnTaskCompleted() {
@@ -135,11 +146,12 @@ class CBasicCompletedConsumer : public IEBFAsyncTaskCompletedEventConsumer,
 public:
     CBasicCompletedConsumer(IEBFramework& aEBF,
                             const shared_ptr<atomic_uint32_t>& aCount)
-        : IEBFAsyncTaskCompletedEventConsumer(BASIC_TASK_NAME),
-          CCompletedConsumerBase(aEBF, aCount) {
+        : IEBFAsyncTaskCompletedEventConsumer(BASIC_TASK_NAME)
+        , CCompletedConsumerBase(aEBF, aCount) {
         mEBF.SubscribeConsumer(this);
     }
     ~CBasicCompletedConsumer() override { mEBF.UnsubscribeConsumer(this); }
+
     // Completion handlers are called by the framework's event-processing
     // thread. Keep them short: do not perform long-running task work here.
     void HandleEvent(const CEBFAsyncTaskCompletedEvent& aEvent) override {
@@ -157,11 +169,12 @@ class CDataCompletedConsumer : public IEBFAsyncTaskCompletedEventConsumer,
 public:
     CDataCompletedConsumer(IEBFramework& aEBF,
                            const shared_ptr<atomic_uint32_t>& aCount)
-        : IEBFAsyncTaskCompletedEventConsumer(DATA_TASK_NAME),
-          CCompletedConsumerBase(aEBF, aCount) {
+        : IEBFAsyncTaskCompletedEventConsumer(DATA_TASK_NAME)
+        , CCompletedConsumerBase(aEBF, aCount) {
         mEBF.SubscribeConsumer(this);
     }
     ~CDataCompletedConsumer() override { mEBF.UnsubscribeConsumer(this); }
+
     // The event arrives through the common completion-event interface. Check
     // its dynamic type before reading the custom string and uint32_t fields.
     void HandleEvent(const CEBFAsyncTaskCompletedEvent& aEvent) override {
@@ -185,10 +198,12 @@ int main() {
     // Create the framework instance. The shared pointer owns it for the
     // lifetime of the consumers and the Run() thread.
     shared_ptr<IEBFramework> ebf(IEBFramework::Create());
+
     if (!ebf) {
         cerr << "Cannot create EBF!" << endl;
         return 1;
     }
+
     ebf->Logger().AddLogChannel(EEBFLogChannelConsole);
 
     // Both consumers share one counter so the framework exits only after
@@ -197,16 +212,24 @@ int main() {
         make_shared<atomic_uint32_t>(0);
     CBasicCompletedConsumer basicConsumer(*ebf, completedCount);
     CDataCompletedConsumer dataConsumer(*ebf, completedCount);
+    (void)basicConsumer;
+    (void)dataConsumer;
 
     // Run() is a blocking event loop, so execute it on a dedicated thread.
     // Consumers must be subscribed before tasks are submitted, otherwise a
     // fast task could finish before its completion handler is registered.
     thread runThread([&ebf]() { ebf->Run(); });
+
     // Submit both tasks. EEBFResOk means the task was queued immediately;
     // EEBFResPending means it was accepted but must wait for an available
     // worker. Other statuses indicate that the submission was not accepted.
     const EEBFResult basicResult = ebf->ExecAsyncTask(CBasicAsyncTask());
     const EEBFResult dataResult = ebf->ExecAsyncTask(CDataAsyncTask());
+    const bool basicAccepted =
+        basicResult == EEBFResOk || basicResult == EEBFResPending;
+    const bool dataAccepted =
+        dataResult == EEBFResOk || dataResult == EEBFResPending;
+
     LOG_INFO(*ebf, EXM_PROJECT_NAME, "Basic task submission: %s",
              StrEEBFResult[static_cast<int>(basicResult)]);
     LOG_INFO(*ebf, EXM_PROJECT_NAME, "Data task submission: %s",
@@ -215,9 +238,6 @@ int main() {
     // The consumers call Exit() after both tasks complete. Wait until the
     // framework's event loop has processed the exit request before returning.
     runThread.join();
-    const bool basicAccepted =
-        basicResult == EEBFResOk || basicResult == EEBFResPending;
-    const bool dataAccepted =
-        dataResult == EEBFResOk || dataResult == EEBFResPending;
+
     return (basicAccepted && dataAccepted) ? 0 : 1;
 }

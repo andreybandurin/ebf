@@ -23,8 +23,9 @@
 #include "IEBFramework.hpp"
 
 const char* CEBFServiceEventConsumer::StrEEBFServiceEvent[] = {
-    "EEBFServiceEventCmdNope", "EEBFServiceEventCmdPause",
+    "EEBFServiceEventCmdNope",   "EEBFServiceEventCmdPause",
     "EEBFServiceEventCmdResume", "EEBFServiceEventCmdExit",
+    "EEBFServiceEventThreadRun", "EEBFServiceEventThreadFree",
     "EEBFServiceEventMax"};
 
 CEBFServiceEventConsumer::CEBFServiceEventConsumer(IEBFramework& aParent)
@@ -42,15 +43,19 @@ CEBFServiceEventConsumer::~CEBFServiceEventConsumer() {
 
 void CEBFServiceEventConsumer::HandleEvent(const CEBFServiceEvent& aEvent) {
     switch (aEvent.Data()) {
+        case EEBFServiceEventCmdNope:
+        case EEBFServiceEventCmdPause:
+        case EEBFServiceEventCmdResume:
+        case EEBFServiceEventThreadRun:
+        case EEBFServiceEventThreadFree:
+            EBF_LOG_INFO("Command received: %s",
+                         StrEEBFServiceEvent[(int)aEvent.Data()]);
+            break;
+
         case EEBFServiceEventCmdExit:
             EBF_LOG_INFO("Command received: %s",
                          StrEEBFServiceEvent[(int)aEvent.Data()]);
             mEBF.Abort();
-            break;
-
-        case EEBFServiceEventCmdNope:
-            EBF_LOG_INFO("Command received: %s",
-                         StrEEBFServiceEvent[(int)aEvent.Data()]);
             break;
 
         case EEBFServiceEventMax:

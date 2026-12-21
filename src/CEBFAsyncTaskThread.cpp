@@ -21,6 +21,7 @@
 #include "CEBFAsyncTaskProcessor.hpp"
 #include "CEBFAsyncTaskThread.hpp"
 #include "CEBFLogger.hpp"
+#include "CEBFWatchdog.hpp"
 #include "CEBFramework.hpp"
 #include "IEBFAsyncTask.hpp"
 #include "TEBFAsyncTaskEvent.hpp"
@@ -28,18 +29,26 @@
 using namespace std;
 
 const char* CEBFAsyncTaskThread::StrEATState[] = {
-    "EATStateEmpty", "EATStatePending", "EATStateRunning", "EATStateActive",
-    "EATStateMax"};
+    "EATStateEmpty",  "EATStatePending", "EATStateRunning",
+    "EATStateActive", "EATStateFailed",  "EATStateMax"};
 
 CEBFAsyncTaskThread::CEBFAsyncTaskThread(CEBFramework& aEBF)
-    : mEBF(aEBF)
-    , mState(EATStateEmpty)
-    , mExit(false)
-    , mThread([this] { exec(); }) {
+    : mEBF(aEBF), mState(EATStateEmpty), mExit(false) {
     static_assert(
         sizeof(StrEATState) / sizeof(StrEATState[0]) == EATStateMax + 1,
         "StrEATState & EEATState size mismatch");
     EBF_TRACE_FUNC();
+    try {
+        mThread = std::move(thread([this] { exec(); }));
+    } catch (const exception& e) {
+        EBF_LOG_ERROR("Cannot start thread: %s!", e.what());
+    } catch (...) {
+        EBF_LOG_ERROR_NA("Cannot start thread: unknown error!");
+    }
+
+    if (!mThread.joinable()) {
+        mState = EATStateFailed;
+    }
 }
 
 CEBFAsyncTaskThread::~CEBFAsyncTaskThread() {
@@ -74,8 +83,7 @@ EEBFResult CEBFAsyncTaskThread::Set(
             mTask = aTask;
             mName = aTask->Name();
             mState = EATStatePending;
-            mEBF.NotifyAsyncTaskPending(Name(),
-                                                                     ret);
+            mEBF.NotifyThreadRun();
             EBF_LOG_DEBUG("Set new task %s", Name().c_str());
         }
     }
@@ -92,7 +100,7 @@ EEBFResult CEBFAsyncTaskThread::Exec() {
         ret = EEBFResInvalidState;
     } else {
         mState = EATStateRunning;
-        EBF_LOG_DEBUG("Set new task %s", Name().c_str());
+        EBF_LOG_DEBUG("Run new task %s", Name().c_str());
         notify();
     }
 
@@ -109,12 +117,12 @@ void CEBFAsyncTaskThread::exec() {
             EBF_LOG_TRACE_NA("Waiting for either exit or new task...");
             mTaskCnd.wait(lock, [this] { return mExit || mTaskReady; });
             mTaskReady = false;
+        }
 
-            // Exit upon appropriate flag
-            if (mExit) {
-                EBF_LOG_TRACE_NA("Exit received, complete thread");
-                break;
-            }
+        // Exit upon appropriate flag
+        if (mExit) {
+            EBF_LOG_TRACE_NA("Exit received, complete thread");
+            break;
         }
 
         // Run task outside of the mutex
@@ -123,23 +131,30 @@ void CEBFAsyncTaskThread::exec() {
 
             EBF_LOG_INFO("Run task %s...", Name().c_str());
             mState = EATStateActive;
-            mEBF.NotifyAsyncTaskStarted(Name(),
-                                                                     EEBFResOk);
+            mEBF.NotifyAsyncTaskStarted(Name(), EEBFResOk);
             shared_ptr<IEBFAsyncTaskEvent> resEvent;
 
             try {
-                res = mTask->Exec(mEBF);
+                if (mTask->Timeout() != EBF_NO_WATCHDOG) {
+                    mEBF.Watchdog().WatchMe(mTask->Name(), mTask->Timeout());
+                    res = mTask->Exec(mEBF);
+                    mEBF.Watchdog().CoolDown(mTask->Name());
+                } else {
+                    res = mTask->Exec(mEBF);
+                }
                 resEvent = mTask->GetResult(res);
             } catch (...) {
                 res = EEBFResUnknown;
-                resEvent =
-                    make_shared<CEBFAsyncTaskCompletedEvent>(Name(), res);
             }
 
             EBF_LOG_INFO("Task %s completed, result: %s", Name().c_str(),
                          StrEEBFResult[(int)res]);
-            mEBF.NotifyAsyncTaskCompleted(
-                Name(), *resEvent);
+            if (!resEvent) {
+                resEvent =
+                    make_shared<CEBFAsyncTaskCompletedEvent>(Name(), res);
+            }
+            mEBF.NotifyAsyncTaskCompleted(Name(), *resEvent);
+            mEBF.NotifyThreadFree();
 
             mTask.reset();
             mName = "";
@@ -152,7 +167,7 @@ void CEBFAsyncTaskThread::exec() {
 }
 
 void CEBFAsyncTaskThread::notify() {
-    unique_lock<mutex> lock(mTaskMtx);
+    lock_guard<mutex> lock(mTaskMtx);
     (void)lock;
 
     mTaskReady = true;

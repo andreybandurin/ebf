@@ -92,6 +92,7 @@ public:
                                   int32_t aRepeat) = 0;
     virtual EEBFResult RestartTimer(const char* aName, uint32_t aTimeoutMs,
                                     int32_t aRepeat) = 0;
+    virtual bool IsTimerActive(const char* aName) const = 0;
     virtual EEBFResult StopTimer(const char* aName) = 0;
 
     /*

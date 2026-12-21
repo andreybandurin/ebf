@@ -28,6 +28,8 @@ enum EEBFServiceEvent : unsigned {
     EEBFServiceEventCmdPause,
     EEBFServiceEventCmdResume,
     EEBFServiceEventCmdExit,
+    EEBFServiceEventThreadRun,
+    EEBFServiceEventThreadFree,
     EEBFServiceEventMax
 };
 

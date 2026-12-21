@@ -66,6 +66,7 @@ public:
                           int32_t aRepeat) override;
     EEBFResult RestartTimer(const char* aName, uint32_t aTimeoutMs,
                             int32_t aRepeat) override;
+    bool IsTimerActive(const char* aName) const override;
     EEBFResult StopTimer(const char* aName) override;
 
     EEBFResult ExecAsyncTask(const IEBFAsyncTask& aTask) override;
@@ -83,6 +84,8 @@ public:
     void NotifyAsyncTaskStarted(const std::string& aName, EEBFResult aResult);
     void NotifyAsyncTaskCompleted(const std::string& aName,
                                   const IEBFAsyncTaskEvent& aCompletedEvent);
+    void NotifyThreadRun();
+    void NotifyThreadFree();
 
     const CEBFWatchdog& Watchdog() const { return *mWatchdog; }
     CEBFWatchdog& Watchdog() { return *mWatchdog; }
@@ -90,6 +93,7 @@ public:
 protected:
     enum EFWState {
         EFWStateNotInitialized = 0,
+        EFWStateIniting,
         EFWStateIdle,
         EFWStateRunnng,
         EFWStatePaused,

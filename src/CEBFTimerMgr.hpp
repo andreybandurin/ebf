@@ -46,6 +46,7 @@ public:
                           int32_t aRepeat);
     EEBFResult RestartTimer(const char* aName, uint32_t aTimeoutMs,
                             int32_t aRepeat);
+    bool IsTimerActive(const char* aName);
     EEBFResult StopTimer(const char* aName);
 
 protected:

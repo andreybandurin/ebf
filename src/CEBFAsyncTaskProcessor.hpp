@@ -29,8 +29,11 @@
 
 class CEBFAsyncTaskThread;
 class CEBFramework;
-class CEBFThreadPoolTimerExpiredEventConsumer;
+class CEBFAnyAsyncTaskPendingEventConsumer;
 class CEBFAnyAsyncTaskCompletedEventConsumer;
+class CEBFThreadPoolTimerExpiredEventConsumer;
+class CEBFThreadRunEventConsumer;
+class CEBFThreadFreeEventConsumer;
 
 class CEBFAsyncTaskProcessor : public IEBFAsyncTaskProcessor {
 public:
@@ -57,10 +60,15 @@ protected:
     CEBFramework& mFramework;
     mutable std::mutex mAsyncTaskMtx;
 
+    // Consumers
+    std::unique_ptr<CEBFAnyAsyncTaskPendingEventConsumer>
+        mAnyAsyncTaskPendingEventConsumer;
+    std::unique_ptr<CEBFAnyAsyncTaskCompletedEventConsumer>
+        mAnyAsyncTaskCompletedEventConsumer;
     std::unique_ptr<CEBFThreadPoolTimerExpiredEventConsumer>
         mThreadPoolTimerExpiredEventConsumer;
-    std::unique_ptr<CEBFAnyAsyncTaskCompletedEventConsumer>
-        mAsyncTaskCompletedEventConsumer;
+    std::unique_ptr<CEBFThreadRunEventConsumer> mThreadRunEventConsumer;
+    std::unique_ptr<CEBFThreadFreeEventConsumer> mThreadFreeEventConsumer;
 };
 
 #endif  // CEBFASYNCTASKPROCESSOR_HPP

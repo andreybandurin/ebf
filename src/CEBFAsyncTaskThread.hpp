@@ -48,6 +48,7 @@ public:
         EATStatePending,
         EATStateRunning,
         EATStateActive,
+        EATStateFailed,
         EATStateMax
     };
 
@@ -61,12 +62,7 @@ public:
     virtual EEBFResult Exec();
 
     EATState State() const { return mState; }
-    const std::string Name() const {
-        std::lock_guard<std::mutex> lock(mTaskMtx);
-        (void)lock;
-
-        return mName;
-    }
+    const std::string Name() const { return mName; }
 
 protected:
     /* Thread function */
