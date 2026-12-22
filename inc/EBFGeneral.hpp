@@ -49,17 +49,22 @@
 #define EBF_SF_KILL_CANCELLED_ASYNC_TASK (1u << 8)
 #define EBF_SF_KILL_CANCELLED_RUN (1u << 9)
 
-/* Aggregate policy levels. Use bitwise OR; policy masks are not ordinal values. */
+/* Aggregate policy levels. Use bitwise OR; policy masks are not ordinal values.
+ */
 #define EBF_SF_CANCEL_PENDING \
     (EBF_SF_CANCEL_PENDING_ASYNC_TASK | EBF_SF_CANCEL_PENDING_RUN)
-#define EBF_SF_CANCEL_RUNNING \
-    (EBF_SF_CANCEL_PENDING | EBF_SF_CANCEL_RUNNING_ASYNC_TASK | EBF_SF_CANCEL_RUN_THREAD)
-#define EBF_SF_STOP_CANCELLED \
-    (EBF_SF_CANCEL_RUNNING | EBF_SF_STOP_CANCELLED_ASYNC_TASK | EBF_SF_STOP_CANCELLED_RUN)
-#define EBF_SF_DETACH_CANCELLED \
-    (EBF_SF_CANCEL_RUNNING | EBF_SF_DETACH_CANCELLED_ASYNC_TASK | EBF_SF_DETACH_CANCELLED_RUN)
-#define EBF_SF_KILL_CANCELLED \
-    (EBF_SF_CANCEL_RUNNING | EBF_SF_KILL_CANCELLED_ASYNC_TASK | EBF_SF_KILL_CANCELLED_RUN)
+#define EBF_SF_CANCEL_RUNNING                                   \
+    (EBF_SF_CANCEL_PENDING | EBF_SF_CANCEL_RUNNING_ASYNC_TASK | \
+     EBF_SF_CANCEL_RUN_THREAD)
+#define EBF_SF_STOP_CANCELLED                                   \
+    (EBF_SF_CANCEL_RUNNING | EBF_SF_STOP_CANCELLED_ASYNC_TASK | \
+     EBF_SF_STOP_CANCELLED_RUN)
+#define EBF_SF_DETACH_CANCELLED                                   \
+    (EBF_SF_CANCEL_RUNNING | EBF_SF_DETACH_CANCELLED_ASYNC_TASK | \
+     EBF_SF_DETACH_CANCELLED_RUN)
+#define EBF_SF_KILL_CANCELLED                                   \
+    (EBF_SF_CANCEL_RUNNING | EBF_SF_KILL_CANCELLED_ASYNC_TASK | \
+     EBF_SF_KILL_CANCELLED_RUN)
 
 enum EEBFShutdownState {
     EEBFShutdownStateNone = 0,
@@ -121,6 +126,6 @@ enum EEBFTaskPriority {
 
 extern char const* StrEEBFResult[];
 extern char const* StrEEBFTaskPriority[];
-extern char const* EBF_COMPONENT;
+extern char const* EBF_COMPONENT_NAME;
 
 #endif /* EBFWGENERAL_HPP_ */

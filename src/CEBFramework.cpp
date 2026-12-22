@@ -36,7 +36,7 @@ using namespace chrono;
 #define WAIT_INFINITY UINT32_MAX
 #define EBF_MAIN_THREAD_NAME "_EBF:RunThread"
 
-const char* EBF_COMPONENT = "EBF";
+const char* EBF_COMPONENT_NAME = "EBF";
 
 const char* StrEEBFResult[] = {"EEBFResOk",
                                "EEBFResNotSupported",
@@ -85,7 +85,8 @@ IEBFramework* IEBFramework::Create(uint32_t aDefaultMainloopTimeoutMs,
                 delete ret;
                 ret = nullptr;
             } else {
-                LOG_DEBUG_NA(*ret, EBF_COMPONENT, "EBF created successfully");
+                LOG_DEBUG_NA(*ret, EBF_COMPONENT_NAME,
+                             "EBF created successfully");
             }
         }
     } catch (...) {

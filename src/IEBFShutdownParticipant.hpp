@@ -11,8 +11,8 @@
 #ifndef IEBFSHUTDOWNPARTICIPANT_HPP_
 #define IEBFSHUTDOWNPARTICIPANT_HPP_
 
-#include <memory>
 #include <stdint.h>
+#include <memory>
 
 #include "CEBFShutdownWaitContext.hpp"
 #include "EBFGeneral.hpp"
