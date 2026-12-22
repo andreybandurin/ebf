@@ -1,30 +1,36 @@
 cmake_minimum_required(VERSION 3.10)
 project(ebf)
 
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -pthread")
-# -std=c++0x")
+set(QT_CREATOR_ENABLE_MAINTENANCE_TOOL_PROVIDER OFF)
+
+set(CMAKE_CXX_STANDARD 11)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_BUILD_TYPE "DEBUG")
-
-if(NOT DISABLE_EBF_LOGGING)
-  set(DISABLE_EBF_LOGGING TRUE)
-endif()
-if(NOT DEFINED ENABLE_EBF_CALL_WATCHDOG_DIRECTLY)
-  set(ENABLE_EBF_CALL_WATCHDOG_DIRECTLY TRUE)
-endif()
-
-message(STATUS "Disable EBF logging: ${DISABLE_EBF_LOGGING}")
-message(STATUS "Call watchdog directly: ${ENABLE_EBF_CALL_WATCHDOG_DIRECTLY}")
+find_package(Threads REQUIRED)
 
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 
-message(STATUS "C compiler: ${CMAKE_C_COMPILER}")
-message(STATUS "C++ compiler: ${CMAKE_CXX_COMPILER}")
+if(NOT DISABLE_EBF_LOGGING)
+  set(DISABLE_EBF_LOGGING TRUE)
+endif()
+if(NOT DEFINED ENABLE_EBF_CALL_WATCHDOG_DIRECTLY)
+  set(ENABLE_EBF_CALL_WATCHDOG_DIRECTLY FALSE)
+endif()
 
-set(EBF_INCLUDES inc)
-file(GLOB EBF_INCLUDE_FILES "inc/*.h*" "src/*.h*" "inc/sm/*.h*")
+message(STATUS "Disable EBF logging: ${DISABLE_EBF_LOGGING}")
+message(STATUS "Call watchdog directly: ${ENABLE_EBF_CALL_WATCHDOG_DIRECTLY}")
 
+if(DISABLE_EBF_LOGGING)
+  add_definitions(-DDISABLE_EBF_LOGGING)
+endif()
+if(ENABLE_EBF_CALL_WATCHDOG_DIRECTLY)
+  add_definitions(-DEBF_CALL_WATCHDOG_DIRECTLY)
+endif()
+
+set(EBF_INCLUDES ${CMAKE_SOURCE_DIR}/inc ${CMAKE_SOURCE_DIR}/src)
+set(EBF_LIBRARIES Threads::Threads stdc++)
 set(EBF_SOURCE_FILES
     src/CEBFEventProcessor.cpp
     src/CEBFramework.cpp
@@ -35,62 +41,70 @@ set(EBF_SOURCE_FILES
     src/CEBFWatchdog.cpp
     src/CEBFTimer.cpp
     src/TEBFTimerEvent.cpp
-    README.md
-)
+    README.md)
 
-if(DISABLE_EBF_LOGGING)
-  add_definitions(-DDISABLE_EBF_LOGGING)
-endif()
-if(ENABLE_EBF_CALL_WATCHDOG_DIRECTLY)
-  add_definitions(-DEBF_CALL_WATCHDOG_DIRECTLY)
-endif()
-
-include_directories(${EBF_INCLUDES} ${DEFAULT_INLUDE_DIRS})
-list(APPEND EBF_LIBRARIES pthread stdc++)
 message(STATUS "EBF includes: ${EBF_INCLUDES}")
 message(STATUS "EBF libraries: ${EBF_LIBRARIES}")
 
-add_library(${PROJECT_NAME} SHARED ${EBF_INCLUDE_FILES} ${EBF_SOURCE_FILES})
+add_library(${PROJECT_NAME} SHARED ${EBF_SOURCE_FILES})
+target_include_directories(${PROJECT_NAME} PRIVATE ${EBF_INCLUDES})
 target_link_libraries(${PROJECT_NAME} ${EBF_LIBRARIES})
 
 add_subdirectory(example)
-add_subdirectory(googletest)
 
-option(EBF_BUILD_TESTS "Build EBF unit tests" ON)
 if(EBF_BUILD_TESTS)
   enable_testing()
-#  find_package(GTest REQUIRED)
 
-  add_executable(ebf_logger_tests
-      test/CEBFLoggerTest.cpp
-  )
-  target_include_directories(ebf_logger_tests PRIVATE src inc)
+  if(NOT TARGET GTest::gtest)
+    find_package(GTest QUIET)
 
-  if(TARGET GTest::gmock)
-    set(EBF_GMOCK_TARGET GTest::gmock)
-  elseif(TARGET GTest::GMock)
-    set(EBF_GMOCK_TARGET GTest::GMock)
-  else()
-    find_library(EBF_GMOCK_LIBRARY NAMES gmock)
-    if(NOT EBF_GMOCK_LIBRARY)
-      message(FATAL_ERROR "Google Mock library (gmock) was not found")
+    if(NOT GTest_FOUND)
+      message(
+        STATUS "GTest not installed, downloading it from the official repo...")
+      include(FetchContent)
+
+      FetchContent_Declare(
+        googletest
+        GIT_REPOSITORY https://github.com/google/googletest
+        GIT_TAG v1.15.2
+        FIND_PACKAGE_ARGS NAMES GTest)
+
+      # MSVC only: force GTest to use dynamic CRT (/MD), to match the main
+      # project default settings
+      set(gtest_force_shared_crt
+          ON
+          CACHE BOOL "" FORCE)
+
+      FetchContent_MakeAvailable(googletest)
+    else()
+      message(STATUS "GTest aready installed, use it")
     endif()
-    set(EBF_GMOCK_TARGET ${EBF_GMOCK_LIBRARY})
   endif()
 
-  if(TARGET GTest::gtest_main)
-    set(EBF_GTEST_MAIN_TARGET GTest::gtest_main)
-  elseif(TARGET GTest::Main)
-    set(EBF_GTEST_MAIN_TARGET GTest::Main)
-  else()
-    message(FATAL_ERROR "Google Test main target was not found")
-  endif()
+  set(TEST_APP_NAMES logger-ut)
 
-  target_link_libraries(ebf_logger_tests PRIVATE
-      ebf
-      ${EBF_GMOCK_TARGET}
-      ${EBF_GTEST_MAIN_TARGET}
-  )
+  list(APPEND TEST_INCLUDES ${CMAKE_CURRENT_SOURCE_DIR})
+  list(APPEND TEST_LIBRARIES ebf GTest::gmock_main)
+  message(STATUS "Test includes: ${TEST_INCLUDES}")
+  message(STATUS "Test libraries: ${TEST_LIBRARIES}")
 
-  add_test(NAME ebf_logger_tests COMMAND ebf_logger_tests)
+  foreach(name ${TEST_APP_NAMES})
+
+    set(TEST_SOURCES test/${name}.cpp)
+    add_executable(${name} ${TEST_SOURCES})
+    target_include_directories(${name} PRIVATE ${TEST_INCLUDES} ${EBF_INCLUDES})
+    target_compile_features(${name} PRIVATE cxx_std_17)
+    target_compile_definitions(${name} PRIVATE TEST_PROJECT_NAME="${name}")
+    if(WIN32)
+      target_link_libraries(${name} ${TEST_LIBRARIES} ${EBF_LIBRARIES} winmm)
+    else()
+      target_link_libraries(${name} ${TEST_LIBRARIES} ${EBF_LIBRARIES})
+    endif()
+
+    # add_test(NAME ${name} COMMAND ${name})
+    include(GoogleTest)
+    gtest_discover_tests(${name})
+
+  endforeach()
+
 endif()

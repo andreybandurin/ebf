@@ -24,7 +24,6 @@ namespace {
 
 using ::testing::_;
 using ::testing::AnyNumber;
-// using ::testing::Invoke;
 using ::testing::StrictMock;
 
 using namespace std;
