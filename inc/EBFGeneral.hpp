@@ -61,6 +61,15 @@
 #define EBF_SF_KILL_CANCELLED \
     (EBF_SF_CANCEL_RUNNING | EBF_SF_KILL_CANCELLED_ASYNC_TASK | EBF_SF_KILL_CANCELLED_RUN)
 
+enum EEBFShutdownState {
+    EEBFShutdownStateNone = 0,
+    EEBFShutdownStatePrepare,
+    EEBFShutdownStateStarted,
+    EEBFShutdownStateWaitForCompletion,
+    EEBFShutdownStateCompleted,
+    EEBFShutdownStateMax
+};
+
 enum EEBFResult {
     EEBFResOk = 0,
     EEBFResNotSupported,
