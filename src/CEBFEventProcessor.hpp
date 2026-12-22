@@ -61,7 +61,6 @@ protected:
         const IEBFEventConsumer* aConsumer);
 
 protected:
-    IEBFramework& mEBF;
     std::atomic<EEPState> mState;
     static const char* StrEEPState[];
 

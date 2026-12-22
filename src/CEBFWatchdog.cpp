@@ -44,7 +44,7 @@ string to_string(native_handle_type aVal) {
 CEBFWatcher::CEBFWatcher(CEBFramework& aEBF, const string& aName,
                          uint32_t aTimeoutMs)
 #ifndef EBF_CALL_WATCHDOG_DIRECTLY
-    : CEBFWDTimerExpiredEventConsumer(aName)
+    : IEBFTimerExpiredEventConsumer(aName)
     , mEBF(aEBF)
 #else
     : mEBF(aEBF)
@@ -98,7 +98,7 @@ void CEBFWatcher::AbortWatchedThread() {
     }
 }
 
-void CEBFWatcher::HandleEvent(const CEBFWDTimerExpiredEvent& aEvent) {
+void CEBFWatcher::HandleEvent(const CEBFTimerExpiredEvent& aEvent) {
 #ifdef EBF_CALL_WATCHDOG_DIRECTLY
     if (
 #else
@@ -162,8 +162,7 @@ EEBFResult CEBFWatchdog::Init() {
 
     if (!mWatchThread && !mQuit) {
         EBF_LOG_DEBUG_NA("Initing...");
-        mWatchThread = make_shared<thread>(
-            [](CEBFWatchdog* aThis) { aThis->exec(); }, this);
+        mWatchThread = make_shared<thread>([this] { exec(); });
 
         if (mWatchThread) {
             EBF_LOG_DEBUG_NA("Successfully initied");

@@ -26,7 +26,7 @@
 class IEBFEvent;
 
 class IEBFEventConsumer {
-public:
+protected:
     IEBFEventConsumer(const std::string& aType) : mType(aType) {}
     virtual ~IEBFEventConsumer() = default;
 
@@ -35,6 +35,7 @@ public:
     IEBFEventConsumer& operator=(IEBFEventConsumer const&) = default;
     IEBFEventConsumer& operator=(IEBFEventConsumer&&) = default;
 
+public:
     virtual void HandleEvent(const IEBFEvent&) = 0;
 
     const std::string& Type() const { return mType; }
@@ -51,21 +52,21 @@ protected:
         : mType(aType), mConsumer(aConsumer) {}
     virtual ~IEBFEvent() = default;
 
-public:
     IEBFEvent(const IEBFEvent&) = default;
     IEBFEvent(IEBFEvent&&) = default;
     IEBFEvent& operator=(const IEBFEvent&) = default;
     IEBFEvent& operator=(IEBFEvent&&) = default;
 
+public:
     virtual std::shared_ptr<IEBFEvent> Clone() const = 0;
 
     const std::string& Type() const { return mType; }
     virtual const std::string LogType() const { return mType; }
-    const IEBFEventConsumer* Consumer() const { return mConsumer; }
+    const IEBFEventConsumer* const Consumer() const { return mConsumer; }
 
 protected:
-    std::string mType;
-    const IEBFEventConsumer* mConsumer = nullptr;
+    const std::string mType;
+    const IEBFEventConsumer* const mConsumer = nullptr;
 };
 
 #endif /* IEBFEVENT_HPP_ */

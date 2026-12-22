@@ -24,7 +24,7 @@
 #include "CEBFServiceEvent.hpp"
 #include "CEBFTimerMgr.hpp"
 #include "CEBFramework.hpp"
-#include "TEBFTimerEvent.hpp"
+#include "IEBFTimerEvent.hpp"
 
 #define TIMESTAMP_LEN (DATA_LEN + 1 + TIME_LEN + 1 + MS_LEN + 1)
 #define WINDOWS_SYSTEM_TIMER_GRANULARITY 16
@@ -51,8 +51,7 @@ EEBFResult CEBFTimerMgr::Init() {
 
     if (!mThread && !mQuit) {
         EBF_LOG_DEBUG_NA("Initing...");
-        mThread = make_shared<thread>(
-            [](CEBFTimerMgr* aThis) { aThis->exec(); }, this);
+        mThread = make_shared<thread>([this] { exec(); });
 
         if (mThread) {
             EBF_LOG_DEBUG_NA("Successfully initied");
@@ -106,6 +105,59 @@ EEBFResult CEBFTimerMgr::StartTimer(const char* aName, uint32_t aTimeoutMs,
     if (EEBFResOk == ret) {
         notify();
     }
+
+    return ret;
+}
+
+EEBFResult CEBFTimerMgr::RestartTimer(const char* aName, uint32_t aTimeoutMs,
+                                      int32_t aRepeat) {
+    EEBFResult ret = EEBFResOk;
+
+    {
+        lock_guard<mutex> lock(mTimerListMtx);
+        auto it =
+            find_if(mTimerList.begin(), mTimerList.end(),
+                    [&](const CEBFTimer& aTimer) { return aTimer == aName; });
+        (void)lock;
+
+        EBF_LOG_TRACE("Restarting timer %s, timeout: %d ms, repeat: %d", aName,
+                      aTimeoutMs, aRepeat);
+
+        if (it == mTimerList.end()) {
+            ret = EEBFResNoEntity;
+            EBF_LOG_WARNING("%s timer not found!", aName);
+        } else {
+            auto endTime = steady_clock::now() + milliseconds(aTimeoutMs);
+
+            it->Restart(aTimeoutMs, aRepeat);
+            /* Sort timers as restarted one can break the original
+             * sorted order */
+            mTimerList.sort([](const CEBFTimer& item1, const CEBFTimer& item2) {
+                return item1.EndTime() <= item2.EndTime();
+            });
+
+            mEBF.NotifyTimerStarted(aName, endTime);
+            EBF_LOG_INFO("%s timer restarted: timeout: %d ms, repeat: %d",
+                         aName, aTimeoutMs, aRepeat);
+        }
+    }
+
+    if (EEBFResOk == ret) {
+        notify();
+    }
+
+    return ret;
+}
+
+bool CEBFTimerMgr::IsTimerActive(const char* aName) {
+    bool ret = false;
+    lock_guard<mutex> lock(mTimerListMtx);
+    (void)lock;
+
+    ret = find_if(mTimerList.cbegin(), mTimerList.cend(),
+                  [&](const CEBFTimer& timer) {
+                      return timer == aName && timer.IsActive();
+                  }) != mTimerList.cend();
 
     return ret;
 }

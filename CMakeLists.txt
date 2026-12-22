@@ -12,7 +12,7 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 
-if(NOT DISABLE_EBF_LOGGING)
+if(NOT DEFINED DISABLE_EBF_LOGGING)
   set(DISABLE_EBF_LOGGING TRUE)
 endif()
 if(NOT DEFINED ENABLE_EBF_CALL_WATCHDOG_DIRECTLY)
@@ -32,15 +32,17 @@ endif()
 set(EBF_INCLUDES ${CMAKE_SOURCE_DIR}/inc ${CMAKE_SOURCE_DIR}/src)
 set(EBF_LIBRARIES Threads::Threads stdc++)
 set(EBF_SOURCE_FILES
+    src/CEBFAsyncTaskProcessor.cpp
+    src/CEBFAsyncTaskThread.cpp
     src/CEBFEventProcessor.cpp
     src/CEBFramework.cpp
     src/CEBFLogChannel.cpp
     src/CEBFLogger.cpp
     src/CEBFServiceEvent.cpp
+    src/CEBFTimer.cpp
     src/CEBFTimerMgr.cpp
     src/CEBFWatchdog.cpp
     src/CEBFTimer.cpp
-    src/TEBFTimerEvent.cpp
     README.md)
 
 message(STATUS "EBF includes: ${EBF_INCLUDES}")

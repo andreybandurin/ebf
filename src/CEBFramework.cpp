@@ -19,33 +19,52 @@
 #include <chrono>
 #include <iostream>
 
+#include "CEBFAsyncTaskProcessor.hpp"
 #include "CEBFEventProcessor.hpp"
 #include "CEBFLogger.hpp"
 #include "CEBFServiceEvent.hpp"
 #include "CEBFTimerMgr.hpp"
 #include "CEBFWatchdog.hpp"
 #include "CEBFramework.hpp"
+#include "IEBFAsyncTask.hpp"
+#include "TEBFAsyncTaskEvent.hpp"
 
 using namespace std;
 using namespace chrono;
 
 #define MIN_TIME_TO_PROCESS_EVENT 2
 #define WAIT_INFINITY UINT32_MAX
-#define EBF_MAIN_THREAD_NAME "RunThread"
+#define EBF_MAIN_THREAD_NAME "_EBF:RunThread"
 
 const char* EBF_COMPONENT = "EBF";
 
-const char* StrEEBFResult[] = {"EEBFResOk",           "EEBFResNotSupported",
-                               "EEBFResIOError",      "EEBFResNetError",
-                               "EEBFResBusy",         "EEBFResTimeout",
-                               "EEBFResInvalidState", "EEBFResInvalidArgument",
-                               "EEBFResNoMemory",     "EEBFResAccess",
-                               "EEBFResNoEntity",     "EEBFResAlreadyExists",
-                               "EEBFResFatal",        "EEBFResUnknown",
+const char* StrEEBFResult[] = {"EEBFResOk",
+                               "EEBFResNotSupported",
+                               "EEBFResIOError",
+                               "EEBFResNetError",
+                               "EEBFResBusy",
+                               "EEBFResTimeout",
+                               "EEBFResInvalidState",
+                               "EEBFResInvalidArgument",
+                               "EEBFResNoMemory",
+                               "EEBFResAccess",
+                               "EEBFResNoEntity",
+                               "EEBFResPending",
+                               "EEBFResAlreadyExists",
+                               "EEBFResFatal",
+                               "EEBFResLowPriority",
+                               "EEBFResUnknown",
                                "EEBFResMax"};
-const char* CEBFramework::StrEFWState[] = {
-    "EFWStateNotInitialized", "EFWStateIdle",   "EFWStateRunnng",
-    "EFWStatePaused",         "EFWStateClosed", "EFWStateMax"};
+const char* StrEEBFTaskPriority[] = {
+    "EEBFTaskPriImmediately", "EEBFTaskPriHigh",       "EEBFTaskPriNormal",
+    "EEBFTaskPriLow",         "EEBFTaskPriIfPossible", "EEBFTaskPriMax"};
+const char* CEBFramework::StrEFWState[] = {"EFWStateNotInitialized",
+                                           "EFWStateIniting",
+                                           "EFWStateIdle",
+                                           "EFWStateRunnng",
+                                           "EFWStatePaused",
+                                           "EFWStateClosed",
+                                           "EFWStateMax"};
 
 IEBFramework* IEBFramework::Create() {
     return Create(EBF_MAINLOOP_TIMEOUT_INFINITE, EBF_NO_WATCHDOG,
@@ -87,6 +106,10 @@ CEBFramework::CEBFramework(uint32_t aDefaultMainloopTimeoutMs,
         sizeof(StrEEBFResult) / sizeof(StrEEBFResult[0]) == EEBFResMax + 1,
         "StrEEBFResult & EEBFResult size mismatch");
     static_assert(
+        sizeof(StrEEBFTaskPriority) / sizeof(StrEEBFTaskPriority[0]) ==
+            EEBFTaskPriMax + 1,
+        "StrEEBFTaskPriority & EEBFTaskPriority size mismatch");
+    static_assert(
         sizeof(StrEFWState) / sizeof(StrEFWState[0]) == EFWStateMax + 1,
         "StrEFWState & EFWState size mismatch");
 }
@@ -108,6 +131,7 @@ EEBFResult CEBFramework::init() {
             break;
         }
 
+        mState = EFWStateIniting;
         mLogger = make_shared<CEBFLogger>(mDefaultSeverity);
         ret = mLogger->Init();
         if (ret != EEBFResOk) {
@@ -126,9 +150,10 @@ EEBFResult CEBFramework::init() {
             break;
         }
 
-        mServiceEventConsumer = make_shared<CEBFServiceEventConsumer>(*this);
+        mTimerMgr = make_shared<CEBFTimerMgr>(*this);
+        ret = mTimerMgr->Init();
         if (ret != EEBFResOk) {
-            EBF_LOG_ERROR("Cannot init CEBFServiceEventConsumer, error: %s!",
+            EBF_LOG_ERROR("Cannot init CEBFTimerMgr, error: %s!",
                           StrEEBFResult[(int)ret]);
             break;
         }
@@ -141,10 +166,18 @@ EEBFResult CEBFramework::init() {
             break;
         }
 
-        mTimerMgr = make_shared<CEBFTimerMgr>(*this);
-        ret = mTimerMgr->Init();
+        mAsyncTaskProcessor = make_shared<CEBFAsyncTaskProcessor>(*this);
+        ret = mAsyncTaskProcessor->Init();
         if (ret != EEBFResOk) {
-            EBF_LOG_ERROR("Cannot init CEBFTimerMgr, error: %s!",
+            ret = EEBFResNoMemory;
+            EBF_LOG_ERROR("Cannot create CEBFAsyncTaskProcessor, error: %s!",
+                          StrEEBFResult[(int)ret]);
+            break;
+        }
+
+        mServiceEventConsumer = make_shared<CEBFServiceEventConsumer>(*this);
+        if (ret != EEBFResOk) {
+            EBF_LOG_ERROR("Cannot init CEBFServiceEventConsumer, error: %s!",
                           StrEEBFResult[(int)ret]);
             break;
         }
@@ -177,7 +210,7 @@ EEBFResult CEBFramework::Run(uint32_t aMainloopTimeoutMs) {
     EEBFResult ret = EEBFResOk;
     bool exit = false;
 
-    if (EFWStateNotInitialized == mState) {
+    if (EFWStateNotInitialized == mState || EFWStateIniting == mState) {
         if (mLogger) {
             EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
         }
@@ -237,7 +270,7 @@ EEBFResult CEBFramework::Pause() {
     EEBFResult ret = EEBFResOk;
     EFWState old_state(mState);
 
-    if (EFWStateNotInitialized == mState) {
+    if (EFWStateNotInitialized == mState || EFWStateIniting == mState) {
         if (mLogger) {
             EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
         }
@@ -264,7 +297,7 @@ EEBFResult CEBFramework::Resume() {
     EEBFResult ret = EEBFResOk;
     EFWState old_state(mState);
 
-    if (EFWStateNotInitialized == mState) {
+    if (EFWStateNotInitialized == mState || EFWStateIniting == mState) {
         if (mLogger) {
             EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
         }
@@ -291,7 +324,7 @@ EEBFResult CEBFramework::Abort() {
     EEBFResult ret = EEBFResOk;
     EFWState old_state(mState);
 
-    if (EFWStateNotInitialized == mState) {
+    if (EFWStateNotInitialized == mState || EFWStateIniting == mState) {
         if (mLogger) {
             EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
         }
@@ -319,7 +352,7 @@ EEBFResult CEBFramework::Exit() {
     EEBFResult ret = EEBFResOk;
     EFWState old_state(mState);
 
-    if (EFWStateNotInitialized == mState) {
+    if (EFWStateNotInitialized == mState || EFWStateIniting == mState) {
         if (mLogger) {
             EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
         }
@@ -392,7 +425,7 @@ EEBFResult CEBFramework::StartTimer(const char* aName, uint32_t aTimeoutMs,
                                     int32_t aRepeat) {
     EEBFResult ret = EEBFResOk;
 
-    if (EFWStateNotInitialized == mState) {
+    if (EFWStateNotInitialized == mState || EFWStateIniting == mState) {
         if (mLogger) {
             EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
         }
@@ -404,16 +437,62 @@ EEBFResult CEBFramework::StartTimer(const char* aName, uint32_t aTimeoutMs,
     return ret;
 }
 
+EEBFResult CEBFramework::RestartTimer(const char* aName, uint32_t aTimeoutMs,
+                                      int32_t aRepeat) {
+    EEBFResult ret = EEBFResOk;
+
+    if (EFWStateNotInitialized == mState || EFWStateIniting == mState) {
+        if (mLogger) {
+            EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
+        }
+        ret = EEBFResInvalidState;
+    } else {
+        ret = mTimerMgr->RestartTimer(aName, aTimeoutMs, aRepeat);
+    }
+
+    return ret;
+}
+
+bool CEBFramework::IsTimerActive(const char* aName) const {
+    bool ret = false;
+
+    if (EFWStateNotInitialized == mState || EFWStateIniting == mState) {
+        if (mLogger) {
+            EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
+        }
+        ret = EEBFResInvalidState;
+    } else {
+        ret = mTimerMgr->IsTimerActive(aName);
+    }
+
+    return ret;
+}
+
 EEBFResult CEBFramework::StopTimer(const char* aName) {
     EEBFResult ret = EEBFResOk;
 
-    if (EFWStateNotInitialized == mState) {
+    if (EFWStateNotInitialized == mState || EFWStateIniting == mState) {
         if (mLogger) {
             EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
         }
         ret = EEBFResInvalidState;
     } else {
         ret = mTimerMgr->StopTimer(aName);
+    }
+
+    return ret;
+}
+
+EEBFResult CEBFramework::ExecAsyncTask(const IEBFAsyncTask& aTask) {
+    EEBFResult ret = EEBFResOk;
+
+    if (EFWStateNotInitialized == mState || EFWStateIniting == mState) {
+        if (mLogger) {
+            EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
+        }
+        ret = EEBFResInvalidState;
+    } else {
+        ret = mAsyncTaskProcessor->ExecAsyncTask(aTask.Clone());
     }
 
     return ret;
@@ -448,9 +527,62 @@ void CEBFramework::NotifyTimerExpired(
 #ifdef EBF_CALL_WATCHDOG_DIRECTLY
         mWatchdog->HandleTimerExpired(aName);
 #else
-        SendEvent(CEBFWDTimerExpiredEvent(aName, systemEnd));
+        SendEvent(CEBFTimerExpiredEvent(aName, systemEnd));
 #endif
         SendEvent(CEBFTimerExpiredEvent(aName, systemEnd));
+    }
+}
+
+void CEBFramework::NotifyAsyncTaskPending(const std::string& aName,
+                                          EEBFResult aResult) {
+    if (EFWStateNotInitialized == mState) {
+        if (mLogger) {
+            EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
+        }
+    } else {
+        SendEvent(CEBFAsyncTaskPendingEvent(aName, aResult));
+    }
+}
+
+void CEBFramework::NotifyAsyncTaskStarted(const std::string& aName,
+                                          EEBFResult aResult) {
+    if (EFWStateNotInitialized == mState) {
+        if (mLogger) {
+            EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
+        }
+    } else {
+        SendEvent(CEBFAsyncTaskStartedEvent(aName, aResult));
+    }
+}
+
+void CEBFramework::NotifyAsyncTaskCompleted(
+    const std::string&, const IEBFAsyncTaskEvent& aCompletedEvent) {
+    if (EFWStateNotInitialized == mState) {
+        if (mLogger) {
+            EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
+        }
+    } else {
+        SendEvent(aCompletedEvent);
+    }
+}
+
+void CEBFramework::NotifyThreadRun() {
+    if (EFWStateNotInitialized == mState) {
+        if (mLogger) {
+            EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
+        }
+    } else {
+        SendEvent(EEBFServiceEventThreadRun);
+    }
+}
+
+void CEBFramework::NotifyThreadFree() {
+    if (EFWStateNotInitialized == mState) {
+        if (mLogger) {
+            EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
+        }
+    } else {
+        SendEvent(EEBFServiceEventThreadFree);
     }
 }
 
@@ -459,7 +591,7 @@ void CEBFramework::notify() {
     (void)lock;
 
     mSleep = true;
-    mSleepCvr.notify_one();
+    mSleepCnd.notify_one();
 }
 
 void CEBFramework::callWatched(const function<void()>& aLambda) {
@@ -508,7 +640,7 @@ bool CEBFramework::sleepThenExit(uint32_t aMainloopTimeoutMs,
         unique_lock<mutex> lock(mSleepMtx);
 
         EBF_LOG_TRACE_NA("No more events to process, waiting for condvar");
-        mSleepCvr.wait(lock, [this]() { return mSleep; });
+        mSleepCnd.wait(lock, [this]() { return mSleep; });
         mSleep = false;
         EBF_LOG_TRACE_NA("Condvar notified");
     } else if (EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN == aMainloopTimeoutMs ||
@@ -526,7 +658,7 @@ bool CEBFramework::sleepThenExit(uint32_t aMainloopTimeoutMs,
             if (!mSleep) {
                 EBF_LOG_TRACE("No more events to process, waiting for %d ms",
                               milliseconds(aMainloopTimeoutMs) - elapsed);
-                status = mSleepCvr.wait_for(
+                status = mSleepCnd.wait_for(
                     lock, milliseconds(aMainloopTimeoutMs) - elapsed);
 
                 if (cv_status::no_timeout == status) {

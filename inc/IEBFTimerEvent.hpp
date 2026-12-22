@@ -20,16 +20,12 @@
 #define IEBFTimerEvent_H
 
 #include <chrono>
-#include "TEBFEvent.hpp"
+#include "IEBFEvent.hpp"
 
 class IEBFTimerEvent;
-class IEBFTimerStartedEvent;
-class IEBFTimerExpiredEvent;
-class CEBFTimerStartedEvent;
-class CEBFTimerExpiredEvent;
 
 class IEBFTimerEventConsumer : public IEBFEventConsumer {
-public:
+protected:
     IEBFTimerEventConsumer(const std::string& aType, const std::string& aName)
         : IEBFEventConsumer(aType), mName(aName) {}
     virtual ~IEBFTimerEventConsumer() = default;
@@ -39,6 +35,7 @@ public:
     IEBFTimerEventConsumer& operator=(const IEBFTimerEventConsumer&) = default;
     IEBFTimerEventConsumer& operator=(IEBFTimerEventConsumer&&) = default;
 
+public:
     void HandleEvent(const IEBFEvent& aEvent) final;
     virtual void HandleEvent(const IEBFTimerEvent&) = 0;
 
@@ -52,12 +49,14 @@ protected:
 };
 
 class IEBFTimerEvent : public IEBFEvent {
-public:
-    IEBFTimerEvent(const std::string& aType, const std::string& aName)
-        : IEBFEvent(aType), mName(aName) {}
+protected:
     IEBFTimerEvent(const std::string& aType, const std::string& aName,
+                   const std::chrono::system_clock::time_point& aEndTime)
+        : IEBFEvent(aType), mName(aName), mEndTime(aEndTime) {}
+    IEBFTimerEvent(const std::string& aType, const std::string& aName,
+                   const std::chrono::system_clock::time_point& aEndTime,
                    const IEBFTimerEventConsumer* aConsumer)
-        : IEBFEvent(aType, aConsumer), mName(aName) {}
+        : IEBFEvent(aType, aConsumer), mName(aName), mEndTime(aEndTime) {}
     virtual ~IEBFTimerEvent() = default;
 
     IEBFTimerEvent(const IEBFTimerEvent&) = default;
@@ -65,183 +64,29 @@ public:
     IEBFTimerEvent& operator=(const IEBFTimerEvent&) = default;
     IEBFTimerEvent& operator=(IEBFTimerEvent&&) = default;
 
+public:
     const std::string LogType() const override {
         return mType + "(" + mName + ")";
     }
     std::string const& Name() const { return mName; }
-
-protected:
-    std::string mName;
-};
-
-class IEBFTimerStartedEventConsumer : public IEBFTimerEventConsumer {
-public:
-    IEBFTimerStartedEventConsumer(const std::string& aType,
-                                  const std::string& aName)
-        : IEBFTimerEventConsumer(aType, aName) {}
-    virtual ~IEBFTimerStartedEventConsumer() = default;
-
-    IEBFTimerStartedEventConsumer(const IEBFTimerStartedEventConsumer&) =
-        default;
-    IEBFTimerStartedEventConsumer(IEBFTimerStartedEventConsumer&&) = default;
-    IEBFTimerStartedEventConsumer& operator=(
-        const IEBFTimerStartedEventConsumer&) = default;
-    IEBFTimerStartedEventConsumer& operator=(IEBFTimerStartedEventConsumer&&) =
-        default;
-
-    void HandleEvent(const IEBFTimerEvent& aEvent) final;
-    virtual void HandleEvent(const IEBFTimerStartedEvent&) = 0;
-};
-
-class IEBFTimerStartedEvent : public IEBFTimerEvent {
-    // For derived types only
-protected:
-    IEBFTimerStartedEvent(const std::string& aType, const std::string& aName,
-                          const std::chrono::system_clock::time_point& aEndTime)
-        : IEBFTimerEvent(aType, aName), mEndTime(aEndTime) {}
-    IEBFTimerStartedEvent(const std::string& aType, const std::string& aName,
-                          const std::chrono::system_clock::time_point& aEndTime,
-                          const IEBFTimerStartedEventConsumer* aConsumer)
-        : IEBFTimerEvent(aType, aName, aConsumer), mEndTime(aEndTime) {}
-    virtual ~IEBFTimerStartedEvent() = default;
-
-    IEBFTimerStartedEvent(const IEBFTimerStartedEvent&) = default;
-    IEBFTimerStartedEvent(IEBFTimerStartedEvent&&) = default;
-    IEBFTimerStartedEvent& operator=(const IEBFTimerStartedEvent&) = default;
-    IEBFTimerStartedEvent& operator=(IEBFTimerStartedEvent&&) = default;
-
-public:
     const std::chrono::system_clock::time_point& EndTime() const {
         return mEndTime;
     }
 
 protected:
+    const std::string mName;
     std::chrono::system_clock::time_point mEndTime;
 };
 
-class CEBFTimerStartedEventConsumer : public IEBFTimerStartedEventConsumer {
-public:
-    CEBFTimerStartedEventConsumer(const std::string& aName)
-        : IEBFTimerStartedEventConsumer("CEBFTimerStartedEvent", aName) {}
-    virtual ~CEBFTimerStartedEventConsumer() = default;
+inline void IEBFTimerEventConsumer::HandleEvent(const IEBFEvent& aEvent) {
+    try {
+        const auto& timerEvent = dynamic_cast<const IEBFTimerEvent&>(aEvent);
 
-    CEBFTimerStartedEventConsumer(const CEBFTimerStartedEventConsumer&) =
-        default;
-    CEBFTimerStartedEventConsumer(CEBFTimerStartedEventConsumer&&) = default;
-    CEBFTimerStartedEventConsumer& operator=(
-        const CEBFTimerStartedEventConsumer&) = default;
-    CEBFTimerStartedEventConsumer& operator=(CEBFTimerStartedEventConsumer&&) =
-        default;
-
-    void HandleEvent(const IEBFTimerStartedEvent& aEvent) final;
-    virtual void HandleEvent(const CEBFTimerStartedEvent&) = 0;
-};
-
-class CEBFTimerStartedEvent : public IEBFTimerStartedEvent {
-public:
-    CEBFTimerStartedEvent(const std::string& aName,
-                          const std::chrono::system_clock::time_point& aEndTime)
-        : IEBFTimerStartedEvent("CEBFTimerStartedEvent", aName, aEndTime) {}
-    CEBFTimerStartedEvent(const std::string& aName,
-                          const std::chrono::system_clock::time_point& aEndTime,
-                          const IEBFTimerStartedEventConsumer* aConsumer)
-        : IEBFTimerStartedEvent("CEBFTimerStartedEvent", aName, aEndTime,
-                                aConsumer) {}
-    virtual ~CEBFTimerStartedEvent() = default;
-
-    CEBFTimerStartedEvent(const CEBFTimerStartedEvent&) = default;
-    CEBFTimerStartedEvent(CEBFTimerStartedEvent&&) = default;
-    CEBFTimerStartedEvent& operator=(const CEBFTimerStartedEvent&) = default;
-    CEBFTimerStartedEvent& operator=(CEBFTimerStartedEvent&&) = default;
-
-    std::shared_ptr<IEBFEvent> Clone() const override {
-        return std::make_shared<CEBFTimerStartedEvent>(*this);
-    }
-};
-
-class IEBFTimerExpiredEventConsumer : public IEBFTimerEventConsumer {
-public:
-    IEBFTimerExpiredEventConsumer(const std::string& aType,
-                                  const std::string& aName)
-        : IEBFTimerEventConsumer(aType, aName) {}
-    virtual ~IEBFTimerExpiredEventConsumer() = default;
-
-    IEBFTimerExpiredEventConsumer(const IEBFTimerExpiredEventConsumer&) =
-        default;
-    IEBFTimerExpiredEventConsumer(IEBFTimerExpiredEventConsumer&&) = default;
-    IEBFTimerExpiredEventConsumer& operator=(
-        const IEBFTimerExpiredEventConsumer&) = default;
-    IEBFTimerExpiredEventConsumer& operator=(IEBFTimerExpiredEventConsumer&&) =
-        default;
-
-    void HandleEvent(const IEBFTimerEvent& aEvent) final;
-    virtual void HandleEvent(const IEBFTimerExpiredEvent&) = 0;
-};
-
-class IEBFTimerExpiredEvent : public IEBFTimerEvent {
-    // For derived types only
-protected:
-    IEBFTimerExpiredEvent(const std::string& aType, const std::string& aName,
-                          const std::chrono::system_clock::time_point& aEndTime)
-        : IEBFTimerEvent(aType, aName), mEndTime(aEndTime) {}
-    IEBFTimerExpiredEvent(const std::string& aType, const std::string& aName,
-                          const std::chrono::system_clock::time_point& aEndTime,
-                          const IEBFTimerExpiredEventConsumer* aConsumer)
-        : IEBFTimerEvent(aType, aName, aConsumer), mEndTime(aEndTime) {}
-    virtual ~IEBFTimerExpiredEvent() = default;
-
-    IEBFTimerExpiredEvent(const IEBFTimerExpiredEvent&) = default;
-    IEBFTimerExpiredEvent(IEBFTimerExpiredEvent&&) = default;
-    IEBFTimerExpiredEvent& operator=(const IEBFTimerExpiredEvent&) = default;
-    IEBFTimerExpiredEvent& operator=(IEBFTimerExpiredEvent&&) = default;
-
-public:
-    const std::chrono::system_clock::time_point& EndTime() const {
-        return mEndTime;
-    }
-
-protected:
-    std::chrono::system_clock::time_point mEndTime;
-};
-
-class CEBFTimerExpiredEventConsumer : public IEBFTimerExpiredEventConsumer {
-public:
-    CEBFTimerExpiredEventConsumer(const std::string& aName)
-        : IEBFTimerExpiredEventConsumer("CEBFTimerExpiredEvent", aName) {}
-    virtual ~CEBFTimerExpiredEventConsumer() = default;
-
-    CEBFTimerExpiredEventConsumer(const CEBFTimerExpiredEventConsumer&) =
-        default;
-    CEBFTimerExpiredEventConsumer(CEBFTimerExpiredEventConsumer&&) = default;
-    CEBFTimerExpiredEventConsumer& operator=(
-        const CEBFTimerExpiredEventConsumer&) = default;
-    CEBFTimerExpiredEventConsumer& operator=(CEBFTimerExpiredEventConsumer&&) =
-        default;
-
-    void HandleEvent(const IEBFTimerExpiredEvent& aEvent) final;
-    virtual void HandleEvent(const CEBFTimerExpiredEvent&) = 0;
-};
-
-class CEBFTimerExpiredEvent : public IEBFTimerExpiredEvent {
-public:
-    CEBFTimerExpiredEvent(const std::string& aName,
-                          const std::chrono::system_clock::time_point& aEndTime)
-        : IEBFTimerExpiredEvent("CEBFTimerExpiredEvent", aName, aEndTime) {}
-    CEBFTimerExpiredEvent(const std::string& aName,
-                          const std::chrono::system_clock::time_point& aEndTime,
-                          const IEBFTimerExpiredEventConsumer* aConsumer)
-        : IEBFTimerExpiredEvent("CEBFTimerExpiredEvent", aName, aEndTime,
-                                aConsumer) {}
-    virtual ~CEBFTimerExpiredEvent() = default;
-
-    CEBFTimerExpiredEvent(const CEBFTimerExpiredEvent&) = default;
-    CEBFTimerExpiredEvent(CEBFTimerExpiredEvent&&) = default;
-    CEBFTimerExpiredEvent& operator=(const CEBFTimerExpiredEvent&) = default;
-    CEBFTimerExpiredEvent& operator=(CEBFTimerExpiredEvent&&) = default;
-
-    std::shared_ptr<IEBFEvent> Clone() const override {
-        return std::make_shared<CEBFTimerExpiredEvent>(*this);
-    }
-};
+        // Empty name means the consumer handles all IEBFTimerEvent events
+        if (timerEvent.Name() == Name() || Name() == "") {
+            HandleEvent(timerEvent);
+        }
+    } catch (const std::bad_cast&) {}
+}
 
 #endif  // IEBFTimerEvent_H

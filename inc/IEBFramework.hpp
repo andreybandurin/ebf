@@ -33,6 +33,7 @@ class IEBFEvent;
 class IEBFEventProcessor;
 class IEBFEventConsumer;
 class IEBFLogger;
+class IEBFAsyncTask;
 
 class IEBFramework {
 protected:
@@ -89,7 +90,15 @@ public:
      */
     virtual EEBFResult StartTimer(const char* aName, uint32_t aTimeoutMs,
                                   int32_t aRepeat) = 0;
+    virtual EEBFResult RestartTimer(const char* aName, uint32_t aTimeoutMs,
+                                    int32_t aRepeat) = 0;
+    virtual bool IsTimerActive(const char* aName) const = 0;
     virtual EEBFResult StopTimer(const char* aName) = 0;
+
+    /*
+     * Async Tasks
+     */
+    virtual EEBFResult ExecAsyncTask(const IEBFAsyncTask& aTask) = 0;
 
 protected:
     virtual EEBFResult init() = 0;

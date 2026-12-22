@@ -28,6 +28,7 @@ implementation and examples.
 - [Events and consumers](#events-and-consumers)
 - [Declaring custom events](#declaring-custom-events)
 - [Timer API](#timer-api)
+- [Asynchronous tasks](#asynchronous-tasks)
 - [Logging API](#logging-api)
 - [Common types and constants](#common-types-and-constants)
 - [Public headers](#public-headers)
@@ -461,6 +462,9 @@ const std::string& Name() const;
 `Name()` returns the timer name. `LogType()` returns the event type together
 with the timer name in the form `type(name)`.
 
+Timer names beginning with the `_EBF` prefix are reserved for internal EBF
+use. Applications must not use this prefix for their own timers.
+
 ### Timer-started notifications
 
 The public types are:
@@ -517,6 +521,115 @@ The timer manager runs independently of the event loop and enqueues timer
 notifications for normal event processing. Timer callbacks therefore execute
 on the thread calling `Run()`, not on the timer manager's worker thread.
 
+
+## Asynchronous tasks
+
+Headers: `IEBFAsyncTask.hpp`, `IEBFAsyncTaskEvent.hpp`, and
+`TEBFAsyncTaskEvent.hpp`.
+
+An asynchronous task implements `IEBFAsyncTask::Exec()` and `Clone()`.
+Submit it with `IEBFramework::ExecAsyncTask()`. The framework clones the task
+and schedules it on a worker thread; the task body therefore does not block the
+event-loop thread.
+
+### Complete example
+
+Build and run the `async-task` example from `example/async-task.cpp`. It demonstrates two task/result patterns in one program:
+
+1. **Basic completion:** `CBasicAsyncTask::Exec()` logs a message, sleeps
+   with `std::this_thread::sleep_for()`, and returns `EEBFResOk`. The default
+   `IEBFAsyncTask::GetResult()` creates a `CEBFAsyncTaskCompletedEvent`.
+2. **Completion with custom data:** `CDataAsyncTask` performs the same kind
+   of delayed work and overrides `GetResult()`. It returns
+   `CDataCompletedEvent`, derived from `CEBFAsyncTaskCompletedEvent`, carrying
+   a `std::string` and a `uint32_t`. Its `Clone()` override preserves the
+   derived event type when the framework queues the event.
+
+The example registers task-name-filtered completion consumers before
+submitting either task. The callbacks run on the framework event-loop thread,
+inspect the result, and request framework exit after both completions have
+been delivered. This keeps the example self-contained and demonstrates that
+the task's worker-thread execution and event-loop callbacks are separate.
+
+### Task interface
+
+The public submission method is:
+
+```cpp
+EEBFResult IEBFramework::ExecAsyncTask(const IEBFAsyncTask& aTask);
+```
+
+A task implementation must provide:
+
+```cpp
+EEBFResult Exec(IEBFramework& aFramework) override;
+std::shared_ptr<IEBFAsyncTask> Clone() const override;
+```
+
+Tasks also have a name, priority, and watchdog timeout. The task name is used
+to match active/pending tasks and to route task events to consumers; use
+distinct names for concurrently outstanding tasks.
+
+Task names beginning with the `_EBF` prefix are reserved for internal EBF
+use. Applications must not use this prefix for their own tasks.
+
+### Priority and submission results
+
+The priorities, from highest to lowest, are:
+
+- `EEBFTaskPriImmediately`
+- `EEBFTaskPriHigh`
+- `EEBFTaskPriNormal`
+- `EEBFTaskPriLow`
+- `EEBFTaskPriIfPossible`
+
+The processor queues tasks by priority and uses worker threads to execute
+them. Submission results describe scheduling, not task completion:
+`EEBFResOk` means the task was enqueued, `EEBFResPending` means it remains
+in the pending queue, and `EEBFResBusy` may mean a low-priority
+`IfPossible` task was discarded because capacity was unavailable.
+`EEBFResAlreadyExists` indicates a task with the same name is already
+pending or active. Completion is reported separately through events.
+
+A task can fail to start after it has been accepted for scheduling. For
+example, the processor may fail to create a worker thread, or a worker may
+reject the task when it is assigned. In these cases the processor removes the
+task from the pending queue and sends a `CEBFAsyncTaskCompletedEvent` with
+the corresponding error result (`EEBFResUnknown` if worker-thread creation
+failed, or the result returned by the worker if task assignment failed).
+The task does not receive a `CEBFAsyncTaskStartedEvent`, because its
+`Exec()` method was never called.
+
+A task discarded because its priority is `EEBFTaskPriIfPossible` and no
+worker capacity is available also receives a
+`CEBFAsyncTaskCompletedEvent`, with `EEBFResLowPriority`. Thus, a
+`Completed` event is the terminal notification for an accepted task even
+when execution never started; consumers must not assume that every
+`Completed` event is preceded by a `Started` event.
+
+### Lifecycle and custom completion events
+
+The built-in lifecycle event types are:
+
+- `CEBFAsyncTaskPendingEvent`
+- `CEBFAsyncTaskStartedEvent`
+- `CEBFAsyncTaskCompletedEvent`
+
+Each has a corresponding typed consumer interface in
+`TEBFAsyncTaskEvent.hpp`. Consumers can be constructed with a task name to
+receive events for that task, or an empty name to receive events for all tasks.
+
+Override `GetResult(EEBFResult)` to return a specialized event derived from
+`CEBFAsyncTaskCompletedEvent`. If the event adds fields, override
+`Clone()` in the derived event so the queued clone retains those fields and
+the dynamic type. A completion consumer receives the base
+`CEBFAsyncTaskCompletedEvent&`; it can safely downcast to the custom event
+type when it needs the additional payload.
+
+Task bodies execute on worker threads. Lifecycle event consumers execute on
+the event-loop thread. Protect shared application state accessed by both.
+When the pool has been idle for the configured timeout, EBF can reduce it by
+retiring idle worker threads.
 ## Logging API
 
 Header: `IEBFLogger.hpp`

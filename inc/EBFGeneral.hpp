@@ -43,7 +43,9 @@ enum EEBFResult {
     EEBFResAccess,
     EEBFResNoEntity,
     EEBFResAlreadyExists,
+    EEBFResPending,
     EEBFResFatal,
+    EEBFResLowPriority,
     EEBFResUnknown,
     EEBFResMax
 };
@@ -68,7 +70,17 @@ enum EEBFLogChannel : uint32_t {
     EEEBFLogChannelCustomOffset = 0x100
 };
 
+enum EEBFTaskPriority {
+    EEBFTaskPriImmediately = 0,
+    EEBFTaskPriHigh,
+    EEBFTaskPriNormal,
+    EEBFTaskPriLow,
+    EEBFTaskPriIfPossible,
+    EEBFTaskPriMax
+};
+
 extern char const* StrEEBFResult[];
+extern char const* StrEEBFTaskPriority[];
 extern char const* EBF_COMPONENT;
 
 #endif /* EBFWGENERAL_HPP_ */
