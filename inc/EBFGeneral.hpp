@@ -30,6 +30,37 @@
 #define EBF_TIMER_REPEAT_INFINITY -1
 #define EBF_NO_WATCHDOG 0
 
+/*
+ * Shutdown policy flags.
+ *
+ * Individual flags describe one shutdown action. Aggregate policies below
+ * combine the individual flags into progressively stricter policy levels.
+ */
+#define EBF_SF_NONE 0u
+
+#define EBF_SF_CANCEL_PENDING_ASYNC_TASK (1u << 0)
+#define EBF_SF_CANCEL_PENDING_RUN (1u << 1)
+#define EBF_SF_CANCEL_RUNNING_ASYNC_TASK (1u << 2)
+#define EBF_SF_CANCEL_RUN_THREAD (1u << 3)
+#define EBF_SF_STOP_CANCELLED_ASYNC_TASK (1u << 4)
+#define EBF_SF_STOP_CANCELLED_RUN (1u << 5)
+#define EBF_SF_DETACH_CANCELLED_ASYNC_TASK (1u << 6)
+#define EBF_SF_DETACH_CANCELLED_RUN (1u << 7)
+#define EBF_SF_KILL_CANCELLED_ASYNC_TASK (1u << 8)
+#define EBF_SF_KILL_CANCELLED_RUN (1u << 9)
+
+/* Aggregate policy levels. Use bitwise OR; policy masks are not ordinal values. */
+#define EBF_SF_CANCEL_PENDING \
+    (EBF_SF_CANCEL_PENDING_ASYNC_TASK | EBF_SF_CANCEL_PENDING_RUN)
+#define EBF_SF_CANCEL_RUNNING \
+    (EBF_SF_CANCEL_PENDING | EBF_SF_CANCEL_RUNNING_ASYNC_TASK | EBF_SF_CANCEL_RUN_THREAD)
+#define EBF_SF_STOP_CANCELLED \
+    (EBF_SF_CANCEL_RUNNING | EBF_SF_STOP_CANCELLED_ASYNC_TASK | EBF_SF_STOP_CANCELLED_RUN)
+#define EBF_SF_DETACH_CANCELLED \
+    (EBF_SF_STOP_CANCELLED | EBF_SF_DETACH_CANCELLED_ASYNC_TASK | EBF_SF_DETACH_CANCELLED_RUN)
+#define EBF_SF_KILL_CANCELLED \
+    (EBF_SF_DETACH_CANCELLED | EBF_SF_KILL_CANCELLED_ASYNC_TASK | EBF_SF_KILL_CANCELLED_RUN)
+
 enum EEBFResult {
     EEBFResOk = 0,
     EEBFResNotSupported,
