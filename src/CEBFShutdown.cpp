@@ -1,4 +1,4 @@
-/*****************************************************************************
+/******************************************************************************
  * CEBFShutdown.cpp - Coordinated shutdown implementation
  * Copyright (C) 2026 Andrey Bandurin <Andrey.Bandurin@gmail.com>
  *
@@ -6,7 +6,15 @@
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
- *****************************************************************************/
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://gnu.org>.
+ ******************************************************************************/
 
 #include <algorithm>
 #include <chrono>
@@ -594,23 +602,10 @@ EEBFResult CEBFShutdown::runWaitPhase() {
      */
     vector<IEBFShutdownParticipant*> deferredCompletion;
 
-    const auto waitForContext =
-        [](const shared_ptr<CEBFShutdownWaitContext>& aContext) {
-            EEBFResult result = EEBFResPending;
-            unique_lock<mutex> lock(aContext->mMtx);
-
-            aContext->mCnd.wait(lock, [&aContext]() {
-                return aContext->mResult != EEBFResPending;
-            });
-            result = aContext->mResult;
-
-            return result;
-        };
-
     for (size_t i = 0; i < waitItems.size(); ++i) {
         IEBFShutdownParticipant* participant = waitItems[i].mParticipant;
         shared_ptr<CEBFShutdownWaitContext> context = waitItems[i].mContext;
-        EEBFResult waitResult = normalizeResult(waitForContext(context));
+        EEBFResult waitResult = normalizeResult(context->Wait());
         unsigned int attempt = 1;
 
         while ((waitResult == EEBFResTimeout || waitResult == EEBFResBusy) &&
