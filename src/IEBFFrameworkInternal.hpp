@@ -40,7 +40,8 @@ protected:
 public:
     virtual ~IEBFFrameworkInternal() = default;
 
-    /* User callback lifetime tracking shared by event and async-task workers. */
+    /* User callback lifetime tracking shared by event and async-task workers.
+     */
     virtual void EnterUserCallback() = 0;
     virtual void LeaveUserCallback() = 0;
     virtual void WaitForUserCallbacks() = 0;

@@ -718,9 +718,8 @@ void CEBFramework::LeaveUserCallback() {
 
 void CEBFramework::WaitForUserCallbacks() {
     unique_lock<mutex> lock(mUserCallbacksMtx);
-    mUserCallbacksCnd.wait(lock, [this]() {
-        return mActiveUserCallbacks == 0;
-    });
+    mUserCallbacksCnd.wait(lock,
+                           [this]() { return mActiveUserCallbacks == 0; });
 }
 
 void CEBFramework::notify() {

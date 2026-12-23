@@ -101,14 +101,15 @@ private:
     TParticipantMap mParticipants;
     std::vector<IEBFShutdownParticipant*> mParticipantOrder;
 
+    /* One lazy worker owns execution of all shutdown phases. */
+    IEBFFrameworkInternal& mEBF;
+
     /* Protects the active policy; independent of the execution lock so a
      * running shutdown can be escalated while it waits for participants. */
     mutable std::mutex mPolicyMtx;
     uint32_t mPolicy;
     std::atomic<EEBFShutdownState> mState;
 
-    /* One lazy worker owns execution of all shutdown phases. */
-    IEBFFrameworkInternal& mEBF;
     mutable std::mutex mCoordinatorMtx;
     std::condition_variable mCoordinatorCnd;
     std::condition_variable mCompletionCnd;

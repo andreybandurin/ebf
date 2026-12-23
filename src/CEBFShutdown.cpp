@@ -134,8 +134,8 @@ EEBFResult CEBFShutdown::Shutdown(uint32_t aPolicy) {
             (void)lock;
             if (!mCoordinatorStarted) {
                 try {
-                    mCoordinatorThread = thread(&CEBFShutdown::coordinatorLoop,
-                                                this);
+                    mCoordinatorThread =
+                        thread(&CEBFShutdown::coordinatorLoop, this);
                     mCoordinatorStarted = true;
                 } catch (...) {
                     ret = EEBFResNoMemory;
@@ -152,9 +152,8 @@ EEBFResult CEBFShutdown::Shutdown(uint32_t aPolicy) {
         ret = EEBFResPending;
     } else if (ret == EEBFResOk) {
         unique_lock<mutex> lock(mCoordinatorMtx);
-        mCompletionCnd.wait(lock, [this]() {
-            return mState == EEBFShutdownStateCompleted;
-        });
+        mCompletionCnd.wait(
+            lock, [this]() { return mState == EEBFShutdownStateCompleted; });
         ret = mShutdownResult.load();
     }
     return ret;
@@ -163,9 +162,8 @@ EEBFResult CEBFShutdown::Shutdown(uint32_t aPolicy) {
 void CEBFShutdown::coordinatorLoop() {
     {
         unique_lock<mutex> lock(mCoordinatorMtx);
-        mCoordinatorCnd.wait(lock, [this]() {
-            return mRequestPending || mCoordinatorExit;
-        });
+        mCoordinatorCnd.wait(
+            lock, [this]() { return mRequestPending || mCoordinatorExit; });
         if (mCoordinatorExit) {
             return;
         }
@@ -208,7 +206,8 @@ EEBFResult CEBFShutdown::executeShutdown() {
     if (continueShutdown && currentState == EEBFShutdownStateStarted) {
         EEBFResult phaseResult = runSynchronousPhase(EEBFShutdownStateStarted);
         ret = mergeResult(ret, phaseResult);
-        if (phaseResult != EEBFResOk && !shouldContinueAfterError(phaseResult)) {
+        if (phaseResult != EEBFResOk &&
+            !shouldContinueAfterError(phaseResult)) {
             continueShutdown = false;
         } else {
             mState = EEBFShutdownStateWaitForCompletion;
@@ -220,14 +219,15 @@ EEBFResult CEBFShutdown::executeShutdown() {
         currentState == EEBFShutdownStateWaitForCompletion) {
         EEBFResult phaseResult = runWaitPhase();
         ret = mergeResult(ret, phaseResult);
-        if (phaseResult != EEBFResOk && !shouldContinueAfterError(phaseResult)) {
+        if (phaseResult != EEBFResOk &&
+            !shouldContinueAfterError(phaseResult)) {
             continueShutdown = false;
         }
     }
 
-    if (continueShutdown &&
-        mState == EEBFShutdownStateWaitForCompletion) {
-        EEBFResult phaseResult = runSynchronousPhase(EEBFShutdownStateCompleted);
+    if (continueShutdown && mState == EEBFShutdownStateWaitForCompletion) {
+        EEBFResult phaseResult =
+            runSynchronousPhase(EEBFShutdownStateCompleted);
         ret = mergeResult(ret, phaseResult);
         if (phaseResult == EEBFResOk || shouldContinueAfterError(phaseResult)) {
             mState = EEBFShutdownStateCompleted;
