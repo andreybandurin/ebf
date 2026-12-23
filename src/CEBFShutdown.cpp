@@ -533,7 +533,7 @@ EEBFResult CEBFShutdown::runWaitPhase() {
             context->mCondition.wait(lock, [context]() {
                 return context->mResult != EEBFResPending;
             });
-            waitResult = context->mResult;
+            waitResult = normalizeResult(context->mResult);
         }
 
         savePhaseResult(waitItems[i].mParticipant,
