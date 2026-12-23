@@ -23,7 +23,7 @@
 #include "CEBFLogger.hpp"
 #include "CEBFWatchdog.hpp"
 #include "IEBFAsyncTask.hpp"
-#include "IFrameworkInternal.hpp"
+#include "IEBFFrameworkInternal.hpp"
 #include "TEBFAsyncTaskEvent.hpp"
 
 namespace ebf {
@@ -34,7 +34,7 @@ const char* CEBFAsyncTaskThread::StrEATState[] = {
     "EATStateEmpty", "EATStateRunning", "EATStateActive", "EATStateFailed",
     "EATStateMax"};
 
-CEBFAsyncTaskThread::CEBFAsyncTaskThread(IFrameworkInternal& aEBF)
+CEBFAsyncTaskThread::CEBFAsyncTaskThread(IEBFFrameworkInternal& aEBF)
     : mEBF(aEBF), mState(EATStateEmpty), mExit(false) {
     static_assert(
         sizeof(StrEATState) / sizeof(StrEATState[0]) == EATStateMax + 1,

@@ -23,7 +23,7 @@
 #include "CEBFLogger.hpp"
 #include "CEBFServiceEvent.hpp"
 #include "IEBFAsyncTask.hpp"
-#include "IFrameworkInternal.hpp"
+#include "IEBFFrameworkInternal.hpp"
 #include "TEBFAsyncTaskEvent.hpp"
 #include "TEBFTimerEvent.hpp"
 
@@ -39,7 +39,7 @@ using namespace std;
 class CEBFThreadPoolTimerExpiredEventConsumer
     : public IEBFTimerExpiredEventConsumer {
 public:
-    CEBFThreadPoolTimerExpiredEventConsumer(IFrameworkInternal& aEBF,
+    CEBFThreadPoolTimerExpiredEventConsumer(IEBFFrameworkInternal& aEBF,
                                             CEBFAsyncTaskProcessor& aParent)
         : IEBFTimerExpiredEventConsumer(THREAD_POOL_TIMER_NAME)
         , mEBF(aEBF)
@@ -57,14 +57,14 @@ public:
     }
 
 protected:
-    IFrameworkInternal& mEBF;
+    IEBFFrameworkInternal& mEBF;
     CEBFAsyncTaskProcessor& mParent;
 };
 
 class CEBFAnyAsyncTaskCompletedEventConsumer
     : public IEBFAsyncTaskCompletedEventConsumer {
 public:
-    CEBFAnyAsyncTaskCompletedEventConsumer(IFrameworkInternal& aEBF,
+    CEBFAnyAsyncTaskCompletedEventConsumer(IEBFFrameworkInternal& aEBF,
                                            CEBFAsyncTaskProcessor& aParent)
         : IEBFAsyncTaskCompletedEventConsumer("")
         , mEBF(aEBF)
@@ -82,13 +82,13 @@ public:
     }
 
 protected:
-    IFrameworkInternal& mEBF;
+    IEBFFrameworkInternal& mEBF;
     CEBFAsyncTaskProcessor& mParent;
 };
 
 class CEBFThreadRunEventConsumer : public IEBFServiceEventConsumer {
 public:
-    CEBFThreadRunEventConsumer(IFrameworkInternal& aEBF,
+    CEBFThreadRunEventConsumer(IEBFFrameworkInternal& aEBF,
                                CEBFAsyncTaskProcessor& aParent)
         : mEBF(aEBF), mParent(aParent) {
         mEBF.SubscribeConsumer(this);
@@ -105,13 +105,13 @@ public:
     }
 
 protected:
-    IFrameworkInternal& mEBF;
+    IEBFFrameworkInternal& mEBF;
     CEBFAsyncTaskProcessor& mParent;
 };
 
 class CEBFThreadFreeEventConsumer : public IEBFServiceEventConsumer {
 public:
-    CEBFThreadFreeEventConsumer(IFrameworkInternal& aEBF,
+    CEBFThreadFreeEventConsumer(IEBFFrameworkInternal& aEBF,
                                 CEBFAsyncTaskProcessor& aParent)
         : mEBF(aEBF), mParent(aParent) {
         mEBF.SubscribeConsumer(this);
@@ -129,7 +129,7 @@ public:
     }
 
 protected:
-    IFrameworkInternal& mEBF;
+    IEBFFrameworkInternal& mEBF;
     CEBFAsyncTaskProcessor& mParent;
 };
 
@@ -138,7 +138,7 @@ shared_ptr<IEBFAsyncTaskEvent> IEBFAsyncTask::GetResult(
     return make_shared<CEBFAsyncTaskCompletedEvent>(Name(), aResult);
 }
 
-CEBFAsyncTaskProcessor::CEBFAsyncTaskProcessor(IFrameworkInternal& aEBF)
+CEBFAsyncTaskProcessor::CEBFAsyncTaskProcessor(IEBFFrameworkInternal& aEBF)
     : IEBFAsyncTaskProcessor(aEBF)
     , mHWCoreCount(thread::hardware_concurrency())
     , mMaxThreadsCount((mHWCoreCount >= THREAD_POOL_ABSOLUTE_MAX_SIZE)

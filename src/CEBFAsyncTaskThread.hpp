@@ -28,7 +28,7 @@
 #include <vector>
 
 #include "EBFGeneral.hpp"
-#include "IFrameworkInternal.hpp"
+#include "IEBFFrameworkInternal.hpp"
 
 namespace ebf {
 
@@ -37,7 +37,7 @@ class CEBFAsyncTaskProcessor;
 
 class CEBFAsyncTaskThread {
 public:
-    CEBFAsyncTaskThread(IFrameworkInternal& aEBF);
+    CEBFAsyncTaskThread(IEBFFrameworkInternal& aEBF);
     virtual ~CEBFAsyncTaskThread();
 
     CEBFAsyncTaskThread(const CEBFAsyncTaskThread&) = delete;
@@ -76,7 +76,7 @@ public:
     static const char* StrEATState[];
 
 protected:
-    IFrameworkInternal& mEBF;
+    IEBFFrameworkInternal& mEBF;
     std::atomic<EATState> mState;
 
     std::shared_ptr<IEBFAsyncTask> mTask;

@@ -32,7 +32,7 @@ class CEBFEventRemovableConsumer;
 
 class CEBFEventProcessor : public IEBFEventProcessor {
 public:
-    CEBFEventProcessor(IFrameworkInternal& aParent);
+    CEBFEventProcessor(IEBFFrameworkInternal& aParent);
     virtual ~CEBFEventProcessor();
 
     EEBFResult Init();

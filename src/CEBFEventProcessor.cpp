@@ -58,7 +58,7 @@ const char* CEBFEventProcessor::StrEEPState[] = {
     "EEPStateNotInitialized", "EEPStateIdle", "EEPStateEventProcessing",
     "EEPStateMax"};
 
-CEBFEventProcessor::CEBFEventProcessor(IFrameworkInternal& aParent)
+CEBFEventProcessor::CEBFEventProcessor(IEBFFrameworkInternal& aParent)
     : IEBFEventProcessor(aParent)
     , mState(EEPStateNotInitialized)
     , mConsumerIt(mConsumerList.cend()) {

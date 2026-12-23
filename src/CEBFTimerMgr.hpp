@@ -28,7 +28,7 @@
 #include "CEBFTimer.hpp"
 #include "EBFGeneral.hpp"
 #include "IEBFTimerMgr.hpp"
-#include "IFrameworkInternal.hpp"
+#include "IEBFFrameworkInternal.hpp"
 
 namespace ebf {
 
@@ -36,7 +36,7 @@ class IEBFTimerEventConsumer;
 
 class CEBFTimerMgr : public IEBFTimerMgr {
 public:
-    CEBFTimerMgr(IFrameworkInternal& aEBF);
+    CEBFTimerMgr(IEBFFrameworkInternal& aEBF);
     virtual ~CEBFTimerMgr();
 
     CEBFTimerMgr(const CEBFTimerMgr&) = delete;

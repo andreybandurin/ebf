@@ -24,7 +24,7 @@
 #include "CEBFServiceEvent.hpp"
 #include "CEBFTimerMgr.hpp"
 #include "IEBFTimerEvent.hpp"
-#include "IFrameworkInternal.hpp"
+#include "IEBFFrameworkInternal.hpp"
 
 namespace ebf {
 
@@ -34,7 +34,7 @@ namespace ebf {
 using namespace std;
 using namespace chrono;
 
-CEBFTimerMgr::CEBFTimerMgr(IFrameworkInternal& aEBF)
+CEBFTimerMgr::CEBFTimerMgr(IEBFFrameworkInternal& aEBF)
     : IEBFTimerMgr(aEBF), mQuit(false) {
     EBF_TRACE_FUNC();
 }

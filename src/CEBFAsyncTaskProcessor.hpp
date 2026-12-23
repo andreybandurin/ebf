@@ -37,7 +37,7 @@ class CEBFThreadFreeEventConsumer;
 
 class CEBFAsyncTaskProcessor : public IEBFAsyncTaskProcessor {
 public:
-    CEBFAsyncTaskProcessor(IFrameworkInternal& aEBF);
+    CEBFAsyncTaskProcessor(IEBFFrameworkInternal& aEBF);
     virtual ~CEBFAsyncTaskProcessor();
 
     EEBFResult Init();
