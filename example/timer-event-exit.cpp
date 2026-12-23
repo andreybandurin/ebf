@@ -11,6 +11,8 @@
 // clang-format off
 #include <windows.h>
 #include <mmsystem.h>
+
+using namespace ebf;
 // clang-format on
 #endif
 

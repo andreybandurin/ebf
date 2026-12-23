@@ -23,6 +23,9 @@
 
 #include "IEBFTimerEvent.hpp"
 
+namespace ebf {
+
+
 #define EBF_DECLARE_TIMER_EVENT(EVENT, CONSUMER)                               \
     class CONSUMER;                                                            \
     class EVENT : public IEBFTimerEvent {                                      \
@@ -72,5 +75,8 @@
 
 EBF_DECLARE_TIMER_EVENT(CEBFTimerStartedEvent, IEBFTimerStartedEventConsumer)
 EBF_DECLARE_TIMER_EVENT(CEBFTimerExpiredEvent, IEBFTimerExpiredEventConsumer)
+
+
+} // namespace ebf
 
 #endif  // TEBFTIMEREVENT_H

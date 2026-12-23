@@ -32,9 +32,12 @@
 #include "CEBFLogChannel.hpp"
 #include "CEBFLogger.hpp"
 
+namespace ebf {
+
+
 using namespace std;
 
-// Avoid recurse block of CEBFChannelBuffer::mMutex
+// Avoid recurse block of CEBFChannelBuffer::mMtx
 #ifdef TRACE_FUNC
 #undef TRACE_FUNC
 #undef EBF_TRACE_FUNC
@@ -311,3 +314,6 @@ void CEBFLogChannelUART::close() {
 #endif
     mReady = false;
 }
+
+
+} // namespace ebf

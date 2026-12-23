@@ -29,19 +29,22 @@
 
 #include "CEBFLogger.hpp"
 #include "CEBFWatchdog.hpp"
-#include "CEBFramework.hpp"
+#include "IFrameworkInternal.hpp"
+
+namespace ebf {
+
 
 using namespace std;
 
 #if defined(_WIN32) || defined(_WIN64)
-string to_string(native_handle_type aVal) {
+string to_string(std::thread::native_handle_type aVal) {
     stringstream ss;
     ss << aVal;
     return ss.str();
 }
 #endif
 
-CEBFWatcher::CEBFWatcher(CEBFramework& aEBF, const string& aName,
+CEBFWatcher::CEBFWatcher(IFrameworkInternal& aEBF, const string& aName,
                          uint32_t aTimeoutMs)
 #ifndef EBF_CALL_WATCHDOG_DIRECTLY
     : CEBFWDTimerExpiredEventConsumer(aName)
@@ -80,7 +83,7 @@ void CEBFWatcher::CoolDown() {
         mEBF.UnsubscribeConsumer(this);
 #endif
         mIsWatched = false;
-        mWatchedThread = static_cast<native_handle_type>(0);
+        mWatchedThread = std::thread::native_handle_type();
     }
 }
 
@@ -93,8 +96,8 @@ void CEBFWatcher::AbortWatchedThread() {
 #endif
         mIsWatched = false;
         killWatchedThread(mWatchedThread);
-        mWatchedThread = static_cast<native_handle_type>(0);
-        mEBF.Watchdog().HandleWatcherDone(mName);
+        mWatchedThread = std::thread::native_handle_type();
+        mEBF.NotifyWatchdogDone(mName);
     }
 }
 
@@ -111,11 +114,11 @@ void CEBFWatcher::HandleEvent(const CEBFTimerExpiredEvent& aEvent) {
 }
 
 #ifdef __unix__
-native_handle_type CEBFWatcher::GetNativeHandle() {
+std::thread::native_handle_type CEBFWatcher::GetNativeHandle() {
     return pthread_self();
 }
 
-void CEBFWatcher::killWatchedThread(native_handle_type aHandle) {
+void CEBFWatcher::killWatchedThread(std::thread::native_handle_type aHandle) {
     struct sigaction actions;
 
     memset(&actions, 0, sizeof(actions));
@@ -132,18 +135,19 @@ void CEBFWatcher::threadExitHandler(int) {
     pthread_exit(0);
 }
 #elif defined(_WIN32) || defined(_WIN64)
-native_handle_type CEBFWatcher::GetNativeHandle() {
-    return static_cast<native_handle_type>(::GetCurrentThread());
+std::thread::native_handle_type CEBFWatcher::GetNativeHandle() {
+    return static_cast<std::thread::native_handle_type>(::GetCurrentThread());
 }
 
-void CEBFWatcher::killWatchedThread(native_handle_type aHandle) {
+void CEBFWatcher::killWatchedThread(std::thread::native_handle_type aHandle) {
     ::TerminateThread(static_cast<HANDLE>(aHandle), static_cast<DWORD>(0));
 }
 #else
 #error "Unsupported operating system"
 #endif
 
-CEBFWatchdog::CEBFWatchdog(CEBFramework& aEBF) : mEBF(aEBF), mQuit(false) {
+CEBFWatchdog::CEBFWatchdog(IFrameworkInternal& aEBF)
+    : IEBFWatchdog(aEBF), mQuit(false) {
     EBF_TRACE_FUNC();
 }
 
@@ -180,7 +184,7 @@ EEBFResult CEBFWatchdog::Init() {
     return ret;
 }
 
-EEBFResult CEBFWatchdog::WatchMe(const std::string& aName,
+EEBFResult CEBFWatchdog::Watch(const std::string& aName,
                                  uint32_t aTimeoutMs) {
     EEBFResult ret = EEBFResOk;
 
@@ -208,9 +212,9 @@ EEBFResult CEBFWatchdog::WatchMe(const std::string& aName,
     return ret;
 }
 
-EEBFResult CEBFWatchdog::CoolDown(native_handle_type aThread) {
+EEBFResult CEBFWatchdog::CoolDown(std::thread::native_handle_type aThread) {
     EEBFResult ret = EEBFResOk;
-    native_handle_type thread = ((native_handle_type)0 == aThread)
+    std::thread::native_handle_type thread = ((std::thread::native_handle_type)0 == aThread)
                                     ? CEBFWatcher::GetNativeHandle()
                                     : aThread;
     auto threadStr = to_string(thread);
@@ -254,7 +258,7 @@ EEBFResult CEBFWatchdog::CoolDown(const string& aName) {
     return ret;
 }
 
-void CEBFWatchdog::HandleTimerExpired(const std::string& aName) {
+void CEBFWatchdog::NotifyWatchdogTimerExpired(const std::string& aName) {
     {
         lock_guard<mutex> lock(mExpiredTimerListMtx);
         (void)lock;
@@ -264,7 +268,7 @@ void CEBFWatchdog::HandleTimerExpired(const std::string& aName) {
     notify();
 }
 
-void CEBFWatchdog::HandleWatcherDone(const std::string& aName) {
+void CEBFWatchdog::NotifyWatchdogDone(const std::string& aName) {
     {
         lock_guard<mutex> lock(mWatcherListMtx);
         (void)lock;
@@ -312,7 +316,7 @@ void CEBFWatchdog::exec() {
             {
                 unique_lock<mutex> lockSleep(mSleepMtx);
 
-                mSleepVar.wait(lockSleep, [this]() { return mSleep; });
+                mSleepCnd.wait(lockSleep, [this]() { return mSleep; });
             }
         }
     }
@@ -325,6 +329,9 @@ void CEBFWatchdog::notify() {
 
     if (mWatchThread) {
         mSleep = true;
-        mSleepVar.notify_one();
+        mSleepCnd.notify_one();
     }
 }
+
+
+} // namespace ebf

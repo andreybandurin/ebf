@@ -14,21 +14,23 @@
 
 #include "CEBFShutdown.hpp"
 
+namespace ebf {
+
+
 using namespace std;
 using namespace chrono;
 
-namespace {
-const unsigned int SHUTDOWN_RETRY_COUNT = 3;
-const unsigned int SHUTDOWN_RETRY_DELAY_MS = 100;
+static const unsigned int SHUTDOWN_RETRY_COUNT = 3;
+static const unsigned int SHUTDOWN_RETRY_DELAY_MS = 100;
 
-const uint32_t SHUTDOWN_KNOWN_FLAGS =
+static const uint32_t SHUTDOWN_KNOWN_FLAGS =
     EBF_SF_CANCEL_PENDING_ASYNC_TASK | EBF_SF_CANCEL_PENDING_RUN |
     EBF_SF_CANCEL_RUNNING_ASYNC_TASK | EBF_SF_CANCEL_RUN_THREAD |
     EBF_SF_STOP_CANCELLED_ASYNC_TASK | EBF_SF_STOP_CANCELLED_RUN |
     EBF_SF_DETACH_CANCELLED_ASYNC_TASK | EBF_SF_DETACH_CANCELLED_RUN |
     EBF_SF_KILL_CANCELLED_ASYNC_TASK | EBF_SF_KILL_CANCELLED_RUN;
 
-uint32_t terminalLevel(uint32_t aPolicy, uint32_t aStop, uint32_t aDetach,
+static uint32_t terminalLevel(uint32_t aPolicy, uint32_t aStop, uint32_t aDetach,
                        uint32_t aKill) {
     uint32_t ret = 0;
 
@@ -43,11 +45,10 @@ uint32_t terminalLevel(uint32_t aPolicy, uint32_t aStop, uint32_t aDetach,
     return ret;
 }
 
-bool isDeferredResult(EEBFResult aResult) {
+static bool isDeferredResult(EEBFResult aResult) {
     return aResult == EEBFResPending || aResult == EEBFResAccess ||
            aResult == EEBFResNetError || aResult == EEBFResIOError;
 }
-}  // namespace
 
 CEBFShutdown::CEBFShutdown()
     : mPolicy(EBF_SF_NONE), mState(EEBFShutdownStateNone) {}
@@ -59,7 +60,7 @@ EEBFResult CEBFShutdown::RegisterShutdownParticipant(
     if (!aParticipant) {
         ret = EEBFResInvalidArgument;
     } else {
-        lock_guard<mutex> lock(mRegistryMutex);
+        lock_guard<mutex> lock(mRegistryMtx);
         (void)lock;
 
         if (mState != EEBFShutdownStateNone) {
@@ -79,7 +80,7 @@ EEBFResult CEBFShutdown::RegisterShutdownParticipant(
 }
 
 EEBFResult CEBFShutdown::Shutdown(uint32_t aPolicy) {
-    EEBFResult ret = ValidatePolicy(aPolicy);
+    EEBFResult ret = validatePolicy(aPolicy);
 
     if (ret == EEBFResOk) {
         bool policyChanged = false;
@@ -87,7 +88,7 @@ EEBFResult CEBFShutdown::Shutdown(uint32_t aPolicy) {
         uint32_t oldPolicy = EBF_SF_NONE;
 
         {
-            lock_guard<mutex> lock(mPolicyMutex);
+            lock_guard<mutex> lock(mPolicyMtx);
             (void)lock;
 
             policyWasAlreadyActive = mState != EEBFShutdownStateNone;
@@ -99,7 +100,7 @@ EEBFResult CEBFShutdown::Shutdown(uint32_t aPolicy) {
                 policyChanged = true;
 
             } else if (mState != EEBFShutdownStateCompleted) {
-                if (!IsPolicyEscalationAllowed(mPolicy, aPolicy)) {
+                if (!isPolicyEscalationAllowed(mPolicy, aPolicy)) {
                     ret = EEBFResInvalidArgument;
                 } else if (mPolicy != aPolicy) {
                     mPolicy = aPolicy;
@@ -116,16 +117,22 @@ EEBFResult CEBFShutdown::Shutdown(uint32_t aPolicy) {
                 notifyPolicyChange(aPolicy);
             }
 
+            /*
+             * Serialize the complete phase sequence. Read the state only after
+             * acquiring this mutex: another caller may have completed shutdown
+             * while this caller was waiting for execution ownership.
+             */
+            lock_guard<mutex> executionLock(mExecutionMtx);
+            (void)executionLock;
+
             if (mState != EEBFShutdownStateCompleted) {
                 bool continueShutdown = true;
                 EEBFShutdownState currentState = mState.load();
-                lock_guard<mutex> executionLock(mExecutionMutex);
-                (void)executionLock;
 
                 /* Resume from the last incomplete phase on repeated calls. */
                 if (currentState == EEBFShutdownStatePrepare) {
                     ret = runSynchronousPhase(EEBFShutdownStatePrepare);
-                    if (ret != EEBFResOk && !ShouldContinueAfterError(ret)) {
+                    if (ret != EEBFResOk && !shouldContinueAfterError(ret)) {
                         continueShutdown = false;
                     } else {
                         mState = EEBFShutdownStateStarted;
@@ -140,7 +147,7 @@ EEBFResult CEBFShutdown::Shutdown(uint32_t aPolicy) {
 
                     ret = mergeResult(ret, phaseResult);
                     if (phaseResult != EEBFResOk &&
-                        !ShouldContinueAfterError(phaseResult)) {
+                        !shouldContinueAfterError(phaseResult)) {
                         continueShutdown = false;
                     } else {
                         mState = EEBFShutdownStateWaitForCompletion;
@@ -154,7 +161,7 @@ EEBFResult CEBFShutdown::Shutdown(uint32_t aPolicy) {
 
                     ret = mergeResult(ret, phaseResult);
                     if (phaseResult != EEBFResOk &&
-                        !ShouldContinueAfterError(phaseResult)) {
+                        !shouldContinueAfterError(phaseResult)) {
                         continueShutdown = false;
                     }
                 }
@@ -166,11 +173,12 @@ EEBFResult CEBFShutdown::Shutdown(uint32_t aPolicy) {
 
                     ret = mergeResult(ret, phaseResult);
                     if (phaseResult == EEBFResOk ||
-                        ShouldContinueAfterError(phaseResult)) {
+                        shouldContinueAfterError(phaseResult)) {
                         mState = EEBFShutdownStateCompleted;
                     }
                 }
             } else {
+                /* A concurrent caller may have completed the shutdown first. */
                 ret = EEBFResOk;
             }
         }
@@ -185,7 +193,7 @@ EEBFShutdownState CEBFShutdown::State() const {
 
 uint32_t CEBFShutdown::Policy() const {
     uint32_t ret = EBF_SF_NONE;
-    lock_guard<mutex> lock(mPolicyMutex);
+    lock_guard<mutex> lock(mPolicyMtx);
     (void)lock;
 
     ret = mPolicy;
@@ -196,7 +204,7 @@ uint32_t CEBFShutdown::Policy() const {
 map<IEBFShutdownParticipant*, CEBFShutdown::CEBFShutdownParticipantInfo>
 CEBFShutdown::ParticipantResults() const {
     map<IEBFShutdownParticipant*, CEBFShutdownParticipantInfo> ret;
-    lock_guard<mutex> lock(mRegistryMutex);
+    lock_guard<mutex> lock(mRegistryMtx);
     (void)lock;
 
     ret = mParticipants;
@@ -204,7 +212,7 @@ CEBFShutdown::ParticipantResults() const {
     return ret;
 }
 
-EEBFResult CEBFShutdown::ValidatePolicy(uint32_t aPolicy) const {
+EEBFResult CEBFShutdown::validatePolicy(uint32_t aPolicy) const {
     EEBFResult ret = EEBFResOk;
 
     if (aPolicy & ~SHUTDOWN_KNOWN_FLAGS) {
@@ -234,7 +242,7 @@ EEBFResult CEBFShutdown::ValidatePolicy(uint32_t aPolicy) const {
     return ret;
 }
 
-bool CEBFShutdown::IsPolicyEscalationAllowed(uint32_t aCurrentPolicy,
+bool CEBFShutdown::isPolicyEscalationAllowed(uint32_t aCurrentPolicy,
                                              uint32_t aNewPolicy) const {
     bool ret = true;
 
@@ -270,7 +278,7 @@ bool CEBFShutdown::IsPolicyEscalationAllowed(uint32_t aCurrentPolicy,
     return ret;
 }
 
-bool CEBFShutdown::ShouldContinueAfterError(EEBFResult) const {
+bool CEBFShutdown::shouldContinueAfterError(EEBFResult) const {
     return true;
 }
 
@@ -298,7 +306,7 @@ EEBFResult CEBFShutdown::mergeResult(EEBFResult aCurrent,
 void CEBFShutdown::savePhaseResult(IEBFShutdownParticipant* aParticipant,
                                    EEBFShutdownState aState,
                                    EEBFResult aResult) {
-    lock_guard<mutex> lock(mRegistryMutex);
+    lock_guard<mutex> lock(mRegistryMtx);
     TParticipantMap::iterator it = mParticipants.find(aParticipant);
     (void)lock;
 
@@ -365,7 +373,7 @@ EEBFResult CEBFShutdown::runSynchronousPhase(EEBFShutdownState aState) {
     vector<IEBFShutdownParticipant*> participants;
 
     {
-        lock_guard<mutex> lock(mRegistryMutex);
+        lock_guard<mutex> lock(mRegistryMtx);
         (void)lock;
 
         participants = mParticipantOrder;
@@ -375,7 +383,7 @@ EEBFResult CEBFShutdown::runSynchronousPhase(EEBFShutdownState aState) {
         IEBFShutdownParticipant* participant = nullptr;
 
         {
-            lock_guard<mutex> lock(mRegistryMutex);
+            lock_guard<mutex> lock(mRegistryMtx);
             (void)lock;
             TParticipantMap::iterator it = mParticipants.find(participants[i]);
             if (it != mParticipants.end()) {
@@ -392,7 +400,7 @@ EEBFResult CEBFShutdown::runSynchronousPhase(EEBFShutdownState aState) {
                 savePhaseResult(participant, aState, phaseResult);
                 ret = mergeResult(ret, phaseResult);
                 if (phaseResult != EEBFResOk &&
-                    !ShouldContinueAfterError(phaseResult)) {
+                    !shouldContinueAfterError(phaseResult)) {
                     break;
                 }
             }
@@ -401,14 +409,14 @@ EEBFResult CEBFShutdown::runSynchronousPhase(EEBFShutdownState aState) {
 
     /* Retry transiently unavailable participants after the initial pass. */
     for (size_t i = 0; i < deferred.size() &&
-                       (ret == EEBFResOk || ShouldContinueAfterError(ret));
+                       (ret == EEBFResOk || shouldContinueAfterError(ret));
          ++i) {
         EEBFResult phaseResult = invokeWithRetry(deferred[i], aState);
 
         savePhaseResult(deferred[i], aState, phaseResult);
         ret = mergeResult(ret, phaseResult);
         if (phaseResult != EEBFResOk &&
-            !ShouldContinueAfterError(phaseResult)) {
+            !shouldContinueAfterError(phaseResult)) {
             break;
         }
     }
@@ -429,7 +437,7 @@ EEBFResult CEBFShutdown::runWaitPhase() {
     vector<IEBFShutdownParticipant*> participants;
 
     {
-        lock_guard<mutex> lock(mRegistryMutex);
+        lock_guard<mutex> lock(mRegistryMtx);
         (void)lock;
 
         participants = mParticipantOrder;
@@ -440,7 +448,7 @@ EEBFResult CEBFShutdown::runWaitPhase() {
         IEBFShutdownParticipant* participant = nullptr;
 
         {
-            lock_guard<mutex> lock(mRegistryMutex);
+            lock_guard<mutex> lock(mRegistryMtx);
             (void)lock;
             TParticipantMap::iterator it = mParticipants.find(participants[i]);
 
@@ -540,9 +548,9 @@ EEBFResult CEBFShutdown::runWaitPhase() {
     const auto waitForContext =
         [](const shared_ptr<CEBFShutdownWaitContext>& aContext) {
             EEBFResult result = EEBFResPending;
-            unique_lock<mutex> lock(aContext->mMutex);
+            unique_lock<mutex> lock(aContext->mMtx);
 
-            aContext->mCondition.wait(lock, [&aContext]() {
+            aContext->mCnd.wait(lock, [&aContext]() {
                 return aContext->mResult != EEBFResPending;
             });
             result = aContext->mResult;
@@ -630,7 +638,7 @@ void CEBFShutdown::notifyPolicyChange(uint32_t aPolicy) {
     vector<IEBFShutdownParticipant*> participants;
 
     {
-        lock_guard<mutex> lock(mRegistryMutex);
+        lock_guard<mutex> lock(mRegistryMtx);
         (void)lock;
         participants = mParticipantOrder;
     }
@@ -638,7 +646,7 @@ void CEBFShutdown::notifyPolicyChange(uint32_t aPolicy) {
     for (size_t i = 0; i < participants.size(); ++i) {
         IEBFShutdownParticipant* participant = nullptr;
         {
-            lock_guard<mutex> lock(mRegistryMutex);
+            lock_guard<mutex> lock(mRegistryMtx);
             (void)lock;
             TParticipantMap::iterator it = mParticipants.find(participants[i]);
             if (it != mParticipants.end()) {
@@ -651,3 +659,6 @@ void CEBFShutdown::notifyPolicyChange(uint32_t aPolicy) {
         }
     }
 }
+
+
+} // namespace ebf

@@ -29,6 +29,9 @@
 #include "IEBFAsyncTask.hpp"
 #include "TEBFAsyncTaskEvent.hpp"
 
+namespace ebf {
+
+
 using namespace std;
 using namespace chrono;
 
@@ -100,7 +103,13 @@ IEBFramework* IEBFramework::Create(uint32_t aDefaultMainloopTimeoutMs,
 CEBFramework::CEBFramework(uint32_t aDefaultMainloopTimeoutMs,
                            uint32_t aDefaultWatchdogTimeoutMs,
                            EEBFLogSeverity aDefaultSeverity)
-    : IEBFramework(aDefaultMainloopTimeoutMs, aDefaultWatchdogTimeoutMs)
+    : IFrameworkInternal(aDefaultMainloopTimeoutMs, aDefaultWatchdogTimeoutMs)
+    , IEBFEventProcessor(*this)
+    , IEBFTimerMgr(*this)
+    , IEBFWatchdog(*this)
+    , IEBFAsyncTaskProcessor(*this)
+    , IEBFServiceProcessor(*this)
+    , IEBFShutdownIFace(*this)
     , mState(EFWStateNotInitialized)
     , mDefaultSeverity(aDefaultSeverity) {
     static_assert(
@@ -176,15 +185,15 @@ EEBFResult CEBFramework::init() {
             break;
         }
 
-        mServiceEventConsumer = make_shared<CEBFServiceEventConsumer>(*this);
+        mServiceProcessor = make_shared<CServiceProcessor>(*this);
+        ret = mServiceProcessor->Init();
         if (ret != EEBFResOk) {
-            EBF_LOG_ERROR("Cannot init CEBFServiceEventConsumer, error: %s!",
+            EBF_LOG_ERROR("Cannot init CServiceProcessor, error: %s!",
                           StrEEBFResult[(int)ret]);
             break;
         }
 
         mState = EFWStateIdle;
-        SubscribeConsumer(mServiceEventConsumer.get());
         EBF_LOG_DEBUG_NA("Successfully initied");
 
     } while (0);
@@ -202,6 +211,15 @@ bool CEBFramework::NothingToDo() const {
     return ret;
 }
 
+/* Processor-interface forwarding keeps concrete event processor private. */
+void CEBFramework::Tick() {
+    mEventProcessor->Tick();
+}
+
+bool CEBFramework::IsEventProcessingInProgress() const {
+    return mEventProcessor->IsEventProcessingInProgress();
+}
+
 EEBFResult CEBFramework::Run() {
     return Run(mDefaultMainloopTimeoutMs);
 }
@@ -211,7 +229,10 @@ EEBFResult CEBFramework::Run(uint32_t aMainloopTimeoutMs) {
     EEBFResult ret = EEBFResOk;
     bool exit = false;
 
-    if (EFWStateNotInitialized == mState || EFWStateIniting == mState) {
+    if (ShutdownState() == EEBFShutdownStateCompleted) {
+        EBF_LOG_ERROR_NA("Run() cannot be called after shutdown completed");
+        ret = EEBFResInvalidState;
+    } else if (EFWStateNotInitialized == mState || EFWStateIniting == mState) {
         if (mLogger) {
             EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
         }
@@ -261,6 +282,25 @@ EEBFResult CEBFramework::Run(uint32_t aMainloopTimeoutMs) {
             if (EFWStateRunnng == mState) {
                 mState = EFWStateIdle;
             }
+        }
+    }
+
+    /*
+     * Shutdown runs only after the event loop has left its event handler.
+     * This preserves the existing Abort semantics and avoids starting the
+     * coordinated shutdown from inside the service-event callback.
+     */
+    /*
+     * Do not complete an empty coordinator: a later destructor-triggered
+     * shutdown must still be able to escalate the active policy once its
+     * participants have been registered.
+     */
+    if (mState == EFWStateClosed && mServiceProcessor &&
+        mServiceProcessor->HasShutdownParticipants() &&
+        ShutdownState() != EEBFShutdownStateCompleted) {
+        EEBFResult shutdownResult = Shutdown(EBF_SF_NONE);
+        if (ret == EEBFResOk) {
+            ret = shutdownResult;
         }
     }
 
@@ -525,7 +565,7 @@ void CEBFramework::NotifyTimerExpired(
                                       aEndTime - steady_clock::now());
 
 #ifdef EBF_CALL_WATCHDOG_DIRECTLY
-        mWatchdog->HandleTimerExpired(aName);
+        NotifyWatchdogTimerExpired(aName);
 #else
         SendEvent(CEBFWDTimerExpiredEvent(aName, systemEnd));
 #endif
@@ -586,6 +626,60 @@ void CEBFramework::NotifyThreadFree() {
     }
 }
 
+/*
+ * Internal watchdog facade. Keep the concrete watchdog private to the
+ * framework and route all component requests through this interface.
+ */
+EEBFResult CEBFramework::Watch(const std::string& aName, uint32_t aTimeoutMs) {
+    return mWatchdog->Watch(aName, aTimeoutMs);
+}
+
+EEBFResult CEBFramework::CoolDown(std::thread::native_handle_type aThread) {
+    return mWatchdog->CoolDown(aThread);
+}
+
+EEBFResult CEBFramework::CoolDown(const std::string& aName) {
+    return mWatchdog->CoolDown(aName);
+}
+
+void CEBFramework::NotifyWatchdogTimerExpired(const std::string& aName) {
+    mWatchdog->NotifyWatchdogTimerExpired(aName);
+}
+
+void CEBFramework::NotifyWatchdogDone(const std::string& aName) {
+    mWatchdog->NotifyWatchdogDone(aName);
+}
+
+EEBFResult CEBFramework::Init() {
+    return mServiceProcessor ? mServiceProcessor->Init() : EEBFResInvalidState;
+}
+
+EEBFResult CEBFramework::RegisterShutdownParticipant(
+    IEBFShutdownParticipant* aParticipant) {
+    return mServiceProcessor
+               ? mServiceProcessor->RegisterShutdownParticipant(aParticipant)
+               : EEBFResInvalidState;
+}
+
+bool CEBFramework::HasShutdownParticipants() const {
+    return mServiceProcessor && mServiceProcessor->HasShutdownParticipants();
+}
+
+EEBFResult CEBFramework::Shutdown(uint32_t aPolicy) {
+    return mServiceProcessor ? mServiceProcessor->Shutdown(aPolicy)
+                             : EEBFResInvalidState;
+}
+
+EEBFShutdownState CEBFramework::ShutdownState() const {
+    return mServiceProcessor ? mServiceProcessor->ShutdownState()
+                             : EEBFShutdownStateNone;
+}
+
+uint32_t CEBFramework::ShutdownPolicy() const {
+    return mServiceProcessor ? mServiceProcessor->ShutdownPolicy()
+                             : EBF_SF_NONE;
+}
+
 void CEBFramework::notify() {
     unique_lock<mutex> lock(mSleepMtx);
     (void)lock;
@@ -597,12 +691,12 @@ void CEBFramework::notify() {
 void CEBFramework::callWatched(const function<void()>& aLambda) {
     if (aLambda) {
         if (mDefaultMainloopWatchdogTimeoutMs != EBF_NO_WATCHDOG) {
-            mWatchdog->WatchMe(EBF_MAIN_THREAD_NAME,
+            Watch(EBF_MAIN_THREAD_NAME,
                                mDefaultMainloopWatchdogTimeoutMs);
         }
         aLambda();
         if (mDefaultMainloopWatchdogTimeoutMs != EBF_NO_WATCHDOG) {
-            mWatchdog->CoolDown(EBF_MAIN_THREAD_NAME);
+            CoolDown(EBF_MAIN_THREAD_NAME);
         }
     }
 }
@@ -682,3 +776,6 @@ bool CEBFramework::sleepThenExit(uint32_t aMainloopTimeoutMs,
 
     return ret;
 }
+
+
+} // namespace ebf

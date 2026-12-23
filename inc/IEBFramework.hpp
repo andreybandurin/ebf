@@ -29,6 +29,9 @@
 
 #include "EBFGeneral.hpp"
 
+namespace ebf {
+
+
 class IEBFEvent;
 class IEBFEventProcessor;
 class IEBFEventConsumer;
@@ -108,5 +111,8 @@ protected:
     const uint32_t mDefaultMainloopTimeoutMs;
     const uint32_t mDefaultMainloopWatchdogTimeoutMs;
 };
+
+
+} // namespace ebf
 
 #endif /* IEBFRAMEWORK_HPP_ */

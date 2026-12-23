@@ -19,6 +19,9 @@
 
 #include "IEBFShutdownParticipant.hpp"
 
+namespace ebf {
+
+
 /*
  * Coordinates shutdown of non-owning participants.
  *
@@ -57,13 +60,13 @@ protected:
      * A derived coordinator may define additional policy combinations.
      * The default implementation rejects conflicting terminal actions.
      */
-    virtual EEBFResult ValidatePolicy(uint32_t aPolicy) const;
+    virtual EEBFResult validatePolicy(uint32_t aPolicy) const;
 
     /*
      * A derived coordinator may customize which policy changes are allowed.
      * The default implementation permits monotonic escalation only.
      */
-    virtual bool IsPolicyEscalationAllowed(uint32_t aCurrentPolicy,
+    virtual bool isPolicyEscalationAllowed(uint32_t aCurrentPolicy,
                                            uint32_t aNewPolicy) const;
 
     /*
@@ -71,7 +74,7 @@ protected:
      * A specialized coordinator may stop the sequence when its own semantics
      * require it.
      */
-    virtual bool ShouldContinueAfterError(EEBFResult aResult) const;
+    virtual bool shouldContinueAfterError(EEBFResult aResult) const;
 
 private:
     typedef CEBFShutdownParticipantInfo TParticipantInfo;
@@ -88,17 +91,23 @@ private:
     EEBFResult normalizeResult(EEBFResult aResult) const;
     EEBFResult mergeResult(EEBFResult aCurrent, EEBFResult aNext) const;
 
-    mutable std::mutex mRegistryMutex;
+    /* Protects the participant map and registration order. */
+    mutable std::mutex mRegistryMtx;
     TParticipantMap mParticipants;
     std::vector<IEBFShutdownParticipant*> mParticipantOrder;
 
-    mutable std::mutex mPolicyMutex;
+    /* Protects the active policy; independent of the execution lock so a
+     * running shutdown can be escalated while it waits for participants. */
+    mutable std::mutex mPolicyMtx;
     uint32_t mPolicy;
     std::atomic<EEBFShutdownState> mState;
 
     /* Serializes coordinator executions; policy escalation remains independent.
      */
-    std::mutex mExecutionMutex;
+    std::mutex mExecutionMtx;
 };
+
+
+} // namespace ebf
 
 #endif /* CEBFSHUTDOWN_HPP_ */

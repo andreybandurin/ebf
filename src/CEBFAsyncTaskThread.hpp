@@ -28,14 +28,17 @@
 #include <vector>
 
 #include "EBFGeneral.hpp"
+#include "IFrameworkInternal.hpp"
 
-class CEBFramework;
+namespace ebf {
+
+
 class IEBFAsyncTask;
 class CEBFAsyncTaskProcessor;
 
 class CEBFAsyncTaskThread {
 public:
-    CEBFAsyncTaskThread(CEBFramework& aEBF);
+    CEBFAsyncTaskThread(IFrameworkInternal& aEBF);
     virtual ~CEBFAsyncTaskThread();
 
     CEBFAsyncTaskThread(const CEBFAsyncTaskThread&) = delete;
@@ -74,7 +77,7 @@ public:
     static const char* StrEATState[];
 
 protected:
-    CEBFramework& mEBF;
+    IFrameworkInternal& mEBF;
     std::atomic<EATState> mState;
 
     std::shared_ptr<IEBFAsyncTask> mTask;
@@ -85,5 +88,8 @@ protected:
     std::atomic_bool mExit;
     std::thread mThread;
 };
+
+
+} // namespace ebf
 
 #endif  // CEBFASYNCTASKTHREAD_H

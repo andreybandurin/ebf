@@ -25,6 +25,9 @@
 #include "IEBFTimerEvent.hpp"
 #include "IEBFramework.hpp"
 
+namespace ebf {
+
+
 using namespace std;
 
 class CEBFEventRemovableConsumer {
@@ -56,7 +59,7 @@ const char* CEBFEventProcessor::StrEEPState[] = {
     "EEPStateNotInitialized", "EEPStateIdle", "EEPStateEventProcessing",
     "EEPStateMax"};
 
-CEBFEventProcessor::CEBFEventProcessor(IEBFramework& aParent)
+CEBFEventProcessor::CEBFEventProcessor(IFrameworkInternal& aParent)
     : IEBFEventProcessor(aParent)
     , mState(EEPStateNotInitialized)
     , mConsumerIt(mConsumerList.cend()) {
@@ -291,3 +294,6 @@ shared_ptr<IEBFEvent> CEBFEventProcessor::getProcessingEvent(
 
     return ret;
 }
+
+
+} // namespace ebf

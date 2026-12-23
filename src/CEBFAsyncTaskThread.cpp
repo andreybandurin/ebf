@@ -22,9 +22,12 @@
 #include "CEBFAsyncTaskThread.hpp"
 #include "CEBFLogger.hpp"
 #include "CEBFWatchdog.hpp"
-#include "CEBFramework.hpp"
+#include "IFrameworkInternal.hpp"
 #include "IEBFAsyncTask.hpp"
 #include "TEBFAsyncTaskEvent.hpp"
+
+namespace ebf {
+
 
 using namespace std;
 
@@ -32,7 +35,7 @@ const char* CEBFAsyncTaskThread::StrEATState[] = {
     "EATStateEmpty", "EATStateRunning", "EATStateActive", "EATStateFailed",
     "EATStateMax"};
 
-CEBFAsyncTaskThread::CEBFAsyncTaskThread(CEBFramework& aEBF)
+CEBFAsyncTaskThread::CEBFAsyncTaskThread(IFrameworkInternal& aEBF)
     : mEBF(aEBF), mState(EATStateEmpty), mExit(false) {
     static_assert(
         sizeof(StrEATState) / sizeof(StrEATState[0]) == EATStateMax + 1,
@@ -131,7 +134,7 @@ void CEBFAsyncTaskThread::exec() {
             mEBF.NotifyThreadRun();
 
             if (task->Timeout() != EBF_NO_WATCHDOG) {
-                mEBF.Watchdog().WatchMe(task->Name(), task->Timeout());
+                mEBF.Watch(task->Name(), task->Timeout());
             }
             try {
                 res = task->Exec(mEBF);
@@ -140,7 +143,7 @@ void CEBFAsyncTaskThread::exec() {
                 res = EEBFResUnknown;
             }
             if (mTask->Timeout() != EBF_NO_WATCHDOG) {
-                mEBF.Watchdog().CoolDown(task->Name());
+                mEBF.CoolDown(task->Name());
             }
 
             EBF_LOG_INFO("Task %s completed, result: %s", task->Name().c_str(),
@@ -184,3 +187,6 @@ void CEBFAsyncTaskThread::exit() {
     mExit = true;
     notify();
 }
+
+
+} // namespace ebf

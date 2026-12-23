@@ -29,6 +29,9 @@
 #include "CEBFLogger.hpp"
 #include "IEBFramework.hpp"
 
+namespace ebf {
+
+
 using namespace std;
 
 /*
@@ -52,7 +55,7 @@ EEBFResult CEBFChannelBuffer::AddLogChannel(EEBFLogChannel aType) {
     EEBFResult ret = EEBFResNotSupported;
 
     {
-        lock_guard<mutex> lock(mMutex);
+        lock_guard<mutex> lock(mMtx);
         (void)lock;
 
         switch (aType) {
@@ -116,7 +119,7 @@ EEBFResult CEBFChannelBuffer::AddLogChannel(EEBFLogChannel aType,
     EEBFResult ret = EEBFResNotSupported;
 
     {
-        lock_guard<mutex> lock(mMutex);
+        lock_guard<mutex> lock(mMtx);
         (void)lock;
 
         switch (aType) {
@@ -175,7 +178,7 @@ EEBFResult CEBFChannelBuffer::AddLogChannel(EEBFLogChannel aType,
     EEBFResult ret = EEBFResNotSupported;
 
     {
-        lock_guard<mutex> lock(mMutex);
+        lock_guard<mutex> lock(mMtx);
         (void)lock;
 
         switch (aType) {
@@ -236,7 +239,7 @@ EEBFResult CEBFChannelBuffer::AddLogChannel(EEBFLogChannel aType,
     EEBFResult ret = EEBFResNotSupported;
 
     {
-        lock_guard<mutex> lock(mMutex);
+        lock_guard<mutex> lock(mMtx);
         (void)lock;
 
         switch (aType) {
@@ -302,7 +305,7 @@ EEBFResult CEBFChannelBuffer::AddLogChannel(
     } else
 
     {
-        lock_guard<mutex> lock(mMutex);
+        lock_guard<mutex> lock(mMtx);
         (void)lock;
 
         for (const auto& channel : mChannel) {
@@ -347,7 +350,7 @@ EEBFResult CEBFChannelBuffer::RemoveLogChannel(EEBFLogChannel aType) {
             case EEBFLogChannelCSVFile:
             case EEBFLogChannelUART:
             default:
-                lock_guard<mutex> lock(mMutex);
+                lock_guard<mutex> lock(mMtx);
                 (void)lock;
 
                 mChannel.remove_if(
@@ -384,7 +387,7 @@ EEBFResult CEBFChannelBuffer::RemoveLogChannel(
 
         case EEBFLogChannelFile:
         case EEBFLogChannelCSVFile: {
-            lock_guard<mutex> lock(mMutex);
+            lock_guard<mutex> lock(mMtx);
             (void)lock;
 
             mChannel.remove_if([&](const shared_ptr<IEBFLogChannel>& channel) {
@@ -396,7 +399,7 @@ EEBFResult CEBFChannelBuffer::RemoveLogChannel(
         } break;
 
         case EEBFLogChannelUART: {
-            lock_guard<mutex> lock(mMutex);
+            lock_guard<mutex> lock(mMtx);
             (void)lock;
 
             mChannel.remove_if([&](const shared_ptr<IEBFLogChannel>& channel) {
@@ -432,7 +435,7 @@ EEBFResult CEBFChannelBuffer::SetComponentSeverity(char const* aComponent,
     EEBFResult ret = EEBFResOk;
 
     if (aComponent && strlen(aComponent) > 0) {
-        lock_guard<mutex> lock(mMutex);
+        lock_guard<mutex> lock(mMtx);
         (void)lock;
 
         mComponentSeverity[string(aComponent)] = aSeverity;
@@ -463,7 +466,7 @@ EEBFResult CEBFChannelBuffer::Log(const char* aFormat, va_list aArgs) {
         vsnprintf(&buf[0], size + 1, aFormat, aArgs);
 
         {
-            lock_guard<mutex> lock(mMutex);
+            lock_guard<mutex> lock(mMtx);
             (void)lock;
 
             out(buf);
@@ -508,7 +511,7 @@ EEBFResult CEBFChannelBuffer::Log(const char* aComponent,
         buf += "\n";
 
         {
-            lock_guard<mutex> lock(mMutex);
+            lock_guard<mutex> lock(mMtx);
             (void)lock;
 
             /* Check component log severity */
@@ -554,7 +557,7 @@ void CEBFChannelBuffer::LogStream(const char* aComponent,
     const std::string prefix = CEBFLogHelper::Prefix(aComponent, aSeverity);
 
     {
-        lock_guard<mutex> lock(mMutex);
+        lock_guard<mutex> lock(mMtx);
         (void)lock;
 
         auto it = mComponentSeverity.find(std::string(aComponent));
@@ -585,7 +588,7 @@ void CEBFChannelBuffer::flush() {
     }
 
     {
-        lock_guard<mutex> lock(mMutex);
+        lock_guard<mutex> lock(mMtx);
         (void)lock;
 
         out(mBuffer);
@@ -650,7 +653,7 @@ void CEBFThreadStreamBuffer::Flush() {
 std::ostream& CEBFLogger::Stream(const char* aComponent,
                                  EEBFLogSeverity aSeverity) {
     const std::thread::id threadId = std::this_thread::get_id();
-    lock_guard<mutex> lock(mThreadStreamMutex);
+    lock_guard<mutex> lock(mThreadStreamMtx);
     auto it = mThreadStreams.find(threadId);
     (void)lock;
 
@@ -907,3 +910,6 @@ string CEBFLogHelper::CleanupLogStr(const std::string& aStr) {
 
     return ret;
 }
+
+
+} // namespace ebf

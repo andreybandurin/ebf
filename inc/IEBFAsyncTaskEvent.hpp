@@ -7,6 +7,9 @@
 #include "EBFGeneral.hpp"
 #include "IEBFEvent.hpp"
 
+namespace ebf {
+
+
 class IEBFTaskEvent;
 class IEBFAsyncTaskEvent;
 
@@ -118,5 +121,8 @@ inline void IEBFAsyncTaskEventConsumer::HandleEvent(
         HandleEvent(dynamic_cast<const IEBFAsyncTaskEvent&>(aEvent));
     } catch (const std::bad_cast&) {}
 }
+
+
+} // namespace ebf
 
 #endif  // IEBFASYNCTASKEVENT_H

@@ -6,6 +6,9 @@
 
 #include "EBFGeneral.hpp"
 
+namespace ebf {
+
+
 class IEBFramework;
 class IEBFAsyncTaskEvent;
 
@@ -60,5 +63,8 @@ protected:
     const EEBFTaskPriority mPriority = EEBFTaskPriNormal;
     const uint32_t mWatchdogTimeoutMs = EBF_NO_WATCHDOG;
 };
+
+
+} // namespace ebf
 
 #endif  // IEBFASYNCTASK_H

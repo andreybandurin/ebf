@@ -22,6 +22,12 @@
 #include <string>
 
 #include "TEBFEvent.hpp"
+#include "CEBFShutdown.hpp"
+#include "IEBFServiceProcessor.hpp"
+#include "IEBFShutdownIFace.hpp"
+
+namespace ebf {
+
 
 enum EEBFServiceEvent : unsigned {
     EEBFServiceEventCmdNope = 0,
@@ -36,18 +42,30 @@ enum EEBFServiceEvent : unsigned {
 EBF_DECLARE_DATA_EVENT(CEBFServiceEvent, IEBFServiceEventConsumer,
                        EEBFServiceEvent)
 
-class IEBFramework;
-
-class CEBFServiceEventConsumer : public IEBFServiceEventConsumer {
+class CServiceProcessor : public IEBFServiceEventConsumer,
+                         public IEBFServiceProcessor,
+                         public IEBFShutdownIFace {
 public:
-    CEBFServiceEventConsumer(IEBFramework& aParent);
-    virtual ~CEBFServiceEventConsumer();
+    explicit CServiceProcessor(IFrameworkInternal& aParent);
+    virtual ~CServiceProcessor();
+
+    EEBFResult Init() override;
+    EEBFResult RegisterShutdownParticipant(
+        IEBFShutdownParticipant* aParticipant) override;
+    bool HasShutdownParticipants() const override;
+
+    EEBFResult Shutdown(uint32_t aPolicy) override;
+    EEBFShutdownState ShutdownState() const override;
+    uint32_t ShutdownPolicy() const override;
 
     void HandleEvent(const CEBFServiceEvent&) override;
 
 protected:
-    IEBFramework& mEBF;
+    CEBFShutdown mShutdown;
     static const char* StrEEBFServiceEvent[];
 };
+
+
+} // namespace ebf
 
 #endif /* CEBFSERVICEEVENT_H */

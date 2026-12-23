@@ -21,16 +21,19 @@
 
 #include <memory>
 
-#include "EBFGeneral.hpp"
+#include "IFrameworkInternal.hpp"
 
-class IEBFramework;
+namespace ebf {
+
+
+
 class IEBFEvent;
 class IEBFEventConsumer;
 class IEBFTimerEventConsumer;
 
 class IEBFEventProcessor {
 public:
-    IEBFEventProcessor(IEBFramework& aEBF) : mEBF(aEBF) {}
+    IEBFEventProcessor(IFrameworkInternal& aEBF) : mEBF(aEBF) {}
     IEBFEventProcessor(const IEBFEventProcessor&) = delete;
     IEBFEventProcessor(IEBFEventProcessor&&) = delete;
     virtual ~IEBFEventProcessor() = default;
@@ -38,7 +41,6 @@ public:
     IEBFEventProcessor& operator=(const IEBFEventProcessor&) = delete;
     IEBFEventProcessor& operator=(IEBFEventProcessor&&) = delete;
 
-    virtual EEBFResult Init() = 0;
     virtual void Tick() = 0;
     virtual bool IsEventProcessingInProgress() const = 0;
     virtual bool NothingToDo() const = 0;
@@ -49,7 +51,10 @@ public:
     virtual void SendEvent(const IEBFEvent& aEvent) = 0;
 
 protected:
-    IEBFramework& mEBF;
+    IFrameworkInternal& mEBF;
 };
+
+
+} // namespace ebf
 
 #endif /* IEBFEVENTPROCESSOR_H */

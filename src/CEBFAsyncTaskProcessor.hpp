@@ -27,8 +27,10 @@
 
 #include "IEBFAsyncTaskProcessor.hpp"
 
+namespace ebf {
+
+
 class CEBFAsyncTaskThread;
-class CEBFramework;
 class CEBFAnyAsyncTaskCompletedEventConsumer;
 class CEBFThreadPoolTimerExpiredEventConsumer;
 class CEBFThreadRunEventConsumer;
@@ -36,10 +38,10 @@ class CEBFThreadFreeEventConsumer;
 
 class CEBFAsyncTaskProcessor : public IEBFAsyncTaskProcessor {
 public:
-    CEBFAsyncTaskProcessor(CEBFramework& aEBF);
+    CEBFAsyncTaskProcessor(IFrameworkInternal& aEBF);
     virtual ~CEBFAsyncTaskProcessor();
 
-    EEBFResult Init() override;
+    EEBFResult Init();
 
     EEBFResult ExecAsyncTask(
         const std::shared_ptr<IEBFAsyncTask>& aTask) override;
@@ -51,7 +53,6 @@ protected:
     void enqueueNextTask();
 
 protected:
-    CEBFramework& mFramework;
     const uint32_t mHWCoreCount;
     const uint32_t mMaxThreadsCount;
     std::list<std::shared_ptr<IEBFAsyncTask>> mPendingAsyncTask;
@@ -66,5 +67,8 @@ protected:
     std::unique_ptr<CEBFThreadRunEventConsumer> mThreadRunEventConsumer;
     std::unique_ptr<CEBFThreadFreeEventConsumer> mThreadFreeEventConsumer;
 };
+
+
+} // namespace ebf
 
 #endif  // CEBFASYNCTASKPROCESSOR_HPP

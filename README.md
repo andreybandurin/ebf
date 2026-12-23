@@ -8,6 +8,10 @@ The public API is declared in the `inc/` directory. This README describes the
 public interfaces and, where useful, behavior confirmed by the current
 implementation and examples.
 
+All library symbols are declared in the `ebf` namespace. Application code can
+use fully qualified names such as `ebf::IEBFramework`, or add
+`using namespace ebf;` after its includes.
+
 ## Features
 
 - Event-based communication between application components.
@@ -73,6 +77,8 @@ thread to finish.
 #include "IEBFLogger.hpp"
 #include "IEBFramework.hpp"
 #include "TEBFEvent.hpp"
+
+using namespace ebf;
 
 EBF_DECLARE_EVENT(CPingEvent, CPingEventConsumer)
 
@@ -177,6 +183,8 @@ static factory methods.
 #### Factory methods
 
 ```cpp
+
+using namespace ebf;
 static IEBFramework* Create();
 
 static IEBFramework* Create(
@@ -254,6 +262,8 @@ back to the idle state; call `Run()` again to continue processing.
 #### Event consumer management
 
 ```cpp
+
+using namespace ebf;
 EEBFResult SubscribeConsumer(IEBFEventConsumer* aConsumer);
 EEBFResult UnsubscribeConsumer(IEBFEventConsumer* aConsumer);
 ```
@@ -273,6 +283,8 @@ The framework does not take ownership of consumer objects.
 #### Sending events
 
 ```cpp
+
+using namespace ebf;
 void SendEvent(const IEBFEvent& aEvent);
 ```
 
@@ -282,6 +294,8 @@ implement `Clone()`.
 #### Timers
 
 ```cpp
+
+using namespace ebf;
 EEBFResult StartTimer(
     const char* aName,
     uint32_t aTimeoutMs,
@@ -305,6 +319,8 @@ are part of the API's intended behavior.
 #### Logger access
 
 ```cpp
+
+using namespace ebf;
 const IEBFLogger& Logger() const;
 IEBFLogger& Logger();
 ```
@@ -321,6 +337,8 @@ Abstract base class for framework events. Its constructors are protected, so
 application event types derive from it.
 
 ```cpp
+
+using namespace ebf;
 virtual std::shared_ptr<IEBFEvent> Clone() const = 0;
 
 const std::string& Type() const;
@@ -343,6 +361,8 @@ The event constructors accept a type string and optionally a pointer to an
 Abstract base class for event consumers.
 
 ```cpp
+
+using namespace ebf;
 IEBFEventConsumer(const std::string& aType);
 
 virtual void HandleEvent(const IEBFEvent& aEvent) = 0;
@@ -371,6 +391,8 @@ Header: `TEBFEvent.hpp`
 Template base class for events carrying a payload of type `T`.
 
 ```cpp
+
+using namespace ebf;
 template <typename T>
 class TEBFDataEvent : public IEBFEvent {
 public:
@@ -404,6 +426,8 @@ Declares an event class named `EVENT` and its typed consumer interface named
 Example:
 
 ```cpp
+
+using namespace ebf;
 EBF_DECLARE_EVENT(CReadyEvent, CReadyEventConsumer)
 
 class CReadyHandler : public CReadyEventConsumer {
@@ -424,6 +448,8 @@ Example:
 
 ```cpp
 #include <string>
+
+using namespace ebf;
 
 EBF_DECLARE_DATA_EVENT(
     CMessageEvent,
@@ -455,6 +481,8 @@ notifications are delivered through the normal event queue.
 Base class for timer events, derived from `IEBFEvent`.
 
 ```cpp
+
+using namespace ebf;
 const std::string LogType() const override;
 const std::string& Name() const;
 ```
@@ -477,6 +505,8 @@ The public types are:
 `IEBFTimerStartedEvent` exposes:
 
 ```cpp
+
+using namespace ebf;
 const std::chrono::system_clock::time_point& EndTime() const;
 ```
 
@@ -489,6 +519,8 @@ A concrete consumer derives from `CEBFTimerStartedEventConsumer` and
 implements:
 
 ```cpp
+
+using namespace ebf;
 virtual void HandleEvent(const CEBFTimerStartedEvent& aEvent) = 0;
 ```
 
@@ -504,6 +536,8 @@ The public types are:
 `IEBFTimerExpiredEvent` exposes the same accessor:
 
 ```cpp
+
+using namespace ebf;
 const std::chrono::system_clock::time_point& EndTime() const;
 ```
 
@@ -514,6 +548,8 @@ A concrete consumer derives from `CEBFTimerExpiredEventConsumer` and
 implements:
 
 ```cpp
+
+using namespace ebf;
 virtual void HandleEvent(const CEBFTimerExpiredEvent& aEvent) = 0;
 ```
 
@@ -556,12 +592,16 @@ the task's worker-thread execution and event-loop callbacks are separate.
 The public submission method is:
 
 ```cpp
+
+using namespace ebf;
 EEBFResult IEBFramework::ExecAsyncTask(const IEBFAsyncTask& aTask);
 ```
 
 A task implementation must provide:
 
 ```cpp
+
+using namespace ebf;
 EEBFResult Exec(IEBFramework& aFramework) override;
 std::shared_ptr<IEBFAsyncTask> Clone() const override;
 ```
@@ -639,6 +679,8 @@ Header: `IEBFLogger.hpp`
 Abstract base class for logger output channels.
 
 ```cpp
+
+using namespace ebf;
 virtual EEBFResult Init();
 virtual bool operator==(const IEBFLogChannel& aInstance) const;
 bool IsReady() const;
@@ -665,6 +707,8 @@ the needs of the call site.
 #### Initialization and channels
 
 ```cpp
+
+using namespace ebf;
 virtual EEBFResult Init() = 0;
 
 virtual EEBFResult AddLogChannel(EEBFLogChannel aType) = 0;
@@ -692,6 +736,8 @@ Available channel types are listed under
 #### Severity configuration
 
 ```cpp
+
+using namespace ebf;
 virtual EEBFResult SetComponentSeverity(
     char const* aComponent,
     EEBFLogSeverity aSeverity) = 0;
@@ -702,6 +748,8 @@ Sets the logging severity for the named component.
 #### Formatted logging
 
 ```cpp
+
+using namespace ebf;
 EEBFResult Log(const char* aFormat, ...);
 
 EEBFResult Log(
@@ -723,6 +771,8 @@ printf-style format string, and its corresponding arguments.
 Example:
 
 ```cpp
+
+using namespace ebf;
 framework->Logger().LogInfo(
     "network", "Connected; session = %u", sessionId);
 ```
@@ -730,6 +780,8 @@ framework->Logger().LogInfo(
 #### Stream-style logging
 
 ```cpp
+
+using namespace ebf;
 std::ostream& Trace(const char* aComponent);
 std::ostream& Debug(const char* aComponent);
 std::ostream& Info(const char* aComponent);
@@ -749,6 +801,8 @@ channels.
 Example:
 
 ```cpp
+
+using namespace ebf;
 framework->Logger().Info("network")
     << "Connected; session = " << sessionId << std::endl;
 ```
@@ -774,6 +828,8 @@ The header defines convenience macros that prepend the current function name:
 Example:
 
 ```cpp
+
+using namespace ebf;
 LOG_INFO((*framework), "application", "Started: %s", name);
 LOG_INFO_NA((*framework), "application", "Initialization complete");
 ```

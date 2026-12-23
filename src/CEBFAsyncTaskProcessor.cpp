@@ -22,10 +22,13 @@
 #include "CEBFAsyncTaskThread.hpp"
 #include "CEBFLogger.hpp"
 #include "CEBFServiceEvent.hpp"
-#include "CEBFramework.hpp"
+#include "IFrameworkInternal.hpp"
 #include "IEBFAsyncTask.hpp"
 #include "TEBFAsyncTaskEvent.hpp"
 #include "TEBFTimerEvent.hpp"
+
+namespace ebf {
+
 
 using namespace std;
 
@@ -37,7 +40,7 @@ using namespace std;
 class CEBFThreadPoolTimerExpiredEventConsumer
     : public IEBFTimerExpiredEventConsumer {
 public:
-    CEBFThreadPoolTimerExpiredEventConsumer(IEBFramework& aEBF,
+    CEBFThreadPoolTimerExpiredEventConsumer(IFrameworkInternal& aEBF,
                                             CEBFAsyncTaskProcessor& aParent)
         : IEBFTimerExpiredEventConsumer(THREAD_POOL_TIMER_NAME)
         , mEBF(aEBF)
@@ -55,14 +58,14 @@ public:
     }
 
 protected:
-    IEBFramework& mEBF;
+    IFrameworkInternal& mEBF;
     CEBFAsyncTaskProcessor& mParent;
 };
 
 class CEBFAnyAsyncTaskCompletedEventConsumer
     : public IEBFAsyncTaskCompletedEventConsumer {
 public:
-    CEBFAnyAsyncTaskCompletedEventConsumer(IEBFramework& aEBF,
+    CEBFAnyAsyncTaskCompletedEventConsumer(IFrameworkInternal& aEBF,
                                            CEBFAsyncTaskProcessor& aParent)
         : IEBFAsyncTaskCompletedEventConsumer("")
         , mEBF(aEBF)
@@ -80,13 +83,13 @@ public:
     }
 
 protected:
-    IEBFramework& mEBF;
+    IFrameworkInternal& mEBF;
     CEBFAsyncTaskProcessor& mParent;
 };
 
 class CEBFThreadRunEventConsumer : public IEBFServiceEventConsumer {
 public:
-    CEBFThreadRunEventConsumer(IEBFramework& aEBF,
+    CEBFThreadRunEventConsumer(IFrameworkInternal& aEBF,
                                CEBFAsyncTaskProcessor& aParent)
         : mEBF(aEBF), mParent(aParent) {
         mEBF.SubscribeConsumer(this);
@@ -103,13 +106,13 @@ public:
     }
 
 protected:
-    IEBFramework& mEBF;
+    IFrameworkInternal& mEBF;
     CEBFAsyncTaskProcessor& mParent;
 };
 
 class CEBFThreadFreeEventConsumer : public IEBFServiceEventConsumer {
 public:
-    CEBFThreadFreeEventConsumer(IEBFramework& aEBF,
+    CEBFThreadFreeEventConsumer(IFrameworkInternal& aEBF,
                                 CEBFAsyncTaskProcessor& aParent)
         : mEBF(aEBF), mParent(aParent) {
         mEBF.SubscribeConsumer(this);
@@ -127,7 +130,7 @@ public:
     }
 
 protected:
-    IEBFramework& mEBF;
+    IFrameworkInternal& mEBF;
     CEBFAsyncTaskProcessor& mParent;
 };
 
@@ -136,9 +139,8 @@ shared_ptr<IEBFAsyncTaskEvent> IEBFAsyncTask::GetResult(
     return make_shared<CEBFAsyncTaskCompletedEvent>(Name(), aResult);
 }
 
-CEBFAsyncTaskProcessor::CEBFAsyncTaskProcessor(CEBFramework& aEBF)
+CEBFAsyncTaskProcessor::CEBFAsyncTaskProcessor(IFrameworkInternal& aEBF)
     : IEBFAsyncTaskProcessor(aEBF)
-    , mFramework(aEBF)
     , mHWCoreCount(thread::hardware_concurrency())
     , mMaxThreadsCount((mHWCoreCount >= THREAD_POOL_ABSOLUTE_MAX_SIZE)
                            ? THREAD_POOL_ABSOLUTE_MAX_SIZE
@@ -190,7 +192,7 @@ EEBFResult CEBFAsyncTaskProcessor::ExecAsyncTask(
             ++it;
         }
         mPendingAsyncTask.insert(it, aTask);
-        mFramework.NotifyAsyncTaskPending(aTask->Name(), ret);
+        mEBF.NotifyAsyncTaskPending(aTask->Name(), ret);
         EBF_LOG_DEBUG("%s async task is now pending to run",
                       aTask->Name().c_str());
 
@@ -277,12 +279,12 @@ void CEBFAsyncTaskProcessor::enqueueNextTask() {
                 EEBFResult res = EEBFResOk;
 
                 mActiveAsyncTask.emplace_back(
-                    new CEBFAsyncTaskThread(mFramework));
+                    new CEBFAsyncTaskThread(mEBF));
                 if (CEBFAsyncTaskThread::EATStateFailed ==
                     mActiveAsyncTask.back()->State()) {
                     // Cannot create thread, remove failed one
                     mActiveAsyncTask.pop_back();
-                    mFramework.NotifyAsyncTaskCompleted(
+                    mEBF.NotifyAsyncTaskCompleted(
                         task->Name(), CEBFAsyncTaskCompletedEvent(
                                           task->Name(), EEBFResUnknown));
                 } else {
@@ -295,7 +297,7 @@ void CEBFAsyncTaskProcessor::enqueueNextTask() {
                             "Cannot run %s async task, result: %s, remove it",
                             task->Name().c_str(), StrEEBFResult[(int)res]);
                         mActiveAsyncTask.pop_back();
-                        mFramework.NotifyAsyncTaskCompleted(
+                        mEBF.NotifyAsyncTaskCompleted(
                             task->Name(),
                             CEBFAsyncTaskCompletedEvent(task->Name(), res));
                     }
@@ -308,7 +310,7 @@ void CEBFAsyncTaskProcessor::enqueueNextTask() {
                         "priority",
                         task->Name().c_str());
                     mPendingAsyncTask.pop_front();
-                    mFramework.NotifyAsyncTaskCompleted(
+                    mEBF.NotifyAsyncTaskCompleted(
                         task->Name(), CEBFAsyncTaskCompletedEvent(
                                           task->Name(), EEBFResLowPriority));
                 } else {
@@ -321,3 +323,6 @@ void CEBFAsyncTaskProcessor::enqueueNextTask() {
         EBF_LOG_DEBUG_NA("No more async task to run");
     }
 }
+
+
+} // namespace ebf

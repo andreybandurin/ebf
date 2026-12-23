@@ -16,18 +16,59 @@
 
 #include "EBFGeneral.hpp"
 
+namespace ebf {
+
 /*
  * Shared completion state passed to a shutdown participant.
  *
- * The participant must update mResult while holding mMutex and notify
- * mCondition after publishing the result. EEBFResPending is the wait
- * predicate and therefore no separate completion flag is needed.
+ * A participant publishes completion through SetResult(). The method owns
+ * the locking and notification, while the coordinator waits for mResult to
+ * leave EEBFResPending. The predicate also protects against spurious wakeups,
+ * so no separate completion flag is required.
  */
 class CEBFShutdownWaitContext {
 public:
-    std::mutex mMutex;
-    std::condition_variable mCondition;
+    /*
+     * Publish the completion result exactly once. EEBFResPending is reserved
+     * as the initial "not completed" value and cannot be published as a final
+     * result. A second completion attempt is reported instead of overwriting
+     * the first result.
+     */
+    EEBFResult SetResult(EEBFResult aResult) {
+        EEBFResult ret = EEBFResOk;
+
+        if (aResult == EEBFResPending) {
+            ret = EEBFResInvalidArgument;
+        } else {
+            {
+                std::lock_guard<std::mutex> lock(mMtx);
+                (void)lock;
+
+                if (mResult != EEBFResPending) {
+                    ret = EEBFResInvalidState;
+                } else {
+                    mResult = aResult;
+                }
+            }
+
+            /* Notify after releasing the mutex so the awakened waiter can
+             * acquire it immediately and read the published result. */
+            if (ret == EEBFResOk) {
+                mCnd.notify_all();
+            }
+        }
+
+        return ret;
+    }
+
+private:
+    friend class CEBFShutdown;
+
+    std::mutex mMtx;
+    std::condition_variable mCnd;
     EEBFResult mResult = EEBFResPending;
 };
+
+} // namespace ebf
 
 #endif /* CEBFSHUTDOWNWAITCONTEXT_HPP_ */

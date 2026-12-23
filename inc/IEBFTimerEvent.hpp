@@ -22,6 +22,9 @@
 #include <chrono>
 #include "IEBFEvent.hpp"
 
+namespace ebf {
+
+
 class IEBFTimerEvent;
 
 class IEBFTimerEventConsumer : public IEBFEventConsumer {
@@ -88,5 +91,8 @@ inline void IEBFTimerEventConsumer::HandleEvent(const IEBFEvent& aEvent) {
         }
     } catch (const std::bad_cast&) {}
 }
+
+
+} // namespace ebf
 
 #endif  // IEBFTimerEvent_H

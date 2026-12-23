@@ -20,16 +20,19 @@
 
 #include "CEBFLogger.hpp"
 #include "CEBFServiceEvent.hpp"
-#include "IEBFramework.hpp"
+#include "IFrameworkInternal.hpp"
 
-const char* CEBFServiceEventConsumer::StrEEBFServiceEvent[] = {
+namespace ebf {
+
+
+const char* CServiceProcessor::StrEEBFServiceEvent[] = {
     "EEBFServiceEventCmdNope",   "EEBFServiceEventCmdPause",
     "EEBFServiceEventCmdResume", "EEBFServiceEventCmdExit",
     "EEBFServiceEventThreadRun", "EEBFServiceEventThreadFree",
     "EEBFServiceEventMax"};
 
-CEBFServiceEventConsumer::CEBFServiceEventConsumer(IEBFramework& aParent)
-    : mEBF(aParent) {
+CServiceProcessor::CServiceProcessor(IFrameworkInternal& aParent)
+    : IEBFServiceProcessor(aParent), IEBFShutdownIFace(aParent) {
     static_assert(
         sizeof(StrEEBFServiceEvent) / sizeof(StrEEBFServiceEvent[0]) ==
             EEBFServiceEventMax + 1,
@@ -37,11 +40,40 @@ CEBFServiceEventConsumer::CEBFServiceEventConsumer(IEBFramework& aParent)
     EBF_TRACE_FUNC();
 }
 
-CEBFServiceEventConsumer::~CEBFServiceEventConsumer() {
+CServiceProcessor::~CServiceProcessor() {
     EBF_TRACE_FUNC();
+
+    /* Stop receiving service events before the processor is destroyed. */
+    IEBFServiceProcessor::mEBF.UnsubscribeConsumer(this);
 }
 
-void CEBFServiceEventConsumer::HandleEvent(const CEBFServiceEvent& aEvent) {
+EEBFResult CServiceProcessor::Init() {
+    EEBFResult ret = IEBFServiceProcessor::mEBF.SubscribeConsumer(this);
+    return ret;
+}
+
+EEBFResult CServiceProcessor::RegisterShutdownParticipant(
+    IEBFShutdownParticipant* aParticipant) {
+    return mShutdown.RegisterShutdownParticipant(aParticipant);
+}
+
+bool CServiceProcessor::HasShutdownParticipants() const {
+    return !mShutdown.ParticipantResults().empty();
+}
+
+EEBFResult CServiceProcessor::Shutdown(uint32_t aPolicy) {
+    return mShutdown.Shutdown(aPolicy);
+}
+
+EEBFShutdownState CServiceProcessor::ShutdownState() const {
+    return mShutdown.State();
+}
+
+uint32_t CServiceProcessor::ShutdownPolicy() const {
+    return mShutdown.Policy();
+}
+
+void CServiceProcessor::HandleEvent(const CEBFServiceEvent& aEvent) {
     switch (aEvent.Data()) {
         case EEBFServiceEventCmdNope:
         case EEBFServiceEventCmdPause:
@@ -55,7 +87,7 @@ void CEBFServiceEventConsumer::HandleEvent(const CEBFServiceEvent& aEvent) {
         case EEBFServiceEventCmdExit:
             EBF_LOG_INFO("Command received: %s",
                          StrEEBFServiceEvent[(int)aEvent.Data()]);
-            mEBF.Abort();
+            IEBFServiceProcessor::mEBF.Abort();
             break;
 
         case EEBFServiceEventMax:
@@ -68,3 +100,6 @@ void CEBFServiceEventConsumer::HandleEvent(const CEBFServiceEvent& aEvent) {
             break;
     }
 }
+
+
+} // namespace ebf

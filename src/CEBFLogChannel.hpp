@@ -10,6 +10,9 @@
 
 #include "IEBFLogger.hpp"
 
+namespace ebf {
+
+
 class CEBFLogChannelDummy : public IEBFLogChannel {
 public:
     CEBFLogChannelDummy() : IEBFLogChannel(EEBFLogChannelDummy) {}
@@ -59,7 +62,7 @@ public:
 
 protected:
     const std::string mFileName;
-    mutable std::mutex mMutex;
+    mutable std::mutex mMtx;
     std::unique_ptr<std::fstream> mFile;
 };
 
@@ -128,5 +131,8 @@ protected:
 #error "Unsupported operating system"
 #endif
 };
+
+
+} // namespace ebf
 
 #endif  // CEBFLOGCHANNEL_HPP

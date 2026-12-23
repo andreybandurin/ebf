@@ -23,8 +23,11 @@
 #include "CEBFLogger.hpp"
 #include "CEBFServiceEvent.hpp"
 #include "CEBFTimerMgr.hpp"
-#include "CEBFramework.hpp"
+#include "IFrameworkInternal.hpp"
 #include "IEBFTimerEvent.hpp"
+
+namespace ebf {
+
 
 #define TIMESTAMP_LEN (DATA_LEN + 1 + TIME_LEN + 1 + MS_LEN + 1)
 #define WINDOWS_SYSTEM_TIMER_GRANULARITY 16
@@ -32,7 +35,8 @@
 using namespace std;
 using namespace chrono;
 
-CEBFTimerMgr::CEBFTimerMgr(CEBFramework& aEBF) : mEBF(aEBF), mQuit(false) {
+CEBFTimerMgr::CEBFTimerMgr(IFrameworkInternal& aEBF)
+    : IEBFTimerMgr(aEBF), mQuit(false) {
     EBF_TRACE_FUNC();
 }
 
@@ -149,7 +153,7 @@ EEBFResult CEBFTimerMgr::RestartTimer(const char* aName, uint32_t aTimeoutMs,
     return ret;
 }
 
-bool CEBFTimerMgr::IsTimerActive(const char* aName) {
+bool CEBFTimerMgr::IsTimerActive(const char* aName) const {
     bool ret = false;
     lock_guard<mutex> lock(mTimerListMtx);
     (void)lock;
@@ -194,7 +198,7 @@ void CEBFTimerMgr::notify() {
     (void)lock;
 
     mSleep = true;
-    mSleepVar.notify_one();
+    mSleepCnd.notify_one();
 }
 
 void CEBFTimerMgr::exec() {
@@ -227,10 +231,10 @@ void CEBFTimerMgr::exec() {
             if (!mSleep || until > now) {
                 EBF_LOG_TRACE("Waiting for %d ms",
                               duration_cast<milliseconds>(until - now));
-                status = mSleepVar.wait_for(
+                status = mSleepCnd.wait_for(
                     lockSleep, duration_cast<milliseconds>(until - now));
                 EBF_LOG_TRACE(
-                    "mSleepVar.wait_for() completed, reason: %s",
+                    "mSleepCnd.wait_for() completed, reason: %s",
                     (cv_status::no_timeout == status) ? "notified" : "timeout");
             } else {
                 EBF_LOG_TRACE_NA("No sleep required");
@@ -308,3 +312,6 @@ void CEBFTimerMgr::checkAndSendEvent() {
         mEBF.NotifyTimerStarted(timer.first, timer.second);
     }
 }
+
+
+} // namespace ebf

@@ -26,15 +26,17 @@
 
 #include "IEBFEventProcessor.hpp"
 
-class IEBFramework;
+namespace ebf {
+
+
 class CEBFEventRemovableConsumer;
 
 class CEBFEventProcessor : public IEBFEventProcessor {
 public:
-    CEBFEventProcessor(IEBFramework& aParent);
+    CEBFEventProcessor(IFrameworkInternal& aParent);
     virtual ~CEBFEventProcessor();
 
-    EEBFResult Init() override;
+    EEBFResult Init();
     void Tick() override;
     bool IsEventProcessingInProgress() const override;
     bool NothingToDo() const override;
@@ -71,5 +73,8 @@ protected:
     std::queue<std::shared_ptr<IEBFEvent>> mEventQueue;
     mutable std::mutex mEventMtx;
 };
+
+
+} // namespace ebf
 
 #endif /* CEBFEVENTPROCESSOR_HPP_ */

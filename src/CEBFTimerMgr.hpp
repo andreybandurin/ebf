@@ -27,13 +27,17 @@
 
 #include "CEBFTimer.hpp"
 #include "EBFGeneral.hpp"
+#include "IFrameworkInternal.hpp"
+#include "IEBFTimerMgr.hpp"
 
-class CEBFramework;
+namespace ebf {
+
+
 class IEBFTimerEventConsumer;
 
-class CEBFTimerMgr {
+class CEBFTimerMgr : public IEBFTimerMgr {
 public:
-    CEBFTimerMgr(CEBFramework& aEBF);
+    CEBFTimerMgr(IFrameworkInternal& aEBF);
     virtual ~CEBFTimerMgr();
 
     CEBFTimerMgr(const CEBFTimerMgr&) = delete;
@@ -46,7 +50,7 @@ public:
                           int32_t aRepeat);
     EEBFResult RestartTimer(const char* aName, uint32_t aTimeoutMs,
                             int32_t aRepeat);
-    bool IsTimerActive(const char* aName);
+    bool IsTimerActive(const char* aName) const override;
     EEBFResult StopTimer(const char* aName);
 
 protected:
@@ -58,16 +62,18 @@ protected:
     void checkAndSendEvent();
 
 protected:
-    CEBFramework& mEBF;
     std::atomic_bool mQuit;
     std::shared_ptr<std::thread> mThread;
 
     std::list<CEBFTimer> mTimerList;
-    std::mutex mTimerListMtx;
+    mutable std::mutex mTimerListMtx;
 
     std::mutex mSleepMtx;
-    std::condition_variable mSleepVar;
+    std::condition_variable mSleepCnd;
     bool mSleep = false;
 };
+
+
+} // namespace ebf
 
 #endif /* EBF_SRC_CEBFTIMERMGR_HPP_ */

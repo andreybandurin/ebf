@@ -23,6 +23,9 @@
 
 #include "EBFGeneral.hpp"
 
+namespace ebf {
+
+
 class IEBFLogChannel {
 public:
     IEBFLogChannel(EEBFLogChannel aType) : mType(aType) {}
@@ -142,5 +145,8 @@ public:
     (ebf).Logger().LogPanic(comp, "%s: " fmt, PRETTY_FUNCTION, ##__VA_ARGS__)
 #define LOG_PANIC_NA(ebf, comp, fmt) \
     (ebf).Logger().LogPanic(comp, "%s: %s", PRETTY_FUNCTION, fmt)
+
+
+} // namespace ebf
 
 #endif /* IEBFLOGGER_HPP_ */

@@ -1,5 +1,8 @@
 #include "CEBFTimer.hpp"
 
+namespace ebf {
+
+
 using namespace std;
 
 void CEBFTimer::Complete() {
@@ -12,3 +15,6 @@ void CEBFTimer::Complete() {
             chrono::steady_clock::now() + chrono::milliseconds(mTimeoutMs);
     }
 }
+
+
+} // namespace ebf

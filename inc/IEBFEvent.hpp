@@ -23,6 +23,9 @@
 
 #include "EBFGeneral.hpp"
 
+namespace ebf {
+
+
 class IEBFEvent;
 
 class IEBFEventConsumer {
@@ -68,5 +71,8 @@ protected:
     const std::string mType;
     const IEBFEventConsumer* const mConsumer = nullptr;
 };
+
+
+} // namespace ebf
 
 #endif /* IEBFEVENT_HPP_ */

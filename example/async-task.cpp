@@ -12,6 +12,8 @@
 #include "IEBFramework.hpp"
 #include "TEBFAsyncTaskEvent.hpp"
 
+using namespace ebf;
+
 using namespace std;
 using namespace chrono;
 

@@ -25,17 +25,32 @@
 #include <memory>
 #include <mutex>
 
-#include "IEBFramework.hpp"
+#include "IFrameworkInternal.hpp"
+#include "IEBFServiceProcessor.hpp"
+#include "IEBFShutdownIFace.hpp"
+#include "IEBFEventProcessor.hpp"
+#include "IEBFAsyncTaskProcessor.hpp"
+#include "IEBFTimerMgr.hpp"
+#include "IEBFWatchdog.hpp"
+
+namespace ebf {
+
 
 class CEBFEventProcessor;
 class CEBFAsyncTaskProcessor;
 class CEBFWatchdog;
 class CEBFTimerMgr;
-class CEBFServiceEventConsumer;
+class CServiceProcessor;
 class IEBFAsyncTaskEvent;
 enum EEBFServiceEvent : unsigned;
 
-class CEBFramework : public IEBFramework {
+class CEBFramework : public IFrameworkInternal,
+                    public IEBFEventProcessor,
+                    public IEBFTimerMgr,
+                    public IEBFWatchdog,
+                    public IEBFAsyncTaskProcessor,
+                    public IEBFServiceProcessor,
+                    public IEBFShutdownIFace {
 public:
     CEBFramework(uint32_t aDefaultMainloopTimeoutMs,
                  uint32_t aDefaultWatchdogTimeoutMs,
@@ -43,6 +58,8 @@ public:
     virtual ~CEBFramework();
 
     bool NothingToDo() const override;
+    void Tick() override;
+    bool IsEventProcessingInProgress() const override;
     EEBFResult Run() override;
     EEBFResult Run(uint32_t aMainloopTimeoutMs) override;
     EEBFResult Pause() override;
@@ -71,24 +88,38 @@ public:
 
     EEBFResult ExecAsyncTask(const IEBFAsyncTask& aTask) override;
 
+    /* Internal service and shutdown facade. */
+    EEBFResult Init() override;
+    EEBFResult RegisterShutdownParticipant(
+        IEBFShutdownParticipant* aParticipant) override;
+    bool HasShutdownParticipants() const override;
+    EEBFResult Shutdown(uint32_t aPolicy) override;
+    EEBFShutdownState ShutdownState() const override;
+    uint32_t ShutdownPolicy() const override;
+
     // Timer Manager notifications handling
     void NotifyTimerStarted(
         const std::string& aName,
-        const std::chrono::steady_clock::time_point& aEndTime);
+        const std::chrono::steady_clock::time_point& aEndTime) override;
     void NotifyTimerExpired(
         const std::string& aName,
-        const std::chrono::steady_clock::time_point& aEndTime);
+        const std::chrono::steady_clock::time_point& aEndTime) override;
 
     // Async Task Processor notifications handling
-    void NotifyAsyncTaskPending(const std::string& aName, EEBFResult aResult);
-    void NotifyAsyncTaskStarted(const std::string& aName, EEBFResult aResult);
+    void NotifyAsyncTaskPending(const std::string& aName, EEBFResult aResult) override;
+    void NotifyAsyncTaskStarted(const std::string& aName, EEBFResult aResult) override;
     void NotifyAsyncTaskCompleted(const std::string& aName,
-                                  const IEBFAsyncTaskEvent& aCompletedEvent);
-    void NotifyThreadRun();
-    void NotifyThreadFree();
+                                  const IEBFAsyncTaskEvent& aCompletedEvent) override;
+    void NotifyThreadRun() override;
+    void NotifyThreadFree() override;
 
-    const CEBFWatchdog& Watchdog() const { return *mWatchdog; }
-    CEBFWatchdog& Watchdog() { return *mWatchdog; }
+    /* Internal watchdog facade; concrete watchdog stays private. */
+    EEBFResult Watch(const std::string& aName, uint32_t aTimeoutMs) override;
+    EEBFResult CoolDown(std::thread::native_handle_type aThread) override;
+    EEBFResult CoolDown(const std::string& aName) override;
+    void NotifyWatchdogTimerExpired(const std::string& aName) override;
+    void NotifyWatchdogDone(const std::string& aName) override;
+
 
 protected:
     enum EFWState {
@@ -122,7 +153,7 @@ protected:
     std::shared_ptr<CEBFTimerMgr> mTimerMgr;
     std::shared_ptr<CEBFWatchdog> mWatchdog;
     std::shared_ptr<CEBFAsyncTaskProcessor> mAsyncTaskProcessor;
-    std::shared_ptr<CEBFServiceEventConsumer> mServiceEventConsumer;
+    std::shared_ptr<CServiceProcessor> mServiceProcessor;
 
     EEBFLogSeverity mDefaultSeverity;
 
@@ -130,5 +161,8 @@ protected:
     std::condition_variable mSleepCnd;
     bool mSleep = false;
 };
+
+
+} // namespace ebf
 
 #endif /* CEBFRAMEWORK_HPP_ */

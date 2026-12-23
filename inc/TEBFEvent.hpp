@@ -27,6 +27,9 @@
 
 #include "IEBFEvent.hpp"
 
+namespace ebf {
+
+
 template <typename T>
 class TEBFDataEvent : public IEBFEvent {
 public:
@@ -128,5 +131,8 @@ protected:
                                                                          \
     inline EVENT::EVENT(const DATA& aData, const CONSUMER* aConsumer)    \
         : TEBFDataEvent<DATA>(#EVENT, aData, aConsumer) {}
+
+
+} // namespace ebf
 
 #endif /* TEBFEVENT_HPP_ */

@@ -19,6 +19,9 @@
 #include "IEBFLogger.hpp"
 #include "sm/TEBFSM.hpp"
 
+namespace ebf {
+
+
 void IEBFSM::onTrigger(char const* aTrigger, IEBFSMArgs const& aArgs) {
     CEBFSMState* oldState(mState);
 
@@ -81,3 +84,6 @@ void CEBFSMTimer::OnAction() {
         mSM.mFramework.StopTimer(this);
     }
 }
+
+
+} // namespace ebf

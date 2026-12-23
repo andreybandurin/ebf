@@ -17,6 +17,9 @@
 #include "CEBFShutdownWaitContext.hpp"
 #include "EBFGeneral.hpp"
 
+namespace ebf {
+
+
 /*
  * A component implements this interface as a secondary base class when it
  * participates in its parent's coordinated shutdown.
@@ -36,6 +39,15 @@ public:
 
     virtual EEBFResult PrepareShutdown(uint32_t aPolicy) = 0;
     virtual EEBFResult StartShutdown() = 0;
+    /*
+     * Start or register the asynchronous completion wait.
+     *
+     * EEBFResOk means that the wait was accepted and the participant must
+     * eventually publish its final result with aContext->SetResult(). The
+     * coordinator starts this operation for every participant before it waits
+     * on any completion context. EEBFResNotSupported means that this
+     * participant has no asynchronous work to wait for.
+     */
     virtual EEBFResult WaitForShutdownComplete(
         std::shared_ptr<CEBFShutdownWaitContext> aContext) = 0;
     virtual EEBFResult FinalizeShutdown() = 0;
@@ -43,9 +55,14 @@ public:
     /*
      * Notify a participant that the active shutdown policy has been
      * tightened. Implementations must synchronize this callback with their
-     * ongoing shutdown work.
+     * ongoing shutdown work. Policy changes may arrive while the participant
+     * is in any shutdown phase, including while its completion context is
+     * being awaited.
      */
     virtual void NotifyOnPolicyChange(uint32_t aNewPolicy) = 0;
 };
+
+
+} // namespace ebf
 
 #endif /* IEBFSHUTDOWNPARTICIPANT_HPP_ */

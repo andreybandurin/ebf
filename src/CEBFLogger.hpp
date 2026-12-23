@@ -26,6 +26,9 @@
 
 #include "IEBFLogger.hpp"
 
+namespace ebf {
+
+
 #ifndef CEBFLOGGER_HPP_
 #define CEBFLOGGER_HPP_
 
@@ -90,7 +93,7 @@ protected:
 protected:
     CEBFLogger& mLogger;
     std::list<std::shared_ptr<IEBFLogChannel>> mChannel;
-    mutable std::mutex mMutex;
+    mutable std::mutex mMtx;
     std::string mBuffer;
     const EEBFLogSeverity mDefaultSeverity = EEBFLogSeverityInfo;
     std::map<std::string, EEBFLogSeverity> mComponentSeverity;
@@ -197,7 +200,7 @@ private:
     void WriteStream(const char* aComponent, EEBFLogSeverity aSeverity,
                      const std::string& aMessage);
 
-    std::mutex mThreadStreamMutex;
+    std::mutex mThreadStreamMtx;
     std::map<std::thread::id, std::unique_ptr<CEBFThreadStream>> mThreadStreams;
 };
 
@@ -242,5 +245,8 @@ public:
     _GET_NTH_ARG("ignored", ##VA_ARGS, _10, _a9, _a8, _a7, _a6, _a5, _a4, _a3, \
                  _a2, _a1, _a0)                                                \
     (x, ##VA_ARGS)
+
+
+} // namespace ebf
 
 #endif /* CEBFLOGGER_HPP_ */
