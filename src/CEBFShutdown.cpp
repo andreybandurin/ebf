@@ -411,10 +411,11 @@ EEBFResult CEBFShutdown::runWaitPhase() {
             item.mStartResult = EEBFResUnknown;
 
             unsigned int attempt = 0;
+            EEBFResult rawStartResult = EEBFResUnknown;
             do {
-                item.mStartResult =
+                rawStartResult =
                     participant->WaitForShutdownComplete(item.mContext);
-                item.mStartResult = normalizeResult(item.mStartResult);
+                item.mStartResult = normalizeResult(rawStartResult);
                 ++attempt;
 
                 if (item.mStartResult != EEBFResTimeout &&
@@ -428,7 +429,7 @@ EEBFResult CEBFShutdown::runWaitPhase() {
                 }
             } while (attempt < SHUTDOWN_RETRY_COUNT);
 
-            if (item.mStartResult == EEBFResNotSupported) {
+            if (rawStartResult == EEBFResNotSupported) {
                 savePhaseResult(participant,
                                 EEBFShutdownStateWaitForCompletion,
                                 EEBFResOk);
