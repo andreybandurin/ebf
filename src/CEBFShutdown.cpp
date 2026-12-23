@@ -490,10 +490,11 @@ EEBFResult CEBFShutdown::runWaitPhase() {
         item.mStartResult = EEBFResUnknown;
 
         unsigned int attempt = 0;
+        EEBFResult rawResult = EEBFResUnknown;
         do {
-            item.mStartResult =
+            rawResult =
                 item.mParticipant->WaitForShutdownComplete(item.mContext);
-            EEBFResult rawResult = item.mStartResult;
+            item.mStartResult = rawResult;
             item.mStartResult = normalizeResult(rawResult);
             ++attempt;
 
