@@ -1,0 +1,57 @@
+EBF shutdown architecture changes
+Branch: 20261220_shutdown_chatgpt
+Date: 2026-12-23
+
+1. Framework internal interface
+- Renamed IFrameworkInternal to IEBFFrameworkInternal.
+- Added framework-side forwarding methods for event processing, async tasks,
+  watchdog operations, service processor initialization and shutdown control.
+- CEBFramework now inherits only IEBFFrameworkInternal. It no longer inherits
+  IEBFEventProcessor, IEBFTimerMgr, IEBFWatchdog, IEBFAsyncTaskProcessor,
+  IEBFServiceProcessor or IEBFShutdownIFace.
+- CEBFramework implements its own forwarding methods and delegates them to
+  the owned concrete components.
+- Added the shared_ptr<IEBFAsyncTask> ExecAsyncTask overload required by the
+  internal interface. The public reference overload clones the task and
+  delegates to the shared_ptr overload.
+
+2. Processor interfaces
+- IEBFEventProcessor, IEBFAsyncTaskProcessor, IEBFTimerMgr, IEBFWatchdog and
+  IEBFServiceProcessor retain IEBFFrameworkInternal& mEBF.
+- Their operations are virtual and have default implementations forwarding
+  to IEBFFrameworkInternal.
+- Concrete processor classes retain their interface inheritance and can
+  override the default operations.
+
+3. Service processor
+- CServiceProcessor no longer inherits IEBFServiceEventConsumer.
+- Added CServiceEventConsumerAdapter and stored it as an aggregated
+  unique_ptr<IEBFServiceEventConsumer>.
+- Subscription and unsubscription now use the adapter instance.
+- Removed the duplicate mEBF member from IEBFShutdownIFace.
+- IEBFShutdownIFace now uses the protected abstract EBF() accessor. The
+  service processor implements it using the mEBF reference inherited from
+  IEBFServiceProcessor.
+
+4. Platform thread handles
+- Added IEBFPlatformDependent.hpp and removed the misspelled
+  IEBFPalformDependent.hpp.
+- Added NativeThreadHandle abstraction: HANDLE on Windows and pthread_t on
+  POSIX.
+- Windows current-thread pseudo handles are duplicated before being retained;
+  owned handles are closed when the watcher is cooled down or aborted.
+- Thread identity comparison uses GetThreadId on Windows and pthread_equal
+  on POSIX.
+- Replaced std::thread::native_handle_type in the watchdog API and storage.
+- Guarded the winpthreads conversion helper so MSVC does not need pthread.h.
+
+5. Other
+- Corrected default forwarding in IEBFWatchdog and IEBFTimerMgr.
+- Added comments explaining the Windows pseudo-handle lifetime and the
+  framework forwarding role.
+
+Build status
+- No build was run after these changes. The previous successful GCC Win64
+  build was performed before this change set.
+- Please run the GCC Win64 build on this branch and report any compiler
+  diagnostics before proceeding with shutdown participant integration.
