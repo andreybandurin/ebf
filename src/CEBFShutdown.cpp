@@ -123,25 +123,35 @@ EEBFResult CEBFShutdown::Shutdown(uint32_t aPolicy) {
 
             if (mState != EEBFShutdownStateCompleted) {
                 bool continueShutdown = true;
+                EEBFShutdownState currentState = mState.load();
 
-                ret = runSynchronousPhase(EEBFShutdownStatePrepare);
-                if (ret != EEBFResOk && !ShouldContinueAfterError(ret)) {
-                    continueShutdown = false;
+                /* Resume from the last incomplete phase on repeated calls. */
+                if (currentState == EEBFShutdownStatePrepare) {
+                    ret = runSynchronousPhase(EEBFShutdownStatePrepare);
+                    if (ret != EEBFResOk && !ShouldContinueAfterError(ret)) {
+                        continueShutdown = false;
+                    } else {
+                        mState = EEBFShutdownStateStarted;
+                        currentState = EEBFShutdownStateStarted;
+                    }
                 }
 
-                if (continueShutdown) {
-                    mState = EEBFShutdownStateStarted;
+                if (continueShutdown &&
+                    currentState == EEBFShutdownStateStarted) {
                     EEBFResult phaseResult =
                         runSynchronousPhase(EEBFShutdownStateStarted);
                     ret = mergeResult(ret, phaseResult);
                     if (phaseResult != EEBFResOk &&
                         !ShouldContinueAfterError(phaseResult)) {
                         continueShutdown = false;
+                    } else {
+                        mState = EEBFShutdownStateWaitForCompletion;
+                        currentState = EEBFShutdownStateWaitForCompletion;
                     }
                 }
 
-                if (continueShutdown) {
-                    mState = EEBFShutdownStateWaitForCompletion;
+                if (continueShutdown &&
+                    currentState == EEBFShutdownStateWaitForCompletion) {
                     EEBFResult phaseResult = runWaitPhase();
                     ret = mergeResult(ret, phaseResult);
                     if (phaseResult != EEBFResOk &&
@@ -150,7 +160,8 @@ EEBFResult CEBFShutdown::Shutdown(uint32_t aPolicy) {
                     }
                 }
 
-                if (continueShutdown) {
+                if (continueShutdown &&
+                    mState == EEBFShutdownStateWaitForCompletion) {
                     EEBFResult phaseResult =
                         runSynchronousPhase(EEBFShutdownStateCompleted);
                     ret = mergeResult(ret, phaseResult);
@@ -527,6 +538,7 @@ EEBFResult CEBFShutdown::runWaitPhase() {
 
         savePhaseResult(waitItems[i].mParticipant,
                         EEBFShutdownStateWaitForCompletion, waitResult);
+        waitItems[i].mContext.reset();
         ret = mergeResult(ret, waitResult);
     }
 
