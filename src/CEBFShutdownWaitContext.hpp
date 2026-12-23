@@ -81,7 +81,6 @@ public:
     }
 
 private:
-
     std::mutex mMtx;
     std::condition_variable mCnd;
     EEBFResult mResult = EEBFResPending;
