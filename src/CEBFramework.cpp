@@ -31,7 +31,6 @@
 
 namespace ebf {
 
-
 using namespace std;
 using namespace chrono;
 
@@ -691,8 +690,7 @@ void CEBFramework::notify() {
 void CEBFramework::callWatched(const function<void()>& aLambda) {
     if (aLambda) {
         if (mDefaultMainloopWatchdogTimeoutMs != EBF_NO_WATCHDOG) {
-            Watch(EBF_MAIN_THREAD_NAME,
-                               mDefaultMainloopWatchdogTimeoutMs);
+            Watch(EBF_MAIN_THREAD_NAME, mDefaultMainloopWatchdogTimeoutMs);
         }
         aLambda();
         if (mDefaultMainloopWatchdogTimeoutMs != EBF_NO_WATCHDOG) {
@@ -777,5 +775,4 @@ bool CEBFramework::sleepThenExit(uint32_t aMainloopTimeoutMs,
     return ret;
 }
 
-
-} // namespace ebf
+}  // namespace ebf

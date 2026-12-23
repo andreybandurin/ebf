@@ -9,7 +9,6 @@
 
 namespace ebf {
 
-
 class IEBFTaskEvent;
 class IEBFAsyncTaskEvent;
 
@@ -122,7 +121,6 @@ inline void IEBFAsyncTaskEventConsumer::HandleEvent(
     } catch (const std::bad_cast&) {}
 }
 
-
-} // namespace ebf
+}  // namespace ebf
 
 #endif  // IEBFASYNCTASKEVENT_H

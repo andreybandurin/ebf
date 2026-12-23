@@ -25,7 +25,6 @@
 
 namespace ebf {
 
-
 #define EBF_DECLARE_TIMER_EVENT(EVENT, CONSUMER)                               \
     class CONSUMER;                                                            \
     class EVENT : public IEBFTimerEvent {                                      \
@@ -76,7 +75,6 @@ namespace ebf {
 EBF_DECLARE_TIMER_EVENT(CEBFTimerStartedEvent, IEBFTimerStartedEventConsumer)
 EBF_DECLARE_TIMER_EVENT(CEBFTimerExpiredEvent, IEBFTimerExpiredEventConsumer)
 
-
-} // namespace ebf
+}  // namespace ebf
 
 #endif  // TEBFTIMEREVENT_H

@@ -15,7 +15,6 @@
 
 namespace ebf {
 
-
 class IEBFShutdownParticipant;
 
 /*
@@ -40,7 +39,6 @@ protected:
     IFrameworkInternal& mEBF;
 };
 
-
-} // namespace ebf
+}  // namespace ebf
 
 #endif /* IEBFSERVICEPROCESSOR_HPP_ */

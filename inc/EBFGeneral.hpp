@@ -26,7 +26,6 @@
 
 namespace ebf {
 
-
 #define EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN 0
 #define EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN 1
 #define EBF_MAINLOOP_TIMEOUT_INFINITE UINT32_MAX
@@ -131,7 +130,6 @@ extern char const* StrEEBFResult[];
 extern char const* StrEEBFTaskPriority[];
 extern char const* EBF_COMPONENT_NAME;
 
-
-} // namespace ebf
+}  // namespace ebf
 
 #endif /* EBFWGENERAL_HPP_ */

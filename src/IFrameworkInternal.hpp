@@ -19,7 +19,6 @@
 
 namespace ebf {
 
-
 class IEBFAsyncTaskEvent;
 
 /*
@@ -35,8 +34,7 @@ class IFrameworkInternal : public IEBFramework {
 protected:
     IFrameworkInternal(uint32_t aDefaultMainloopTimeoutMs,
                        uint32_t aDefaultWatchdogTimeoutMs)
-        : IEBFramework(aDefaultMainloopTimeoutMs,
-                       aDefaultWatchdogTimeoutMs) {}
+        : IEBFramework(aDefaultMainloopTimeoutMs, aDefaultWatchdogTimeoutMs) {}
 
 public:
     virtual ~IFrameworkInternal() = default;
@@ -61,15 +59,13 @@ public:
     virtual void NotifyThreadFree() = 0;
 
     /* Watchdog facade. Components never receive the concrete watchdog. */
-    virtual EEBFResult Watch(const std::string& aName,
-                             uint32_t aTimeoutMs) = 0;
+    virtual EEBFResult Watch(const std::string& aName, uint32_t aTimeoutMs) = 0;
     virtual EEBFResult CoolDown(std::thread::native_handle_type aThread) = 0;
     virtual EEBFResult CoolDown(const std::string& aName) = 0;
     virtual void NotifyWatchdogTimerExpired(const std::string& aName) = 0;
     virtual void NotifyWatchdogDone(const std::string& aName) = 0;
 };
 
-
-} // namespace ebf
+}  // namespace ebf
 
 #endif /* IFRAMEWORKINTERNAL_HPP_ */

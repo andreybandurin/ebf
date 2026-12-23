@@ -34,7 +34,6 @@
 
 namespace ebf {
 
-
 using namespace std;
 
 // Avoid recurse block of CEBFChannelBuffer::mMtx
@@ -315,5 +314,4 @@ void CEBFLogChannelUART::close() {
     mReady = false;
 }
 
-
-} // namespace ebf
+}  // namespace ebf

@@ -31,7 +31,6 @@
 
 namespace ebf {
 
-
 class IEBFEvent;
 class IEBFEventProcessor;
 class IEBFEventConsumer;
@@ -112,7 +111,6 @@ protected:
     const uint32_t mDefaultMainloopWatchdogTimeoutMs;
 };
 
-
-} // namespace ebf
+}  // namespace ebf
 
 #endif /* IEBFRAMEWORK_HPP_ */

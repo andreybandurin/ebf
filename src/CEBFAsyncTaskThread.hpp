@@ -32,7 +32,6 @@
 
 namespace ebf {
 
-
 class IEBFAsyncTask;
 class CEBFAsyncTaskProcessor;
 
@@ -89,7 +88,6 @@ protected:
     std::thread mThread;
 };
 
-
-} // namespace ebf
+}  // namespace ebf
 
 #endif  // CEBFASYNCTASKTHREAD_H

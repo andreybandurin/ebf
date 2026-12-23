@@ -23,8 +23,6 @@
 
 namespace ebf {
 
-
-
 class IEBFAsyncTask;
 
 class IEBFAsyncTaskProcessor {
@@ -37,7 +35,6 @@ public:
     IEBFAsyncTaskProcessor& operator=(const IEBFAsyncTaskProcessor&) = delete;
     IEBFAsyncTaskProcessor& operator=(IEBFAsyncTaskProcessor&&) = delete;
 
-
     virtual EEBFResult ExecAsyncTask(
         const std::shared_ptr<IEBFAsyncTask>& aTask) = 0;
 
@@ -45,7 +42,6 @@ protected:
     IFrameworkInternal& mEBF;
 };
 
-
-} // namespace ebf
+}  // namespace ebf
 
 #endif  // IEBFASYNCTASKPROCESSOR_HPP

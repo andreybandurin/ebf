@@ -25,16 +25,15 @@
 #include <memory>
 #include <mutex>
 
-#include "IFrameworkInternal.hpp"
+#include "IEBFAsyncTaskProcessor.hpp"
+#include "IEBFEventProcessor.hpp"
 #include "IEBFServiceProcessor.hpp"
 #include "IEBFShutdownIFace.hpp"
-#include "IEBFEventProcessor.hpp"
-#include "IEBFAsyncTaskProcessor.hpp"
 #include "IEBFTimerMgr.hpp"
 #include "IEBFWatchdog.hpp"
+#include "IFrameworkInternal.hpp"
 
 namespace ebf {
-
 
 class CEBFEventProcessor;
 class CEBFAsyncTaskProcessor;
@@ -45,12 +44,12 @@ class IEBFAsyncTaskEvent;
 enum EEBFServiceEvent : unsigned;
 
 class CEBFramework : public IFrameworkInternal,
-                    public IEBFEventProcessor,
-                    public IEBFTimerMgr,
-                    public IEBFWatchdog,
-                    public IEBFAsyncTaskProcessor,
-                    public IEBFServiceProcessor,
-                    public IEBFShutdownIFace {
+                     public IEBFEventProcessor,
+                     public IEBFTimerMgr,
+                     public IEBFWatchdog,
+                     public IEBFAsyncTaskProcessor,
+                     public IEBFServiceProcessor,
+                     public IEBFShutdownIFace {
 public:
     CEBFramework(uint32_t aDefaultMainloopTimeoutMs,
                  uint32_t aDefaultWatchdogTimeoutMs,
@@ -106,10 +105,13 @@ public:
         const std::chrono::steady_clock::time_point& aEndTime) override;
 
     // Async Task Processor notifications handling
-    void NotifyAsyncTaskPending(const std::string& aName, EEBFResult aResult) override;
-    void NotifyAsyncTaskStarted(const std::string& aName, EEBFResult aResult) override;
-    void NotifyAsyncTaskCompleted(const std::string& aName,
-                                  const IEBFAsyncTaskEvent& aCompletedEvent) override;
+    void NotifyAsyncTaskPending(const std::string& aName,
+                                EEBFResult aResult) override;
+    void NotifyAsyncTaskStarted(const std::string& aName,
+                                EEBFResult aResult) override;
+    void NotifyAsyncTaskCompleted(
+        const std::string& aName,
+        const IEBFAsyncTaskEvent& aCompletedEvent) override;
     void NotifyThreadRun() override;
     void NotifyThreadFree() override;
 
@@ -119,7 +121,6 @@ public:
     EEBFResult CoolDown(const std::string& aName) override;
     void NotifyWatchdogTimerExpired(const std::string& aName) override;
     void NotifyWatchdogDone(const std::string& aName) override;
-
 
 protected:
     enum EFWState {
@@ -162,7 +163,6 @@ protected:
     bool mSleep = false;
 };
 
-
-} // namespace ebf
+}  // namespace ebf
 
 #endif /* CEBFRAMEWORK_HPP_ */

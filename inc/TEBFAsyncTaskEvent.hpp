@@ -29,7 +29,6 @@
 
 namespace ebf {
 
-
 template <typename T>
 class TEBFAsyncTaskDataEvent : public IEBFAsyncTaskEvent {
 public:
@@ -150,7 +149,6 @@ EBF_DECLARE_ASYNC_TASK_EVENT(CEBFAsyncTaskStartedEvent,
 EBF_DECLARE_ASYNC_TASK_EVENT(CEBFAsyncTaskCompletedEvent,
                              IEBFAsyncTaskCompletedEventConsumer)
 
-
-} // namespace ebf
+}  // namespace ebf
 
 #endif /* TEBFASYNCTASKEVENT_H */

@@ -27,7 +27,6 @@
 
 namespace ebf {
 
-
 using namespace std;
 
 class CEBFEventRemovableConsumer {
@@ -295,5 +294,4 @@ shared_ptr<IEBFEvent> CEBFEventProcessor::getProcessingEvent(
     return ret;
 }
 
-
-} // namespace ebf
+}  // namespace ebf

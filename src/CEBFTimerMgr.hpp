@@ -27,11 +27,10 @@
 
 #include "CEBFTimer.hpp"
 #include "EBFGeneral.hpp"
-#include "IFrameworkInternal.hpp"
 #include "IEBFTimerMgr.hpp"
+#include "IFrameworkInternal.hpp"
 
 namespace ebf {
-
 
 class IEBFTimerEventConsumer;
 
@@ -73,7 +72,6 @@ protected:
     bool mSleep = false;
 };
 
-
-} // namespace ebf
+}  // namespace ebf
 
 #endif /* EBF_SRC_CEBFTIMERMGR_HPP_ */

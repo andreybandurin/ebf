@@ -28,7 +28,6 @@
 
 namespace ebf {
 
-
 class CEBFEventRemovableConsumer;
 
 class CEBFEventProcessor : public IEBFEventProcessor {
@@ -74,7 +73,6 @@ protected:
     mutable std::mutex mEventMtx;
 };
 
-
-} // namespace ebf
+}  // namespace ebf
 
 #endif /* CEBFEVENTPROCESSOR_HPP_ */

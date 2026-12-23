@@ -22,13 +22,12 @@
 #include "CEBFAsyncTaskThread.hpp"
 #include "CEBFLogger.hpp"
 #include "CEBFServiceEvent.hpp"
-#include "IFrameworkInternal.hpp"
 #include "IEBFAsyncTask.hpp"
+#include "IFrameworkInternal.hpp"
 #include "TEBFAsyncTaskEvent.hpp"
 #include "TEBFTimerEvent.hpp"
 
 namespace ebf {
-
 
 using namespace std;
 
@@ -278,8 +277,7 @@ void CEBFAsyncTaskProcessor::enqueueNextTask() {
                 mActiveAsyncTask.size() < mMaxThreadsCount) {
                 EEBFResult res = EEBFResOk;
 
-                mActiveAsyncTask.emplace_back(
-                    new CEBFAsyncTaskThread(mEBF));
+                mActiveAsyncTask.emplace_back(new CEBFAsyncTaskThread(mEBF));
                 if (CEBFAsyncTaskThread::EATStateFailed ==
                     mActiveAsyncTask.back()->State()) {
                     // Cannot create thread, remove failed one
@@ -324,5 +322,4 @@ void CEBFAsyncTaskProcessor::enqueueNextTask() {
     }
 }
 
-
-} // namespace ebf
+}  // namespace ebf

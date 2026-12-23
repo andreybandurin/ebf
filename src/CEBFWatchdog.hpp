@@ -31,12 +31,11 @@
 //}
 
 #include "EBFGeneral.hpp"
-#include "IFrameworkInternal.hpp"
 #include "IEBFWatchdog.hpp"
+#include "IFrameworkInternal.hpp"
 #include "TEBFTimerEvent.hpp"
 
 namespace ebf {
-
 
 #define WATCHER_PREFIX "EBFWD "
 
@@ -138,7 +137,6 @@ protected:
     bool mSleep = false;
 };
 
-
-} // namespace ebf
+}  // namespace ebf
 
 #endif /* CEBFWATCHDOG_HPP_ */

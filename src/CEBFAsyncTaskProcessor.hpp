@@ -29,7 +29,6 @@
 
 namespace ebf {
 
-
 class CEBFAsyncTaskThread;
 class CEBFAnyAsyncTaskCompletedEventConsumer;
 class CEBFThreadPoolTimerExpiredEventConsumer;
@@ -68,7 +67,6 @@ protected:
     std::unique_ptr<CEBFThreadFreeEventConsumer> mThreadFreeEventConsumer;
 };
 
-
-} // namespace ebf
+}  // namespace ebf
 
 #endif  // CEBFASYNCTASKPROCESSOR_HPP

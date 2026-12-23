@@ -16,7 +16,6 @@
 
 namespace ebf {
 
-
 using namespace std;
 using namespace chrono;
 
@@ -30,8 +29,8 @@ static const uint32_t SHUTDOWN_KNOWN_FLAGS =
     EBF_SF_DETACH_CANCELLED_ASYNC_TASK | EBF_SF_DETACH_CANCELLED_RUN |
     EBF_SF_KILL_CANCELLED_ASYNC_TASK | EBF_SF_KILL_CANCELLED_RUN;
 
-static uint32_t terminalLevel(uint32_t aPolicy, uint32_t aStop, uint32_t aDetach,
-                       uint32_t aKill) {
+static uint32_t terminalLevel(uint32_t aPolicy, uint32_t aStop,
+                              uint32_t aDetach, uint32_t aKill) {
     uint32_t ret = 0;
 
     if (aPolicy & aKill) {
@@ -660,5 +659,4 @@ void CEBFShutdown::notifyPolicyChange(uint32_t aPolicy) {
     }
 }
 
-
-} // namespace ebf
+}  // namespace ebf

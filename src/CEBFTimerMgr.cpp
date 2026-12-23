@@ -23,11 +23,10 @@
 #include "CEBFLogger.hpp"
 #include "CEBFServiceEvent.hpp"
 #include "CEBFTimerMgr.hpp"
-#include "IFrameworkInternal.hpp"
 #include "IEBFTimerEvent.hpp"
+#include "IFrameworkInternal.hpp"
 
 namespace ebf {
-
 
 #define TIMESTAMP_LEN (DATA_LEN + 1 + TIME_LEN + 1 + MS_LEN + 1)
 #define WINDOWS_SYSTEM_TIMER_GRANULARITY 16
@@ -313,5 +312,4 @@ void CEBFTimerMgr::checkAndSendEvent() {
     }
 }
 
-
-} // namespace ebf
+}  // namespace ebf

@@ -8,7 +8,6 @@
 
 namespace ebf {
 
-
 class IEBFramework;
 class IEBFAsyncTaskEvent;
 
@@ -64,7 +63,6 @@ protected:
     const uint32_t mWatchdogTimeoutMs = EBF_NO_WATCHDOG;
 };
 
-
-} // namespace ebf
+}  // namespace ebf
 
 #endif  // IEBFASYNCTASK_H

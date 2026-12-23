@@ -24,7 +24,6 @@
 
 namespace ebf {
 
-
 const char* CServiceProcessor::StrEEBFServiceEvent[] = {
     "EEBFServiceEventCmdNope",   "EEBFServiceEventCmdPause",
     "EEBFServiceEventCmdResume", "EEBFServiceEventCmdExit",
@@ -101,5 +100,4 @@ void CServiceProcessor::HandleEvent(const CEBFServiceEvent& aEvent) {
     }
 }
 
-
-} // namespace ebf
+}  // namespace ebf

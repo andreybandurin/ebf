@@ -22,12 +22,11 @@
 #include "CEBFAsyncTaskThread.hpp"
 #include "CEBFLogger.hpp"
 #include "CEBFWatchdog.hpp"
-#include "IFrameworkInternal.hpp"
 #include "IEBFAsyncTask.hpp"
+#include "IFrameworkInternal.hpp"
 #include "TEBFAsyncTaskEvent.hpp"
 
 namespace ebf {
-
 
 using namespace std;
 
@@ -188,5 +187,4 @@ void CEBFAsyncTaskThread::exit() {
     notify();
 }
 
-
-} // namespace ebf
+}  // namespace ebf

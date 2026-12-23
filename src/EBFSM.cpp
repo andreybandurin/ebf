@@ -21,7 +21,6 @@
 
 namespace ebf {
 
-
 void IEBFSM::onTrigger(char const* aTrigger, IEBFSMArgs const& aArgs) {
     CEBFSMState* oldState(mState);
 
@@ -85,5 +84,4 @@ void CEBFSMTimer::OnAction() {
     }
 }
 
-
-} // namespace ebf
+}  // namespace ebf

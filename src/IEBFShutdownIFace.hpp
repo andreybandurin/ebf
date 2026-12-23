@@ -15,7 +15,6 @@
 
 namespace ebf {
 
-
 /*
  * Shutdown control exposed between internal framework components.
  * The public IEBFramework API remains independent of shutdown internals.
@@ -33,7 +32,6 @@ protected:
     IFrameworkInternal& mEBF;
 };
 
-
-} // namespace ebf
+}  // namespace ebf
 
 #endif /* IEBFSHUTDOWNIFACE_HPP_ */

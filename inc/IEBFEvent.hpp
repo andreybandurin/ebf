@@ -25,7 +25,6 @@
 
 namespace ebf {
 
-
 class IEBFEvent;
 
 class IEBFEventConsumer {
@@ -72,7 +71,6 @@ protected:
     const IEBFEventConsumer* const mConsumer = nullptr;
 };
 
-
-} // namespace ebf
+}  // namespace ebf
 
 #endif /* IEBFEVENT_HPP_ */

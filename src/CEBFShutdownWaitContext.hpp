@@ -69,6 +69,6 @@ private:
     EEBFResult mResult = EEBFResPending;
 };
 
-} // namespace ebf
+}  // namespace ebf
 
 #endif /* CEBFSHUTDOWNWAITCONTEXT_HPP_ */

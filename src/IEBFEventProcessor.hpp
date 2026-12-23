@@ -25,8 +25,6 @@
 
 namespace ebf {
 
-
-
 class IEBFEvent;
 class IEBFEventConsumer;
 class IEBFTimerEventConsumer;
@@ -54,7 +52,6 @@ protected:
     IFrameworkInternal& mEBF;
 };
 
-
-} // namespace ebf
+}  // namespace ebf
 
 #endif /* IEBFEVENTPROCESSOR_H */

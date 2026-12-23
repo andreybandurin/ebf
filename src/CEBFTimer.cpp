@@ -2,7 +2,6 @@
 
 namespace ebf {
 
-
 using namespace std;
 
 void CEBFTimer::Complete() {
@@ -16,5 +15,4 @@ void CEBFTimer::Complete() {
     }
 }
 
-
-} // namespace ebf
+}  // namespace ebf

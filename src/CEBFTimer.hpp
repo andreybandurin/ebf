@@ -26,7 +26,6 @@
 
 namespace ebf {
 
-
 class IEBFTimerEventConsumer;
 
 class CEBFTimer {
@@ -86,7 +85,6 @@ protected:
     std::chrono::time_point<std::chrono::steady_clock> mEndTime;
 };
 
-
-} // namespace ebf
+}  // namespace ebf
 
 #endif /* CEBFTIMER_HPP_ */

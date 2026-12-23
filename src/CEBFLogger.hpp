@@ -28,7 +28,6 @@
 
 namespace ebf {
 
-
 #ifndef CEBFLOGGER_HPP_
 #define CEBFLOGGER_HPP_
 
@@ -211,24 +210,24 @@ public:
     static std::string CleanupLogStr(const std::string& aStr);
 };
 
-#define EBF_TRACE_FUNC() TRACE_FUNC(mEBF, EBF_COMPONENT_NAME);
+#define EBF_TRACE_FUNC() TRACE_FUNC((mEBF), EBF_COMPONENT_NAME);
 #define EBF_LOG_TRACE(fmt, ...) \
-    LOG_TRACE(mEBF, EBF_COMPONENT_NAME, fmt, __VA_ARGS__);
-#define EBF_LOG_TRACE_NA(fmt) LOG_TRACE_NA(mEBF, EBF_COMPONENT_NAME, fmt);
+    LOG_TRACE((mEBF), EBF_COMPONENT_NAME, (fmt), __VA_ARGS__);
+#define EBF_LOG_TRACE_NA(fmt) LOG_TRACE_NA((mEBF), EBF_COMPONENT_NAME, fmt);
 #define EBF_LOG_DEBUG(fmt, ...) \
-    LOG_DEBUG(mEBF, EBF_COMPONENT_NAME, fmt, __VA_ARGS__);
-#define EBF_LOG_DEBUG_NA(fmt) LOG_DEBUG_NA(mEBF, EBF_COMPONENT_NAME, fmt);
-#define EBF_LOG_INFO(...) LOG_INFO(mEBF, EBF_COMPONENT_NAME, __VA_ARGS__);
-#define EBF_LOG_INFO_NA(fmt) LOG_INFO_NA(mEBF, EBF_COMPONENT_NAME, fmt);
+    LOG_DEBUG((mEBF), EBF_COMPONENT_NAME, (fmt), __VA_ARGS__);
+#define EBF_LOG_DEBUG_NA(fmt) LOG_DEBUG_NA((mEBF), EBF_COMPONENT_NAME, fmt);
+#define EBF_LOG_INFO(...) LOG_INFO((mEBF), EBF_COMPONENT_NAME, __VA_ARGS__);
+#define EBF_LOG_INFO_NA(fmt) LOG_INFO_NA((mEBF), EBF_COMPONENT_NAME, fmt);
 #define EBF_LOG_WARNING(fmt, ...) \
-    LOG_WARNING(mEBF, EBF_COMPONENT_NAME, fmt, __VA_ARGS__)
-#define EBF_LOG_WARNING_NA(fmt) LOG_WARNING_NA(mEBF, EBF_COMPONENT_NAME, fmt)
+    LOG_WARNING((mEBF), EBF_COMPONENT_NAME, (fmt), __VA_ARGS__)
+#define EBF_LOG_WARNING_NA(fmt) LOG_WARNING_NA((mEBF), EBF_COMPONENT_NAME, fmt)
 #define EBF_LOG_ERROR(fmt, ...) \
-    LOG_ERROR(mEBF, EBF_COMPONENT_NAME, fmt, __VA_ARGS__)
-#define EBF_LOG_ERROR_NA(fmt) LOG_ERROR_NA(mEBF, EBF_COMPONENT_NAME, fmt)
+    LOG_ERROR((mEBF), EBF_COMPONENT_NAME, (fmt), __VA_ARGS__)
+#define EBF_LOG_ERROR_NA(fmt) LOG_ERROR_NA((mEBF), EBF_COMPONENT_NAME, fmt)
 #define EBF_LOG_PANIC(fmt, ...) \
-    LOG_PANIC(mEBF, EBF_COMPONENT_NAME, fmt, __VA_ARGS__)
-#define EBF_LOG_PANIC_NA(fmt) LOG_PANIC_NA(mEBF, EBF_COMPONENT_NAME, fmt)
+    LOG_PANIC((mEBF), EBF_COMPONENT_NAME, (fmt), __VA_ARGS__)
+#define EBF_LOG_PANIC_NA(fmt) LOG_PANIC_NA((mEBF), EBF_COMPONENT_NAME, fmt)
 
 #define _a0(comp, ...)
 #define _a1(comp, a) comp << a
@@ -246,7 +245,6 @@ public:
                  _a2, _a1, _a0)                                                \
     (x, ##VA_ARGS)
 
-
-} // namespace ebf
+}  // namespace ebf
 
 #endif /* CEBFLOGGER_HPP_ */

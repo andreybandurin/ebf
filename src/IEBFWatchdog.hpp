@@ -11,13 +11,12 @@
 #ifndef IEBFWATCHDOG_HPP_
 #define IEBFWATCHDOG_HPP_
 
-#include <thread>
 #include <string>
+#include <thread>
 
 #include "IFrameworkInternal.hpp"
 
 namespace ebf {
-
 
 /*
  * Watchdog operations exposed through the framework facade. This interface
@@ -32,8 +31,7 @@ public:
     IEBFWatchdog& operator=(IEBFWatchdog&&) = delete;
     virtual ~IEBFWatchdog() = default;
 
-    virtual EEBFResult Watch(const std::string& aName,
-                             uint32_t aTimeoutMs) = 0;
+    virtual EEBFResult Watch(const std::string& aName, uint32_t aTimeoutMs) = 0;
     virtual EEBFResult CoolDown(std::thread::native_handle_type aThread) = 0;
     virtual EEBFResult CoolDown(const std::string& aName) = 0;
     virtual void NotifyWatchdogTimerExpired(const std::string& aName) = 0;
@@ -43,7 +41,6 @@ protected:
     IFrameworkInternal& mEBF;
 };
 
-
-} // namespace ebf
+}  // namespace ebf
 
 #endif /* IEBFWATCHDOG_HPP_ */

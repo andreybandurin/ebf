@@ -31,7 +31,6 @@
 
 namespace ebf {
 
-
 using namespace std;
 
 /*
@@ -911,5 +910,4 @@ string CEBFLogHelper::CleanupLogStr(const std::string& aStr) {
     return ret;
 }
 
-
-} // namespace ebf
+}  // namespace ebf

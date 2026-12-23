@@ -21,7 +21,6 @@
 
 namespace ebf {
 
-
 /*
  * Coordinates shutdown of non-owning participants.
  *
@@ -107,7 +106,6 @@ private:
     std::mutex mExecutionMtx;
 };
 
-
-} // namespace ebf
+}  // namespace ebf
 
 #endif /* CEBFSHUTDOWN_HPP_ */

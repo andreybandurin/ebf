@@ -12,7 +12,6 @@
 
 namespace ebf {
 
-
 class CEBFLogChannelDummy : public IEBFLogChannel {
 public:
     CEBFLogChannelDummy() : IEBFLogChannel(EEBFLogChannelDummy) {}
@@ -132,7 +131,6 @@ protected:
 #endif
 };
 
-
-} // namespace ebf
+}  // namespace ebf
 
 #endif  // CEBFLOGCHANNEL_HPP

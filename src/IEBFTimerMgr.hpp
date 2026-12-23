@@ -15,7 +15,6 @@
 
 namespace ebf {
 
-
 /* Timer operations shared by the framework facade and the timer manager. */
 class IEBFTimerMgr {
 public:
@@ -37,7 +36,6 @@ protected:
     IFrameworkInternal& mEBF;
 };
 
-
-} // namespace ebf
+}  // namespace ebf
 
 #endif /* IEBFTIMERMGR_HPP_ */

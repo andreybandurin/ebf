@@ -19,7 +19,6 @@
 
 namespace ebf {
 
-
 /*
  * A component implements this interface as a secondary base class when it
  * participates in its parent's coordinated shutdown.
@@ -62,7 +61,6 @@ public:
     virtual void NotifyOnPolicyChange(uint32_t aNewPolicy) = 0;
 };
 
-
-} // namespace ebf
+}  // namespace ebf
 
 #endif /* IEBFSHUTDOWNPARTICIPANT_HPP_ */

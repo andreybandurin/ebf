@@ -33,7 +33,6 @@
 
 namespace ebf {
 
-
 using namespace std;
 
 #if defined(_WIN32) || defined(_WIN64)
@@ -184,8 +183,7 @@ EEBFResult CEBFWatchdog::Init() {
     return ret;
 }
 
-EEBFResult CEBFWatchdog::Watch(const std::string& aName,
-                                 uint32_t aTimeoutMs) {
+EEBFResult CEBFWatchdog::Watch(const std::string& aName, uint32_t aTimeoutMs) {
     EEBFResult ret = EEBFResOk;
 
     if (EBF_NO_WATCHDOG == aTimeoutMs) {
@@ -214,9 +212,10 @@ EEBFResult CEBFWatchdog::Watch(const std::string& aName,
 
 EEBFResult CEBFWatchdog::CoolDown(std::thread::native_handle_type aThread) {
     EEBFResult ret = EEBFResOk;
-    std::thread::native_handle_type thread = ((std::thread::native_handle_type)0 == aThread)
-                                    ? CEBFWatcher::GetNativeHandle()
-                                    : aThread;
+    std::thread::native_handle_type thread =
+        ((std::thread::native_handle_type)0 == aThread)
+            ? CEBFWatcher::GetNativeHandle()
+            : aThread;
     auto threadStr = to_string(thread);
     lock_guard<mutex> lockWatcher(mWatcherListMtx);
     (void)lockWatcher;
@@ -333,5 +332,4 @@ void CEBFWatchdog::notify() {
     }
 }
 
-
-} // namespace ebf
+}  // namespace ebf
