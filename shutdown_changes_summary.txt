@@ -51,9 +51,9 @@ Date: 2026-12-23
   framework forwarding role.
 
 Build status
-- GCC Win64 build was run by the project owner after the interface and
-  platform-handle changes. It completed without errors or warnings using the
-  warning-related compiler options configured in CMakeLists.txt.
+- The project owner has confirmed successful builds on Ubuntu and Windows 11.
+- These build confirmations apply to the current branch state as reported by
+  the project owner.
 
 6. Timer manager shutdown participant (in progress)
 - CEBFTimerMgr now implements IEBFShutdownParticipant.
@@ -68,9 +68,8 @@ Build status
   policy-dependent escalation action.
 
 Build status
-- The GCC Win64 build confirmed by the project owner applies to the changes
-  before timer-manager shutdown participant integration.
-- The timer-manager changes have not yet been built or tested.
+- The project owner has subsequently confirmed successful builds of the
+  current branch on Ubuntu and Windows 11.
 
 
 Dedicated Shutdown coordinator and user-callback tracking
@@ -93,4 +92,30 @@ Commit: 12faa871ffb3835f676c216a7c12416adc25ddb2
   Exec() followed by GetResult().
 - CEBFramework requests managed shutdown in its destructor before owned
   components are destroyed.
-- Build and runtime tests have not yet been run for this commit.
+- The project owner has confirmed that the current branch builds successfully
+  on Ubuntu and Windows 11. Runtime test coverage remains a separate concern.
+
+
+7. Shutdown coordinator interface and wait-context encapsulation
+- Added IEBFShutdown as the abstract contract for the shutdown coordinator.
+  CEBFShutdown implements this interface, keeping callers independent of the
+  concrete coordinator implementation.
+- Moved participant result data into a shared interface-level structure so
+  ParticipantResults() has the same return type across implementations.
+- Made the public coordinator operations virtual through the interface:
+  participant registration, Shutdown(), state, policy and participant results.
+- Kept CEBFShutdown-specific policy hooks as protected virtual extension
+  points of the concrete implementation.
+- Removed the friend declaration from CEBFShutdownWaitContext.
+- Added Wait() to CEBFShutdownWaitContext. The context now owns both sides of
+  its synchronization: SetResult() publishes the result and Wait() blocks
+  until publication. CEBFShutdown no longer accesses the context's private
+  mutex, condition variable or result directly.
+- Updated the shutdown-related file headers to use the complete GPL header
+  template from inc/IEBFramework.hpp.
+
+Build status
+- The project owner confirmed successful builds on Ubuntu and Windows 11
+  after the preceding shutdown changes. The interface and wait-context edits
+  in this section were made after that confirmation and have not yet been
+  independently built in this session.
