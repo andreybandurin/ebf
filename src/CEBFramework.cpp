@@ -124,7 +124,7 @@ CEBFramework::~CEBFramework() {
     /* Complete managed shutdown before owned components begin destruction. */
     if (mServiceProcessor && mServiceProcessor->HasShutdownParticipants() &&
         ShutdownState() != EEBFShutdownStateCompleted) {
-        Shutdown(EBF_SF_NONE);
+        Shutdown(ShutdownPolicy());
     }
 }
 
