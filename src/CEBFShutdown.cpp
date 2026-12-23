@@ -408,45 +408,86 @@ EEBFResult CEBFShutdown::runWaitPhase() {
             TWaitItem item;
             item.mParticipant = participant;
             item.mContext = make_shared<CEBFShutdownWaitContext>();
-            item.mStartResult =
-                normalizeResult(participant->WaitForShutdownComplete(item.mContext));
+            item.mStartResult = EEBFResUnknown;
 
-            if (isDeferredResult(item.mStartResult)) {
+            unsigned int attempt = 0;
+            do {
+                item.mStartResult =
+                    participant->WaitForShutdownComplete(item.mContext);
+                item.mStartResult = normalizeResult(item.mStartResult);
+                ++attempt;
+
+                if (item.mStartResult != EEBFResTimeout &&
+                    item.mStartResult != EEBFResBusy) {
+                    break;
+                }
+
+                if (attempt < SHUTDOWN_RETRY_COUNT) {
+                    this_thread::sleep_for(
+                        milliseconds(SHUTDOWN_RETRY_DELAY_MS));
+                }
+            } while (attempt < SHUTDOWN_RETRY_COUNT);
+
+            if (item.mStartResult == EEBFResNotSupported) {
+                savePhaseResult(participant,
+                                EEBFShutdownStateWaitForCompletion,
+                                EEBFResOk);
+            } else if (isDeferredResult(item.mStartResult)) {
                 deferred.push_back(participant);
-            } else if (item.mStartResult == EEBFResOk ||
-                       item.mStartResult == EEBFResPending) {
+            } else if (item.mStartResult == EEBFResOk) {
                 waitItems.push_back(item);
             } else {
-                savePhaseResult(participant, EEBFShutdownStateWaitForCompletion,
+                savePhaseResult(participant,
+                                EEBFShutdownStateWaitForCompletion,
                                 item.mStartResult);
                 ret = mergeResult(ret, item.mStartResult);
             }
         }
     }
 
-    /* Retry deferred wait-start requests once at the end of the participant list. */
+    /*
+     * Retry transiently unavailable participants at the end of the queue.
+     * A fresh context is used because the first start attempt was not accepted.
+     */
     for (size_t i = 0; i < deferred.size(); ++i) {
-        IEBFShutdownParticipant* participant = deferred[i];
         TWaitItem item;
-        item.mParticipant = participant;
+        item.mParticipant = deferred[i];
         item.mContext = make_shared<CEBFShutdownWaitContext>();
-        EEBFResult rawStartResult =
-            participant->WaitForShutdownComplete(item.mContext);
-        item.mStartResult = normalizeResult(rawStartResult);
+        item.mStartResult = EEBFResUnknown;
 
-        if (rawStartResult == EEBFResNotSupported) {
-            savePhaseResult(participant, EEBFShutdownStateWaitForCompletion,
-                            EEBFResOk);
-        } else if (item.mStartResult == EEBFResOk ||
+        unsigned int attempt = 0;
+        do {
+            item.mStartResult =
+                item.mParticipant->WaitForShutdownComplete(item.mContext);
+            EEBFResult rawResult = item.mStartResult;
+            item.mStartResult = normalizeResult(rawResult);
+            ++attempt;
+
+            if (item.mStartResult != EEBFResTimeout &&
+                item.mStartResult != EEBFResBusy) {
+                if (rawResult == EEBFResNotSupported) {
+                    item.mStartResult = EEBFResOk;
+                }
+                break;
+            }
+
+            if (attempt < SHUTDOWN_RETRY_COUNT) {
+                this_thread::sleep_for(milliseconds(SHUTDOWN_RETRY_DELAY_MS));
+            }
+        } while (attempt < SHUTDOWN_RETRY_COUNT);
+
+        if (item.mStartResult == EEBFResOk ||
             item.mStartResult == EEBFResPending) {
             waitItems.push_back(item);
         } else {
-            savePhaseResult(participant, EEBFShutdownStateWaitForCompletion,
+            savePhaseResult(item.mParticipant,
+                            EEBFShutdownStateWaitForCompletion,
                             item.mStartResult);
             ret = mergeResult(ret, item.mStartResult);
         }
     }
 
+    /* All accepted waits are now active; wait for each completion context. */
     for (size_t i = 0; i < waitItems.size(); ++i) {
         EEBFResult waitResult = EEBFResPending;
         {
