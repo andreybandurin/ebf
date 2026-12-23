@@ -43,7 +43,8 @@ public:
     CEBFShutdown& operator=(const CEBFShutdown&) = delete;
     CEBFShutdown& operator=(CEBFShutdown&&) = delete;
 
-    EEBFResult RegisterShutdownParticipant(IEBFShutdownParticipant* aParticipant);
+    EEBFResult RegisterShutdownParticipant(
+        IEBFShutdownParticipant* aParticipant);
     EEBFResult Shutdown(uint32_t aPolicy);
 
     EEBFShutdownState State() const;
@@ -73,8 +74,9 @@ protected:
     virtual bool ShouldContinueAfterError(EEBFResult aResult) const;
 
 private:
-    typedef EEBFShutdownParticipantInfo TParticipantInfo;
-    typedef std::map<IEBFShutdownParticipant*, TParticipantInfo> TParticipantMap;
+    typedef CEBFShutdownParticipantInfo TParticipantInfo;
+    typedef std::map<IEBFShutdownParticipant*, TParticipantInfo>
+        TParticipantMap;
 
     EEBFResult runSynchronousPhase(EEBFShutdownState aState);
     EEBFResult runWaitPhase();
@@ -94,7 +96,8 @@ private:
     uint32_t mPolicy;
     std::atomic<EEBFShutdownState> mState;
 
-    /* Serializes coordinator executions; policy escalation remains independent. */
+    /* Serializes coordinator executions; policy escalation remains independent.
+     */
     std::mutex mExecutionMutex;
 };
 

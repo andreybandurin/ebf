@@ -29,13 +29,13 @@ file(GLOB EBF_INCLUDE_FILES "inc/*.h*" "src/*.h*" "inc/sm/*.h*")
 
 set(EBF_SOURCE_FILES
     src/CEBFAsyncTaskProcessor.cpp
-    src/CEBFShutdown.cpp
     src/CEBFAsyncTaskThread.cpp
     src/CEBFEventProcessor.cpp
     src/CEBFramework.cpp
     src/CEBFLogChannel.cpp
     src/CEBFLogger.cpp
     src/CEBFServiceEvent.cpp
+    src/CEBFShutdown.cpp
     src/CEBFTimer.cpp
     src/CEBFTimerMgr.cpp
     src/CEBFWatchdog.cpp
