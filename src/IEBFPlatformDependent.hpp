@@ -31,12 +31,14 @@ toWinHandle(T aHandle) {
     return aHandle;
 }
 
+#if !defined(_MSC_VER)
 /* winpthreads uses pthread_t; convert it to the underlying Win32 HANDLE. */
 template <typename T>
 typename std::enable_if<!std::is_same<T, HANDLE>::value, HANDLE>::type
 toWinHandle(T aHandle) {
     return pthread_gethandle(aHandle);
 }
+#endif
 
 }  // namespace detail
 

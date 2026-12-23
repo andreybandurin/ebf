@@ -26,11 +26,19 @@ public:
     virtual ~IEBFTimerMgr() = default;
 
     virtual EEBFResult StartTimer(const char* aName, uint32_t aTimeoutMs,
-                                  int32_t aRepeat) { return mEBF.StartTimer(aName, aTimeoutMs, aRepeat); }
+                                  int32_t aRepeat) {
+        return mEBF.StartTimer(aName, aTimeoutMs, aRepeat);
+    }
     virtual EEBFResult RestartTimer(const char* aName, uint32_t aTimeoutMs,
-                                    int32_t aRepeat) { return mEBF.RestartTimer(aName, aTimeoutMs, aRepeat); }
-    virtual bool IsTimerActive(const char* aName) const { return mEBF.IsTimerActive(aName); }
-    virtual EEBFResult StopTimer(const char* aName) { return mEBF.StopTimer(aName); }
+                                    int32_t aRepeat) {
+        return mEBF.RestartTimer(aName, aTimeoutMs, aRepeat);
+    }
+    virtual bool IsTimerActive(const char* aName) const {
+        return mEBF.IsTimerActive(aName);
+    }
+    virtual EEBFResult StopTimer(const char* aName) {
+        return mEBF.StopTimer(aName);
+    }
 
 protected:
     IEBFFrameworkInternal& mEBF;

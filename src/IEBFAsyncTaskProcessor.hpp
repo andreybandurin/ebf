@@ -19,6 +19,8 @@
 #ifndef IEBFASYNCTASKPROCESSOR_HPP
 #define IEBFASYNCTASKPROCESSOR_HPP
 
+#include <memory>
+
 #include "IEBFFrameworkInternal.hpp"
 
 namespace ebf {
@@ -36,7 +38,9 @@ public:
     IEBFAsyncTaskProcessor& operator=(IEBFAsyncTaskProcessor&&) = delete;
 
     virtual EEBFResult ExecAsyncTask(
-        const std::shared_ptr<IEBFAsyncTask>& aTask) { return mEBF.ExecAsyncTask(aTask); }
+        const std::shared_ptr<IEBFAsyncTask>& aTask) {
+        return mEBF.ExecAsyncTask(aTask);
+    }
 
 protected:
     IEBFFrameworkInternal& mEBF;

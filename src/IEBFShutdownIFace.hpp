@@ -23,9 +23,15 @@ class IEBFShutdownIFace {
 public:
     virtual ~IEBFShutdownIFace() = default;
 
-    virtual EEBFResult Shutdown(uint32_t aPolicy) { return EBF().Shutdown(aPolicy); }
-    virtual EEBFShutdownState ShutdownState() const { return EBF().ShutdownState(); }
-    virtual uint32_t ShutdownPolicy() const { return EBF().ShutdownPolicy(); }
+    virtual EEBFResult Shutdown(uint32_t aPolicy) {
+        return EBF().Shutdown(aPolicy);
+    }
+    virtual EEBFShutdownState ShutdownState() const {
+        return EBF().ShutdownState();
+    }
+    virtual uint32_t ShutdownPolicy() const {
+        return EBF().ShutdownPolicy();
+    }
 
 protected:
     virtual IEBFFrameworkInternal& EBF() = 0;

@@ -32,8 +32,12 @@ public:
 
     virtual EEBFResult Init() { return mEBF.InitServiceProcessor(); }
     virtual EEBFResult RegisterShutdownParticipant(
-        IEBFShutdownParticipant* aParticipant) { return mEBF.RegisterShutdownParticipant(aParticipant); }
-    virtual bool HasShutdownParticipants() const { return mEBF.HasShutdownParticipants(); }
+        IEBFShutdownParticipant* aParticipant) {
+        return mEBF.RegisterShutdownParticipant(aParticipant);
+    }
+    virtual bool HasShutdownParticipants() const {
+        return mEBF.HasShutdownParticipants();
+    }
 
 protected:
     IEBFFrameworkInternal& mEBF;

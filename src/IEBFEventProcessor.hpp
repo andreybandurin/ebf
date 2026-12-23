@@ -40,13 +40,21 @@ public:
     IEBFEventProcessor& operator=(IEBFEventProcessor&&) = delete;
 
     virtual void Tick() { mEBF.Tick(); }
-    virtual bool IsEventProcessingInProgress() const { return mEBF.IsEventProcessingInProgress(); }
+    virtual bool IsEventProcessingInProgress() const {
+        return mEBF.IsEventProcessingInProgress();
+    }
     virtual bool NothingToDo() const { return mEBF.IsEventQueueEmpty(); }
 
-    virtual EEBFResult SubscribeConsumer(IEBFEventConsumer* aConsumer) { return mEBF.SubscribeConsumer(aConsumer); }
-    virtual EEBFResult UnsubscribeConsumer(IEBFEventConsumer* aConsumer) { return mEBF.UnsubscribeConsumer(aConsumer); }
+    virtual EEBFResult SubscribeConsumer(IEBFEventConsumer* aConsumer) {
+        return mEBF.SubscribeConsumer(aConsumer);
+    }
+    virtual EEBFResult UnsubscribeConsumer(IEBFEventConsumer* aConsumer) {
+        return mEBF.UnsubscribeConsumer(aConsumer);
+    }
 
-    virtual void SendEvent(const IEBFEvent& aEvent) { mEBF.SendEvent(aEvent); }
+    virtual void SendEvent(const IEBFEvent& aEvent) {
+        mEBF.SendEvent(aEvent);
+    }
 
 protected:
     IEBFFrameworkInternal& mEBF;

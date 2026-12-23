@@ -26,10 +26,6 @@
 #include <sstream>
 #include <thread>
 
-// namespace std {
-//::std::string to_string(::NativeThreadHandle aVal);
-//}
-
 #include "EBFGeneral.hpp"
 #include "IEBFWatchdog.hpp"
 #include "IEBFFrameworkInternal.hpp"
