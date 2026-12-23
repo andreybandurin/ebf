@@ -19,7 +19,7 @@
 #ifndef IEBFASYNCTASKPROCESSOR_HPP
 #define IEBFASYNCTASKPROCESSOR_HPP
 
-#include "IFrameworkInternal.hpp"
+#include "IEBFFrameworkInternal.hpp"
 
 namespace ebf {
 
@@ -27,7 +27,7 @@ class IEBFAsyncTask;
 
 class IEBFAsyncTaskProcessor {
 public:
-    IEBFAsyncTaskProcessor(IFrameworkInternal& aEBF) : mEBF(aEBF) {}
+    IEBFAsyncTaskProcessor(IEBFFrameworkInternal& aEBF) : mEBF(aEBF) {}
     IEBFAsyncTaskProcessor(const IEBFAsyncTaskProcessor&) = delete;
     IEBFAsyncTaskProcessor(IEBFAsyncTaskProcessor&&) = delete;
     virtual ~IEBFAsyncTaskProcessor() = default;
@@ -36,10 +36,10 @@ public:
     IEBFAsyncTaskProcessor& operator=(IEBFAsyncTaskProcessor&&) = delete;
 
     virtual EEBFResult ExecAsyncTask(
-        const std::shared_ptr<IEBFAsyncTask>& aTask) = 0;
+        const std::shared_ptr<IEBFAsyncTask>& aTask) { return mEBF.ExecAsyncTask(aTask); }
 
 protected:
-    IFrameworkInternal& mEBF;
+    IEBFFrameworkInternal& mEBF;
 };
 
 }  // namespace ebf

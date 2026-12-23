@@ -11,7 +11,7 @@
 #ifndef IEBFSERVICEPROCESSOR_HPP_
 #define IEBFSERVICEPROCESSOR_HPP_
 
-#include "IFrameworkInternal.hpp"
+#include "IEBFFrameworkInternal.hpp"
 
 namespace ebf {
 
@@ -23,20 +23,20 @@ class IEBFShutdownParticipant;
  */
 class IEBFServiceProcessor {
 public:
-    explicit IEBFServiceProcessor(IFrameworkInternal& aEBF) : mEBF(aEBF) {}
+    explicit IEBFServiceProcessor(IEBFFrameworkInternal& aEBF) : mEBF(aEBF) {}
     IEBFServiceProcessor(const IEBFServiceProcessor&) = delete;
     IEBFServiceProcessor(IEBFServiceProcessor&&) = delete;
     IEBFServiceProcessor& operator=(const IEBFServiceProcessor&) = delete;
     IEBFServiceProcessor& operator=(IEBFServiceProcessor&&) = delete;
     virtual ~IEBFServiceProcessor() = default;
 
-    virtual EEBFResult Init() = 0;
+    virtual EEBFResult Init() { return mEBF.InitServiceProcessor(); }
     virtual EEBFResult RegisterShutdownParticipant(
-        IEBFShutdownParticipant* aParticipant) = 0;
-    virtual bool HasShutdownParticipants() const = 0;
+        IEBFShutdownParticipant* aParticipant) { return mEBF.RegisterShutdownParticipant(aParticipant); }
+    virtual bool HasShutdownParticipants() const { return mEBF.HasShutdownParticipants(); }
 
 protected:
-    IFrameworkInternal& mEBF;
+    IEBFFrameworkInternal& mEBF;
 };
 
 }  // namespace ebf

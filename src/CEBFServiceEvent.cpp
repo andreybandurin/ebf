@@ -20,7 +20,7 @@
 
 #include "CEBFLogger.hpp"
 #include "CEBFServiceEvent.hpp"
-#include "IFrameworkInternal.hpp"
+#include "IEBFFrameworkInternal.hpp"
 
 namespace ebf {
 
@@ -30,8 +30,22 @@ const char* CServiceProcessor::StrEEBFServiceEvent[] = {
     "EEBFServiceEventThreadRun", "EEBFServiceEventThreadFree",
     "EEBFServiceEventMax"};
 
-CServiceProcessor::CServiceProcessor(IFrameworkInternal& aParent)
-    : IEBFServiceProcessor(aParent), IEBFShutdownIFace(aParent) {
+class CServiceEventConsumerAdapter : public IEBFServiceEventConsumer {
+public:
+    explicit CServiceEventConsumerAdapter(CServiceProcessor& aProcessor)
+        : mProcessor(aProcessor) {}
+
+    void HandleEvent(const CEBFServiceEvent& aEvent) override {
+        mProcessor.HandleEvent(aEvent);
+    }
+
+private:
+    CServiceProcessor& mProcessor;
+};
+
+CServiceProcessor::CServiceProcessor(IEBFFrameworkInternal& aParent)
+    : IEBFServiceProcessor(aParent)
+    , mServiceEventConsumer(new CServiceEventConsumerAdapter(*this)) {
     static_assert(
         sizeof(StrEEBFServiceEvent) / sizeof(StrEEBFServiceEvent[0]) ==
             EEBFServiceEventMax + 1,
@@ -43,11 +57,11 @@ CServiceProcessor::~CServiceProcessor() {
     EBF_TRACE_FUNC();
 
     /* Stop receiving service events before the processor is destroyed. */
-    IEBFServiceProcessor::mEBF.UnsubscribeConsumer(this);
+    mEBF.UnsubscribeConsumer(mServiceEventConsumer.get());
 }
 
 EEBFResult CServiceProcessor::Init() {
-    EEBFResult ret = IEBFServiceProcessor::mEBF.SubscribeConsumer(this);
+    EEBFResult ret = mEBF.SubscribeConsumer(mServiceEventConsumer.get());
     return ret;
 }
 
@@ -86,7 +100,7 @@ void CServiceProcessor::HandleEvent(const CEBFServiceEvent& aEvent) {
         case EEBFServiceEventCmdExit:
             EBF_LOG_INFO("Command received: %s",
                          StrEEBFServiceEvent[(int)aEvent.Data()]);
-            IEBFServiceProcessor::mEBF.Abort();
+            mEBF.Abort();
             break;
 
         case EEBFServiceEventMax:
@@ -101,3 +115,7 @@ void CServiceProcessor::HandleEvent(const CEBFServiceEvent& aEvent) {
 }
 
 }  // namespace ebf
+
+IEBFFrameworkInternal& CServiceProcessor::EBF() {
+    return mEBF;
+}

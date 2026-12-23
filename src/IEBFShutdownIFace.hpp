@@ -11,7 +11,7 @@
 #ifndef IEBFSHUTDOWNIFACE_HPP_
 #define IEBFSHUTDOWNIFACE_HPP_
 
-#include "IFrameworkInternal.hpp"
+#include "IEBFFrameworkInternal.hpp"
 
 namespace ebf {
 
@@ -21,15 +21,14 @@ namespace ebf {
  */
 class IEBFShutdownIFace {
 public:
-    explicit IEBFShutdownIFace(IFrameworkInternal& aEBF) : mEBF(aEBF) {}
     virtual ~IEBFShutdownIFace() = default;
 
-    virtual EEBFResult Shutdown(uint32_t aPolicy) = 0;
-    virtual EEBFShutdownState ShutdownState() const = 0;
-    virtual uint32_t ShutdownPolicy() const = 0;
+    virtual EEBFResult Shutdown(uint32_t aPolicy) { return EBF().Shutdown(aPolicy); }
+    virtual EEBFShutdownState ShutdownState() const { return EBF().ShutdownState(); }
+    virtual uint32_t ShutdownPolicy() const { return EBF().ShutdownPolicy(); }
 
 protected:
-    IFrameworkInternal& mEBF;
+    virtual IEBFFrameworkInternal& EBF() = 0;
 };
 
 }  // namespace ebf

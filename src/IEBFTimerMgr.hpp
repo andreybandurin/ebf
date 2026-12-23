@@ -11,14 +11,14 @@
 #ifndef IEBFTIMERMGR_HPP_
 #define IEBFTIMERMGR_HPP_
 
-#include "IFrameworkInternal.hpp"
+#include "IEBFFrameworkInternal.hpp"
 
 namespace ebf {
 
 /* Timer operations shared by the framework facade and the timer manager. */
 class IEBFTimerMgr {
 public:
-    explicit IEBFTimerMgr(IFrameworkInternal& aEBF) : mEBF(aEBF) {}
+    explicit IEBFTimerMgr(IEBFFrameworkInternal& aEBF) : mEBF(aEBF) {}
     IEBFTimerMgr(const IEBFTimerMgr&) = delete;
     IEBFTimerMgr(IEBFTimerMgr&&) = delete;
     IEBFTimerMgr& operator=(const IEBFTimerMgr&) = delete;
@@ -26,14 +26,14 @@ public:
     virtual ~IEBFTimerMgr() = default;
 
     virtual EEBFResult StartTimer(const char* aName, uint32_t aTimeoutMs,
-                                  int32_t aRepeat) = 0;
+                                  int32_t aRepeat) { return mEBF.StartTimer(aName, aTimeoutMs, aRepeat); }
     virtual EEBFResult RestartTimer(const char* aName, uint32_t aTimeoutMs,
-                                    int32_t aRepeat) = 0;
-    virtual bool IsTimerActive(const char* aName) const = 0;
-    virtual EEBFResult StopTimer(const char* aName) = 0;
+                                    int32_t aRepeat) { return mEBF.StartTimer(aName, aTimeoutMs, aRepeat); }
+    virtual bool IsTimerActive(const char* aName) const { return mEBF.IsTimerActive(aName); }
+    virtual EEBFResult StopTimer(const char* aName) { return mEBF.StopTimer(aName); }
 
 protected:
-    IFrameworkInternal& mEBF;
+    IEBFFrameworkInternal& mEBF;
 };
 
 }  // namespace ebf

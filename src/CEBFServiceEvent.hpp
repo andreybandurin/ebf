@@ -19,6 +19,7 @@
 #ifndef CEBFSERVICEEVENT_H
 #define CEBFSERVICEEVENT_H
 
+#include <memory>
 #include <string>
 
 #include "CEBFShutdown.hpp"
@@ -41,11 +42,10 @@ enum EEBFServiceEvent : unsigned {
 EBF_DECLARE_DATA_EVENT(CEBFServiceEvent, IEBFServiceEventConsumer,
                        EEBFServiceEvent)
 
-class CServiceProcessor : public IEBFServiceEventConsumer,
-                          public IEBFServiceProcessor,
+class CServiceProcessor : public IEBFServiceProcessor,
                           public IEBFShutdownIFace {
 public:
-    explicit CServiceProcessor(IFrameworkInternal& aParent);
+    explicit CServiceProcessor(IEBFFrameworkInternal& aParent);
     virtual ~CServiceProcessor();
 
     EEBFResult Init() override;
@@ -57,10 +57,13 @@ public:
     EEBFShutdownState ShutdownState() const override;
     uint32_t ShutdownPolicy() const override;
 
-    void HandleEvent(const CEBFServiceEvent&) override;
+    void HandleEvent(const CEBFServiceEvent&);
 
 protected:
+    IEBFFrameworkInternal& EBF() override;
+
     CEBFShutdown mShutdown;
+    std::unique_ptr<IEBFServiceEventConsumer> mServiceEventConsumer;
     static const char* StrEEBFServiceEvent[];
 };
 
