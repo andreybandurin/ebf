@@ -430,10 +430,14 @@ EEBFResult CEBFShutdown::runWaitPhase() {
         TWaitItem item;
         item.mParticipant = participant;
         item.mContext = make_shared<CEBFShutdownWaitContext>();
-        item.mStartResult =
-            normalizeResult(participant->WaitForShutdownComplete(item.mContext));
+        EEBFResult rawStartResult =
+            participant->WaitForShutdownComplete(item.mContext);
+        item.mStartResult = normalizeResult(rawStartResult);
 
-        if (item.mStartResult == EEBFResOk ||
+        if (rawStartResult == EEBFResNotSupported) {
+            savePhaseResult(participant, EEBFShutdownStateWaitForCompletion,
+                            EEBFResOk);
+        } else if (item.mStartResult == EEBFResOk ||
             item.mStartResult == EEBFResPending) {
             waitItems.push_back(item);
         } else {
@@ -446,10 +450,13 @@ EEBFResult CEBFShutdown::runWaitPhase() {
     for (size_t i = 0; i < waitItems.size(); ++i) {
         EEBFResult waitResult = EEBFResPending;
         {
-            unique_lock<mutex> lock(waitItems[i].mContext->mMutex);
-            waitItems[i].mContext->mCondition.wait(
-                lock, [&waitItems]() { return true; });
-            waitResult = waitItems[i].mContext->mResult;
+            shared_ptr<CEBFShutdownWaitContext> context =
+                waitItems[i].mContext;
+            unique_lock<mutex> lock(context->mMutex);
+            context->mCondition.wait(lock, [context]() {
+                return context->mResult != EEBFResPending;
+            });
+            waitResult = context->mResult;
         }
 
         savePhaseResult(waitItems[i].mParticipant,
