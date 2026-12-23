@@ -1,0 +1,100 @@
+/*****************************************************************************
+ * CEBFShutdown.hpp - Coordinated shutdown implementation
+ * Copyright (C) 2026 Andrey Bandurin <Andrey.Bandurin@gmail.com>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *****************************************************************************/
+
+#ifndef CEBFSHUTDOWN_HPP_
+#define CEBFSHUTDOWN_HPP_
+
+#include <atomic>
+#include <map>
+#include <mutex>
+#include <vector>
+
+#include "IEBFShutdownParticipant.hpp"
+
+/*
+ * Coordinates shutdown of non-owning participants.
+ *
+ * Participant lifetime is controlled by its owner. An owner must keep a
+ * participant alive while this coordinator is executing its callbacks.
+ */
+class CEBFShutdown {
+public:
+    struct CEBFShutdownParticipantInfo {
+        IEBFShutdownParticipant* mParticipant = nullptr;
+        EEBFResult mPrepareResult = EEBFResPending;
+        EEBFResult mStartResult = EEBFResPending;
+        EEBFResult mWaitResult = EEBFResPending;
+        EEBFResult mFinalizeResult = EEBFResPending;
+    };
+
+    CEBFShutdown();
+    virtual ~CEBFShutdown() = default;
+
+    CEBFShutdown(const CEBFShutdown&) = delete;
+    CEBFShutdown(CEBFShutdown&&) = delete;
+    CEBFShutdown& operator=(const CEBFShutdown&) = delete;
+    CEBFShutdown& operator=(CEBFShutdown&&) = delete;
+
+    EEBFResult RegisterShutdownParticipant(IEBFShutdownParticipant* aParticipant);
+    EEBFResult Shutdown(uint32_t aPolicy);
+
+    EEBFShutdownState State() const;
+    uint32_t Policy() const;
+    std::map<IEBFShutdownParticipant*, CEBFShutdownParticipantInfo>
+    ParticipantResults() const;
+
+protected:
+    /*
+     * A derived coordinator may define additional policy combinations.
+     * The default implementation rejects conflicting terminal actions.
+     */
+    virtual EEBFResult ValidatePolicy(uint32_t aPolicy) const;
+
+    /*
+     * A derived coordinator may customize which policy changes are allowed.
+     * The default implementation permits monotonic escalation only.
+     */
+    virtual bool IsPolicyEscalationAllowed(uint32_t aCurrentPolicy,
+                                           uint32_t aNewPolicy) const;
+
+    /*
+     * The default coordinator continues with other participants after errors.
+     * A specialized coordinator may stop the sequence when its own semantics
+     * require it.
+     */
+    virtual bool ShouldContinueAfterError(EEBFResult aResult) const;
+
+private:
+    typedef EEBFShutdownParticipantInfo TParticipantInfo;
+    typedef std::map<IEBFShutdownParticipant*, TParticipantInfo> TParticipantMap;
+
+    EEBFResult runSynchronousPhase(EEBFShutdownState aState);
+    EEBFResult runWaitPhase();
+    EEBFResult invokeWithRetry(IEBFShutdownParticipant* aParticipant,
+                               EEBFShutdownState aState);
+    void savePhaseResult(IEBFShutdownParticipant* aParticipant,
+                         EEBFShutdownState aState, EEBFResult aResult);
+    void notifyPolicyChange(uint32_t aPolicy);
+    EEBFResult normalizeResult(EEBFResult aResult) const;
+    EEBFResult mergeResult(EEBFResult aCurrent, EEBFResult aNext) const;
+
+    mutable std::mutex mRegistryMutex;
+    TParticipantMap mParticipants;
+    std::vector<IEBFShutdownParticipant*> mParticipantOrder;
+
+    mutable std::mutex mPolicyMutex;
+    uint32_t mPolicy;
+    std::atomic<EEBFShutdownState> mState;
+
+    /* Serializes coordinator executions; policy escalation remains independent. */
+    std::mutex mExecutionMutex;
+};
+
+#endif /* CEBFSHUTDOWN_HPP_ */
