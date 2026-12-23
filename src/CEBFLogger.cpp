@@ -483,7 +483,6 @@ EEBFResult CEBFChannelBuffer::Log(const char* aComponent,
 
     do {
         string prefix = CEBFLogHelper::Prefix(aComponent, aSeverity);
-        bool isEBF = strcmp(aComponent, EBF_COMPONENT_NAME) == 0;
         string buf;
         int size = 0;
         va_list argsCpy;
@@ -500,7 +499,7 @@ EEBFResult CEBFChannelBuffer::Log(const char* aComponent,
         buf.resize(size, '\0');
         vsnprintf(&buf[0], size + 1, aFormat, aArgs);
 
-        if (isEBF) {
+        if (strcmp(aComponent, EBF_COMPONENT_NAME) == 0) {
             buf = CEBFLogHelper::CleanupLogStr(buf);
         }
 
@@ -518,11 +517,6 @@ EEBFResult CEBFChannelBuffer::Log(const char* aComponent,
             if (it != mComponentSeverity.end()) {
                 allowedSeverity = it->second;
             }
-
-            /* Bypass EBF logs if disabled */
-#ifdef DISABLE_EBF_LOGGING
-            allowedSeverity = (isEBF) ? EEBFLogSeverityMax : allowedSeverity;
-#endif
 
             if (aSeverity >= allowedSeverity) {
                 out(prefix + buf);
@@ -675,6 +669,11 @@ void CEBFLogger::WriteStream(const char* aComponent, EEBFLogSeverity aSeverity,
 }
 
 EEBFResult CEBFLogger::Init() {
+
+#ifdef EBF_LOG_LEVEL_ENUM
+    SetComponentSeverity(EBF_COMPONENT_NAME, EBF_LOG_LEVEL_ENUM);
+#endif
+
     return EEBFResOk;
 }
 
@@ -895,15 +894,17 @@ string CEBFLogHelper::CleanupLogStr(const std::string& aStr) {
         {"(std::shared_ptr<IEBFEvent>", "()"},
         {"(const std::chrono::_V2::steady_clock::time_point&)", "()"},
         {"(uint32_t, const std::chrono::_V2::steady_clock::time_point&)", "()"},
-        {"void ", ""}};
+        {"void ", ""},
+        {"ebf::", ""}};
 
     for (const auto& replace : toReplace) {
         auto found = ret.find(replace.first);
 
-        if (found != string::npos) {
+        while (found != string::npos) {
             auto findMeLength = replace.first.length();
 
             ret.replace(found, findMeLength, replace.second);
+            found = ret.find(replace.first);
         }
     }
 

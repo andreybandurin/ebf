@@ -68,6 +68,7 @@ protected:
     void notify();
 
     void checkAndSendEvent();
+    void joinThread();
 
 protected:
     std::atomic_bool mQuit;

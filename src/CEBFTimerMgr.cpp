@@ -41,11 +41,14 @@ CEBFTimerMgr::CEBFTimerMgr(IEBFFrameworkInternal& aEBF)
 
 CEBFTimerMgr::~CEBFTimerMgr() {
     EBF_LOG_TRACE_NA("Closing...");
+
     if (mThread) {
         mQuit = true;
         notify();
-        mThread->join();
+
+        joinThread();
     }
+
     EBF_LOG_TRACE_NA("Closed");
 }
 
@@ -73,6 +76,7 @@ EEBFResult CEBFTimerMgr::Init() {
 
 EEBFResult CEBFTimerMgr::PrepareShutdown(uint32_t) {
     mShutdownPrepared = true;
+
     return EEBFResOk;
 }
 
@@ -118,9 +122,7 @@ EEBFResult CEBFTimerMgr::WaitForShutdownComplete(
 }
 
 EEBFResult CEBFTimerMgr::FinalizeShutdown() {
-    if (mThread && mThread->joinable()) {
-        mThread->join();
-    }
+    joinThread();
 
     {
         lock_guard<mutex> lock(mShutdownMtx);
@@ -390,6 +392,12 @@ void CEBFTimerMgr::checkAndSendEvent() {
     }
     for (const auto& timer : timer2notifyStarted) {
         mEBF.NotifyTimerStarted(timer.first, timer.second);
+    }
+}
+
+void CEBFTimerMgr::joinThread() {
+    if (mThread && mThread->joinable()) {
+        mThread->join();
     }
 }
 

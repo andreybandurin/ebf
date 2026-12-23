@@ -54,9 +54,6 @@ protected:
 protected:
     const uint32_t mHWCoreCount;
     const uint32_t mMaxThreadsCount;
-    std::list<std::shared_ptr<IEBFAsyncTask>> mPendingAsyncTask;
-    std::list<std::shared_ptr<CEBFAsyncTaskThread>> mActiveAsyncTask;
-    mutable std::mutex mAsyncTaskMtx;
 
     // Consumers
     std::unique_ptr<CEBFAnyAsyncTaskCompletedEventConsumer>
@@ -65,6 +62,11 @@ protected:
         mThreadPoolTimerExpiredEventConsumer;
     std::unique_ptr<CEBFThreadRunEventConsumer> mThreadRunEventConsumer;
     std::unique_ptr<CEBFThreadFreeEventConsumer> mThreadFreeEventConsumer;
+
+    // Tasks
+    std::list<std::shared_ptr<IEBFAsyncTask>> mPendingAsyncTask;
+    std::list<std::shared_ptr<CEBFAsyncTaskThread>> mActiveAsyncTask;
+    mutable std::mutex mAsyncTaskMtx;
 };
 
 }  // namespace ebf

@@ -227,6 +227,7 @@ public:
         OnTaskCompleted();
     }
 };
+
 int main() {
     // Create the framework instance. The shared pointer owns it for the
     // lifetime of the consumers and the Run() thread.
