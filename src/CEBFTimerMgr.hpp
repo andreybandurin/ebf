@@ -29,12 +29,13 @@
 #include "EBFGeneral.hpp"
 #include "IEBFTimerMgr.hpp"
 #include "IEBFFrameworkInternal.hpp"
+#include "IEBFShutdownParticipant.hpp"
 
 namespace ebf {
 
 class IEBFTimerEventConsumer;
 
-class CEBFTimerMgr : public IEBFTimerMgr {
+class CEBFTimerMgr : public IEBFTimerMgr, public IEBFShutdownParticipant {
 public:
     CEBFTimerMgr(IEBFFrameworkInternal& aEBF);
     virtual ~CEBFTimerMgr();
@@ -45,6 +46,14 @@ public:
     CEBFTimerMgr& operator=(CEBFTimerMgr&&) = delete;
 
     EEBFResult Init();
+
+    /* IEBFShutdownParticipant */
+    EEBFResult PrepareShutdown(uint32_t aPolicy) override;
+    EEBFResult StartShutdown() override;
+    EEBFResult WaitForShutdownComplete(
+        std::shared_ptr<CEBFShutdownWaitContext> aContext) override;
+    EEBFResult FinalizeShutdown() override;
+    void NotifyOnPolicyChange(uint32_t aNewPolicy) override;
     EEBFResult StartTimer(const char* aName, uint32_t aTimeoutMs,
                           int32_t aRepeat);
     EEBFResult RestartTimer(const char* aName, uint32_t aTimeoutMs,
@@ -62,6 +71,10 @@ protected:
 
 protected:
     std::atomic_bool mQuit;
+    std::atomic_bool mShutdownPrepared;
+    std::mutex mShutdownMtx;
+    std::shared_ptr<CEBFShutdownWaitContext> mShutdownWaitContext;
+    bool mThreadExited = false;
     std::shared_ptr<std::thread> mThread;
 
     std::list<CEBFTimer> mTimerList;
