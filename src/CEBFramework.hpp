@@ -20,6 +20,7 @@
 #define CEBFRAMEWORK_HPP_
 
 #include <atomic>
+#include <cstddef>
 #include <condition_variable>
 #include <functional>
 #include <memory>
