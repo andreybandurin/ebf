@@ -55,7 +55,7 @@ public:
 
     bool operator==(const std::string& aName) const { return mName == aName; }
     bool operator==(const NativeThreadHandle& aHandler) const {
-        return mWatchedThread == aHandler;
+        return sameNativeThread(mWatchedThread, aHandler);
     }
     bool operator==(const CEBFTimerExpiredEvent& aEvent) const {
         return operator==(aEvent.Name());

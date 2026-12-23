@@ -71,9 +71,14 @@ inline NativeThreadHandle getCurrentNativeThreadHandle() {
     return ret;
 }
 
+inline bool sameNativeThread(NativeThreadHandle aLeft,
+                              NativeThreadHandle aRight) {
+    return aLeft != nullptr && aRight != nullptr &&
+           ::GetThreadId(aLeft) == ::GetThreadId(aRight);
+}
+
 inline bool isCurrentNativeThread(NativeThreadHandle aHandle) {
-    return aHandle != nullptr &&
-           ::GetThreadId(aHandle) == ::GetCurrentThreadId();
+    return sameNativeThread(aHandle, ::GetCurrentThread());
 }
 
 inline void closeNativeThreadHandle(NativeThreadHandle aHandle) {
@@ -101,8 +106,13 @@ inline NativeThreadHandle getCurrentNativeThreadHandle() {
     return pthread_self();
 }
 
+inline bool sameNativeThread(NativeThreadHandle aLeft,
+                              NativeThreadHandle aRight) {
+    return pthread_equal(aLeft, aRight) != 0;
+}
+
 inline bool isCurrentNativeThread(NativeThreadHandle aHandle) {
-    return pthread_equal(aHandle, pthread_self()) != 0;
+    return sameNativeThread(aHandle, pthread_self());
 }
 
 /* pthread_t is a value, not an owned kernel handle. */
