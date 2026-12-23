@@ -188,7 +188,7 @@ EEBFResult CEBFShutdown::ValidatePolicy(uint32_t aPolicy) const {
 
     if (ret == EEBFResOk &&
         ((asyncTerminal && (asyncTerminal & (asyncTerminal - 1))) ||
-         (runTerminal && (runTerminal & (runTerminal - 1)))) {
+         (runTerminal && (runTerminal & (runTerminal - 1))))) {
         ret = EEBFResInvalidArgument;
     }
 
@@ -477,8 +477,11 @@ EEBFResult CEBFShutdown::runWaitPhase() {
             }
         } while (attempt < SHUTDOWN_RETRY_COUNT);
 
-        if (item.mStartResult == EEBFResOk ||
-            item.mStartResult == EEBFResPending) {
+        if (rawResult == EEBFResNotSupported) {
+            savePhaseResult(item.mParticipant,
+                            EEBFShutdownStateWaitForCompletion, EEBFResOk);
+        } else if (item.mStartResult == EEBFResOk ||
+                   item.mStartResult == EEBFResPending) {
             waitItems.push_back(item);
         } else {
             savePhaseResult(item.mParticipant,
