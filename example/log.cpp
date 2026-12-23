@@ -2,7 +2,6 @@
 #include "IEBFramework.hpp"
 
 using namespace ebf;
-
 using namespace std;
 
 static const char* longStr =

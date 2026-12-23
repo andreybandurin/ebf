@@ -10,11 +10,10 @@
 // clang-format off
 #include <windows.h>
 #include <mmsystem.h>
-
-using namespace ebf;
 // clang-format on
 #endif
 
+using namespace ebf;
 using namespace std;
 using namespace chrono;
 

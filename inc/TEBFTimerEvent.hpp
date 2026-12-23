@@ -27,11 +27,11 @@ namespace ebf {
 
 #define EBF_DECLARE_TIMER_EVENT(EVENT, CONSUMER)                               \
     class CONSUMER;                                                            \
-    class EVENT : public IEBFTimerEvent {                                      \
+    class EVENT : public ebf::IEBFTimerEvent {                                 \
     public:                                                                    \
         EVENT(const std::string& aName,                                        \
               const std::chrono::system_clock::time_point& aEndTime)           \
-            : IEBFTimerEvent(#EVENT, aName, aEndTime) {}                       \
+            : ebf::IEBFTimerEvent(#EVENT, aName, aEndTime) {}                  \
         EVENT(const std::string& aName,                                        \
               const std::chrono::system_clock::time_point& aEndTime,           \
               const CONSUMER* aConsumer);                                      \
@@ -47,10 +47,10 @@ namespace ebf {
         }                                                                      \
     };                                                                         \
                                                                                \
-    class CONSUMER : public IEBFTimerEventConsumer {                           \
+    class CONSUMER : public ebf::IEBFTimerEventConsumer {                      \
     public:                                                                    \
         CONSUMER(const std::string& aName)                                     \
-            : IEBFTimerEventConsumer(#EVENT, aName) {}                         \
+            : ebf::IEBFTimerEventConsumer(#EVENT, aName) {}                    \
         virtual ~CONSUMER() {}                                                 \
                                                                                \
         CONSUMER(const CONSUMER& aInstance) = default;                         \
@@ -58,8 +58,8 @@ namespace ebf {
         CONSUMER& operator=(const CONSUMER&) = default;                        \
         CONSUMER& operator=(CONSUMER&&) = default;                             \
                                                                                \
-        using IEBFTimerEventConsumer::HandleEvent;                             \
-        void HandleEvent(const IEBFTimerEvent& aEvent) final {                 \
+        using ebf::IEBFTimerEventConsumer::HandleEvent;                        \
+        void HandleEvent(const ebf::IEBFTimerEvent& aEvent) final {            \
             try {                                                              \
                 HandleEvent(dynamic_cast<const EVENT&>(aEvent));               \
             } catch (const std::bad_cast&) {}                                  \
@@ -70,7 +70,7 @@ namespace ebf {
     inline EVENT::EVENT(const std::string& aName,                              \
                         const std::chrono::system_clock::time_point& aEndTime, \
                         const CONSUMER* aConsumer)                             \
-        : IEBFTimerEvent(#EVENT, aName, aEndTime, aConsumer) {}
+        : ebf::IEBFTimerEvent(#EVENT, aName, aEndTime, aConsumer) {}
 
 EBF_DECLARE_TIMER_EVENT(CEBFTimerStartedEvent, IEBFTimerStartedEventConsumer)
 EBF_DECLARE_TIMER_EVENT(CEBFTimerExpiredEvent, IEBFTimerExpiredEventConsumer)

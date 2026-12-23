@@ -54,56 +54,57 @@ protected:
     T mData;
 };
 
-#define EBF_DECLARE_ASYNC_TASK_EVENT(EVENT, CONSUMER)                 \
-    class CONSUMER;                                                   \
-    class EVENT : public IEBFAsyncTaskEvent {                         \
-    public:                                                           \
-        EVENT(const std::string& aName, EEBFResult aResult)           \
-            : IEBFAsyncTaskEvent(#EVENT, aName, aResult) {}           \
-        EVENT(const std::string& aName, EEBFResult aResult,           \
-              const CONSUMER* aConsumer);                             \
-        virtual ~EVENT() = default;                                   \
-                                                                      \
-        EVENT(const EVENT&) = default;                                \
-        EVENT(EVENT&&) = default;                                     \
-        EVENT& operator=(const EVENT&) = default;                     \
-        EVENT& operator=(EVENT&&) = default;                          \
-                                                                      \
-        std::shared_ptr<IEBFEvent> Clone() const override {           \
-            return std::make_shared<EVENT>(*this);                    \
-        }                                                             \
-    };                                                                \
-                                                                      \
-    class CONSUMER : public IEBFAsyncTaskEventConsumer {              \
-    public:                                                           \
-        CONSUMER(const std::string& aName)                            \
-            : IEBFAsyncTaskEventConsumer(#EVENT, aName) {}            \
-        virtual ~CONSUMER() = default;                                \
-                                                                      \
-        CONSUMER(const CONSUMER&) = default;                          \
-        CONSUMER(CONSUMER&&) = default;                               \
-        CONSUMER& operator=(const CONSUMER& aInstance) = default;     \
-        CONSUMER& operator=(CONSUMER&& aInstance) = default;          \
-                                                                      \
-        using IEBFAsyncTaskEventConsumer::HandleEvent;                \
-        void HandleEvent(const IEBFAsyncTaskEvent& aEvent) final {    \
-            try {                                                     \
-                HandleEvent(dynamic_cast<const EVENT&>(aEvent));      \
-            } catch (const std::bad_cast&) {}                         \
-        }                                                             \
-        virtual void HandleEvent(const EVENT&) = 0;                   \
-    };                                                                \
-                                                                      \
-    inline EVENT::EVENT(const std::string& aName, EEBFResult aResult, \
-                        const CONSUMER* aConsumer)                    \
-        : IEBFAsyncTaskEvent(#EVENT, aName, aResult, aConsumer) {}
+#define EBF_DECLARE_ASYNC_TASK_EVENT(EVENT, CONSUMER)                   \
+    class CONSUMER;                                                     \
+    class EVENT : public ebf::IEBFAsyncTaskEvent {                      \
+    public:                                                             \
+        EVENT(const std::string& aName, EEBFResult aResult)             \
+            : ebf::IEBFAsyncTaskEvent(#EVENT, aName, aResult) {}        \
+        EVENT(const std::string& aName, EEBFResult aResult,             \
+              const CONSUMER* aConsumer);                               \
+        virtual ~EVENT() = default;                                     \
+                                                                        \
+        EVENT(const EVENT&) = default;                                  \
+        EVENT(EVENT&&) = default;                                       \
+        EVENT& operator=(const EVENT&) = default;                       \
+        EVENT& operator=(EVENT&&) = default;                            \
+                                                                        \
+        std::shared_ptr<IEBFEvent> Clone() const override {             \
+            return std::make_shared<EVENT>(*this);                      \
+        }                                                               \
+    };                                                                  \
+                                                                        \
+    class CONSUMER : public ebf::IEBFAsyncTaskEventConsumer {           \
+    public:                                                             \
+        CONSUMER(const std::string& aName)                              \
+            : ebf::IEBFAsyncTaskEventConsumer(#EVENT, aName) {}         \
+        virtual ~CONSUMER() = default;                                  \
+                                                                        \
+        CONSUMER(const CONSUMER&) = default;                            \
+        CONSUMER(CONSUMER&&) = default;                                 \
+        CONSUMER& operator=(const CONSUMER& aInstance) = default;       \
+        CONSUMER& operator=(CONSUMER&& aInstance) = default;            \
+                                                                        \
+        using ebf::IEBFAsyncTaskEventConsumer::HandleEvent;             \
+        void HandleEvent(const ebf::IEBFAsyncTaskEvent& aEvent) final { \
+            try {                                                       \
+                HandleEvent(dynamic_cast<const EVENT&>(aEvent));        \
+            } catch (const std::bad_cast&) {}                           \
+        }                                                               \
+        virtual void HandleEvent(const EVENT&) = 0;                     \
+    };                                                                  \
+                                                                        \
+    inline EVENT::EVENT(const std::string& aName, EEBFResult aResult,   \
+                        const CONSUMER* aConsumer)                      \
+        : ebf::IEBFAsyncTaskEvent(#EVENT, aName, aResult, aConsumer) {}
 
 #define EBF_DECLARE_ASYNC_TASK_DATA_EVENT(EVENT, CONSUMER, DATA)               \
     class CONSUMER;                                                            \
-    class EVENT : public TEBFAsyncTaskDataEvent<DATA> {                        \
+    class EVENT : public ebf::TEBFAsyncTaskDataEvent<DATA> {                   \
     public:                                                                    \
         EVENT(const std::string& aName, EEBFResult aResult, const DATA& aData) \
-            : TEBFAsyncTaskDataEvent<DATA>(#EVENT, aName, aResult, aData) {}   \
+            : ebf::TEBFAsyncTaskDataEvent<DATA>(#EVENT, aName, aResult,        \
+                                                aData) {}                      \
         EVENT(const std::string& aName, EEBFResult aResult, const DATA& aData, \
               const CONSUMER* aConsumer);                                      \
         virtual ~EVENT() = default;                                            \
@@ -118,10 +119,10 @@ protected:
         }                                                                      \
     };                                                                         \
                                                                                \
-    class CONSUMER : public IEBFAsyncTaskEventConsumer {                       \
+    class CONSUMER : public ebf::IEBFAsyncTaskEventConsumer {                  \
     public:                                                                    \
         CONSUMER(const std::string& aName)                                     \
-            : IEBFAsyncTaskEventConsumer(#EVENT, aName) {}                     \
+            : ebf::IEBFAsyncTaskEventConsumer(#EVENT, aName) {}                \
         virtual ~CONSUMER() = default;                                         \
                                                                                \
         CONSUMER(const CONSUMER&) = default;                                   \
@@ -129,7 +130,7 @@ protected:
         CONSUMER& operator=(const CONSUMER& aInstance) = default;              \
         CONSUMER& operator=(CONSUMER&& aInstance) = default;                   \
                                                                                \
-        void HandleEvent(const IEBFAsyncTaskEvent& aEvent) final {             \
+        void HandleEvent(const ebf::IEBFAsyncTaskEvent& aEvent) final {        \
             try {                                                              \
                 HandleEvent(dynamic_cast<const EVENT&>(aEvent));               \
             } catch (const std::bad_cast&) {}                                  \
@@ -139,8 +140,8 @@ protected:
                                                                                \
     inline EVENT::EVENT(const std::string& aName, EEBFResult aResult,          \
                         const DATA& aData, const CONSUMER* aConsumer)          \
-        : TEBFAsyncTaskDataEvent<DATA>(#EVENT, aName, aResult, aData,          \
-                                       aConsumer) {}
+        : ebf::TEBFAsyncTaskDataEvent<DATA>(#EVENT, aName, aResult, aData,     \
+                                            aConsumer) {}
 
 EBF_DECLARE_ASYNC_TASK_EVENT(CEBFAsyncTaskPendingEvent,
                              IEBFAsyncTaskPendingEventConsumer)
