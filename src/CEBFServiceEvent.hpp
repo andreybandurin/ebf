@@ -60,7 +60,7 @@ public:
     void HandleEvent(const CEBFServiceEvent&);
 
 protected:
-    IEBFFrameworkInternal& EBF() override;
+    IEBFFrameworkInternal& EBF() const override;
 
     CEBFShutdown mShutdown;
     std::unique_ptr<IEBFServiceEventConsumer> mServiceEventConsumer;

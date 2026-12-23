@@ -114,7 +114,7 @@ void CServiceProcessor::HandleEvent(const CEBFServiceEvent& aEvent) {
     }
 }
 
-IEBFFrameworkInternal& CServiceProcessor::EBF() {
+IEBFFrameworkInternal& CServiceProcessor::EBF() const {
     return mEBF;
 }
 

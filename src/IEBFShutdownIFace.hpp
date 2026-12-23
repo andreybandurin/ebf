@@ -34,7 +34,7 @@ public:
     }
 
 protected:
-    virtual IEBFFrameworkInternal& EBF() = 0;
+    virtual IEBFFrameworkInternal& EBF() const = 0;
 };
 
 }  // namespace ebf

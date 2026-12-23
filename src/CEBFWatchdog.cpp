@@ -63,13 +63,24 @@ CEBFWatcher::~CEBFWatcher() {
 
 void CEBFWatcher::WatchMe() {
     if (!mIsWatched) {
-        mIsWatched = true;
-        mWatchedThread = GetNativeHandle();
+        /*
+         * On Windows GetCurrentThread() is only a pseudo-handle. The platform
+         * helper duplicates it so the watchdog thread can safely use it later.
+         */
+        NativeThreadHandle threadHandle = GetNativeHandle();
+
+        if (threadHandle == NativeThreadHandle()) {
+            EBF_LOG_ERROR("Cannot obtain native handle for watcher %s",
+                          mName.c_str());
+        } else {
+            mWatchedThread = threadHandle;
+            mIsWatched = true;
 #ifndef EBF_CALL_WATCHDOG_DIRECTLY
-        mEBF.SubscribeConsumer(this);
+            mEBF.SubscribeConsumer(this);
 #endif
-        EBF_LOG_TRACE("Watchdog %s activated, thread: %s", mName.c_str(),
-                      nativeThreadHandleToString(mWatchedThread).c_str());
+            EBF_LOG_TRACE("Watchdog %s activated, thread: %s", mName.c_str(),
+                          nativeThreadHandleToString(mWatchedThread).c_str());
+        }
     }
 }
 
