@@ -76,7 +76,7 @@ inline NativeThreadHandle getCurrentNativeThreadHandle() {
 }
 
 inline bool sameNativeThread(NativeThreadHandle aLeft,
-                              NativeThreadHandle aRight) {
+                             NativeThreadHandle aRight) {
     return aLeft != nullptr && aRight != nullptr &&
            ::GetThreadId(aLeft) == ::GetThreadId(aRight);
 }
@@ -112,7 +112,7 @@ inline NativeThreadHandle getCurrentNativeThreadHandle() {
 }
 
 inline bool sameNativeThread(NativeThreadHandle aLeft,
-                              NativeThreadHandle aRight) {
+                             NativeThreadHandle aRight) {
     return pthread_equal(aLeft, aRight) != 0;
 }
 

@@ -35,8 +35,7 @@ class IEBFFrameworkInternal : public IEBFramework {
 protected:
     IEBFFrameworkInternal(uint32_t aDefaultMainloopTimeoutMs,
                           uint32_t aDefaultWatchdogTimeoutMs)
-        : IEBFramework(aDefaultMainloopTimeoutMs,
-                       aDefaultWatchdogTimeoutMs) {}
+        : IEBFramework(aDefaultMainloopTimeoutMs, aDefaultWatchdogTimeoutMs) {}
 
 public:
     virtual ~IEBFFrameworkInternal() = default;
@@ -52,8 +51,7 @@ public:
         const std::shared_ptr<IEBFAsyncTask>& aTask) = 0;
 
     /* Watchdog forwarding points. */
-    virtual EEBFResult Watch(const std::string& aName,
-                             uint32_t aTimeoutMs) = 0;
+    virtual EEBFResult Watch(const std::string& aName, uint32_t aTimeoutMs) = 0;
     virtual EEBFResult CoolDown(NativeThreadHandle aThread) = 0;
     virtual EEBFResult CoolDown(const std::string& aName) = 0;
     virtual void NotifyWatchdogTimerExpired(const std::string& aName) = 0;

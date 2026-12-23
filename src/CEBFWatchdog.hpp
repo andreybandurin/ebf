@@ -27,8 +27,8 @@
 #include <thread>
 
 #include "EBFGeneral.hpp"
-#include "IEBFWatchdog.hpp"
 #include "IEBFFrameworkInternal.hpp"
+#include "IEBFWatchdog.hpp"
 #include "TEBFTimerEvent.hpp"
 
 namespace ebf {
@@ -64,7 +64,9 @@ public:
 
     void WatchMe();
     bool IsWatched() const { return mIsWatched; }
-    bool IsCurrentThread() const { return isCurrentNativeThread(mWatchedThread); }
+    bool IsCurrentThread() const {
+        return isCurrentNativeThread(mWatchedThread);
+    }
     void CoolDown();
     void AbortWatchedThread();
 
@@ -89,8 +91,7 @@ protected:
     const std::string mName;
     uint32_t mTimeoutMs = EBF_NO_WATCHDOG;
     std::atomic_bool mIsWatched;
-    NativeThreadHandle mWatchedThread =
-        NativeThreadHandle();
+    NativeThreadHandle mWatchedThread = NativeThreadHandle();
 };
 
 class CEBFWatchdog : public IEBFWatchdog {
@@ -105,7 +106,8 @@ public:
 
     virtual EEBFResult Init();
     EEBFResult Watch(const std::string& aName, uint32_t aTimeoutMs) override;
-    EEBFResult CoolDown(NativeThreadHandle aThread = NativeThreadHandle()) override;
+    EEBFResult CoolDown(
+        NativeThreadHandle aThread = NativeThreadHandle()) override;
     EEBFResult CoolDown(const std::string& aName) override;
 
     void NotifyWatchdogTimerExpired(const std::string& aName) override;

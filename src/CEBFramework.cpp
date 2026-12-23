@@ -102,7 +102,8 @@ IEBFramework* IEBFramework::Create(uint32_t aDefaultMainloopTimeoutMs,
 CEBFramework::CEBFramework(uint32_t aDefaultMainloopTimeoutMs,
                            uint32_t aDefaultWatchdogTimeoutMs,
                            EEBFLogSeverity aDefaultSeverity)
-    : IEBFFrameworkInternal(aDefaultMainloopTimeoutMs, aDefaultWatchdogTimeoutMs)
+    : IEBFFrameworkInternal(aDefaultMainloopTimeoutMs,
+                            aDefaultWatchdogTimeoutMs)
     , mState(EFWStateNotInitialized)
     , mDefaultSeverity(aDefaultSeverity) {
     static_assert(
@@ -189,8 +190,9 @@ EEBFResult CEBFramework::init() {
         /* Register background components for coordinated shutdown. */
         ret = mServiceProcessor->RegisterShutdownParticipant(mTimerMgr.get());
         if (ret != EEBFResOk) {
-            EBF_LOG_ERROR("Cannot register CEBFTimerMgr for shutdown, error: %s!",
-                          StrEEBFResult[(int)ret]);
+            EBF_LOG_ERROR(
+                "Cannot register CEBFTimerMgr for shutdown, error: %s!",
+                StrEEBFResult[(int)ret]);
             break;
         }
 

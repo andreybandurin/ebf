@@ -32,8 +32,7 @@ public:
     IEBFWatchdog& operator=(IEBFWatchdog&&) = delete;
     virtual ~IEBFWatchdog() = default;
 
-    virtual EEBFResult Watch(const std::string& aName,
-                             uint32_t aTimeoutMs) {
+    virtual EEBFResult Watch(const std::string& aName, uint32_t aTimeoutMs) {
         return mEBF.Watch(aName, aTimeoutMs);
     }
     virtual EEBFResult CoolDown(NativeThreadHandle aThread) {

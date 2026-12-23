@@ -23,8 +23,8 @@
 #include "CEBFLogger.hpp"
 #include "CEBFServiceEvent.hpp"
 #include "CEBFTimerMgr.hpp"
-#include "IEBFTimerEvent.hpp"
 #include "IEBFFrameworkInternal.hpp"
+#include "IEBFTimerEvent.hpp"
 
 namespace ebf {
 
@@ -149,8 +149,9 @@ EEBFResult CEBFTimerMgr::StartTimer(const char* aName, uint32_t aTimeoutMs,
         if (mShutdownPrepared) {
             ret = EEBFResInvalidState;
         } else if (find_if(mTimerList.cbegin(), mTimerList.cend(),
-                    [&](const CEBFTimer& aTimer) { return aTimer == aName; }) !=
-            mTimerList.cend()) {
+                           [&](const CEBFTimer& aTimer) {
+                               return aTimer == aName;
+                           }) != mTimerList.cend()) {
             ret = EEBFResAlreadyExists;
             EBF_LOG_WARNING("%s timer already exists!", aName);
         } else {

@@ -52,9 +52,7 @@ public:
         return mEBF.UnsubscribeConsumer(aConsumer);
     }
 
-    virtual void SendEvent(const IEBFEvent& aEvent) {
-        mEBF.SendEvent(aEvent);
-    }
+    virtual void SendEvent(const IEBFEvent& aEvent) { mEBF.SendEvent(aEvent); }
 
 protected:
     IEBFFrameworkInternal& mEBF;

@@ -29,9 +29,7 @@ public:
     virtual EEBFShutdownState ShutdownState() const {
         return EBF().ShutdownState();
     }
-    virtual uint32_t ShutdownPolicy() const {
-        return EBF().ShutdownPolicy();
-    }
+    virtual uint32_t ShutdownPolicy() const { return EBF().ShutdownPolicy(); }
 
 protected:
     virtual IEBFFrameworkInternal& EBF() const = 0;

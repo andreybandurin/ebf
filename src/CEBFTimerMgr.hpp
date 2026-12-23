@@ -27,9 +27,9 @@
 
 #include "CEBFTimer.hpp"
 #include "EBFGeneral.hpp"
-#include "IEBFTimerMgr.hpp"
 #include "IEBFFrameworkInternal.hpp"
 #include "IEBFShutdownParticipant.hpp"
+#include "IEBFTimerMgr.hpp"
 
 namespace ebf {
 

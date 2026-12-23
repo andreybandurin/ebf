@@ -229,11 +229,10 @@ EEBFResult CEBFWatchdog::CoolDown(NativeThreadHandle aThread) {
         currentThread ? string("current") : nativeThreadHandleToString(aThread);
     lock_guard<mutex> lockWatcher(mWatcherListMtx);
     (void)lockWatcher;
-    auto it = find_if(mWatcherList.begin(), mWatcherList.end(),
-                      [&](CEBFWatcher& item) {
-                          return currentThread ? item.IsCurrentThread()
-                                               : item == aThread;
-                      });
+    auto it = find_if(
+        mWatcherList.begin(), mWatcherList.end(), [&](CEBFWatcher& item) {
+            return currentThread ? item.IsCurrentThread() : item == aThread;
+        });
 
     if (it == mWatcherList.cend()) {
         EBF_LOG_ERROR("No watcher w/ thread %s is found!", threadStr.c_str());
