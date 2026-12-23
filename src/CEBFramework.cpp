@@ -120,6 +120,12 @@ CEBFramework::CEBFramework(uint32_t aDefaultMainloopTimeoutMs,
 
 CEBFramework::~CEBFramework() {
     EBF_TRACE_FUNC();
+
+    /* Complete managed shutdown before owned components begin destruction. */
+    if (mServiceProcessor && mServiceProcessor->HasShutdownParticipants() &&
+        ShutdownState() != EEBFShutdownStateCompleted) {
+        Shutdown(EBF_SF_NONE);
+    }
 }
 
 EEBFResult CEBFramework::init() {
@@ -693,6 +699,28 @@ EEBFShutdownState CEBFramework::ShutdownState() const {
 uint32_t CEBFramework::ShutdownPolicy() const {
     return mServiceProcessor ? mServiceProcessor->ShutdownPolicy()
                              : EBF_SF_NONE;
+}
+
+void CEBFramework::EnterUserCallback() {
+    lock_guard<mutex> lock(mUserCallbacksMtx);
+    ++mActiveUserCallbacks;
+}
+
+void CEBFramework::LeaveUserCallback() {
+    lock_guard<mutex> lock(mUserCallbacksMtx);
+    if (mActiveUserCallbacks > 0) {
+        --mActiveUserCallbacks;
+    }
+    if (mActiveUserCallbacks == 0) {
+        mUserCallbacksCnd.notify_all();
+    }
+}
+
+void CEBFramework::WaitForUserCallbacks() {
+    unique_lock<mutex> lock(mUserCallbacksMtx);
+    mUserCallbacksCnd.wait(lock, [this]() {
+        return mActiveUserCallbacks == 0;
+    });
 }
 
 void CEBFramework::notify() {

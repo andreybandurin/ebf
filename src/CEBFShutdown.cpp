@@ -13,6 +13,8 @@
 #include <thread>
 
 #include "CEBFShutdown.hpp"
+#include "CEBFUserCallback.hpp"
+#include "IEBFFrameworkInternal.hpp"
 
 namespace ebf {
 
@@ -49,8 +51,26 @@ static bool isDeferredResult(EEBFResult aResult) {
            aResult == EEBFResNetError || aResult == EEBFResIOError;
 }
 
-CEBFShutdown::CEBFShutdown()
-    : mPolicy(EBF_SF_NONE), mState(EEBFShutdownStateNone) {}
+CEBFShutdown::CEBFShutdown(IEBFFrameworkInternal& aEBF)
+    : mEBF(aEBF)
+    , mPolicy(EBF_SF_NONE)
+    , mState(EEBFShutdownStateNone)
+    , mCoordinatorStarted(false)
+    , mRequestPending(false)
+    , mCoordinatorExit(false)
+    , mShutdownResult(EEBFResPending) {}
+
+CEBFShutdown::~CEBFShutdown() {
+    {
+        lock_guard<mutex> lock(mCoordinatorMtx);
+        (void)lock;
+        mCoordinatorExit = true;
+        mCoordinatorCnd.notify_all();
+    }
+    if (mCoordinatorThread.joinable()) {
+        mCoordinatorThread.join();
+    }
+}
 
 EEBFResult CEBFShutdown::RegisterShutdownParticipant(
     IEBFShutdownParticipant* aParticipant) {
@@ -80,109 +100,139 @@ EEBFResult CEBFShutdown::RegisterShutdownParticipant(
 
 EEBFResult CEBFShutdown::Shutdown(uint32_t aPolicy) {
     EEBFResult ret = validatePolicy(aPolicy);
+    bool policyChanged = false;
+    bool policyWasAlreadyActive = false;
+    uint32_t oldPolicy = EBF_SF_NONE;
 
     if (ret == EEBFResOk) {
-        bool policyChanged = false;
-        bool policyWasAlreadyActive = false;
-        uint32_t oldPolicy = EBF_SF_NONE;
-
         {
             lock_guard<mutex> lock(mPolicyMtx);
             (void)lock;
-
             policyWasAlreadyActive = mState != EEBFShutdownStateNone;
             oldPolicy = mPolicy;
-
-            if (mState == EEBFShutdownStateNone) {
+            if (mState == EEBFShutdownStateCompleted) {
+                ret = mShutdownResult.load();
+            } else if (mState == EEBFShutdownStateNone) {
                 mPolicy = aPolicy;
                 mState = EEBFShutdownStatePrepare;
                 policyChanged = true;
-
-            } else if (mState != EEBFShutdownStateCompleted) {
-                if (!isPolicyEscalationAllowed(mPolicy, aPolicy)) {
-                    ret = EEBFResInvalidArgument;
-                } else if (mPolicy != aPolicy) {
-                    mPolicy = aPolicy;
-                    policyChanged = true;
-                }
-            }
-        }
-
-        if (ret == EEBFResOk) {
-            /* Initial policy is passed through PrepareShutdown; notify only on
-             * escalation. */
-            if (policyChanged && policyWasAlreadyActive &&
-                oldPolicy != aPolicy) {
-                notifyPolicyChange(aPolicy);
-            }
-
-            /*
-             * Serialize the complete phase sequence. Read the state only after
-             * acquiring this mutex: another caller may have completed shutdown
-             * while this caller was waiting for execution ownership.
-             */
-            lock_guard<mutex> executionLock(mExecutionMtx);
-            (void)executionLock;
-
-            if (mState != EEBFShutdownStateCompleted) {
-                bool continueShutdown = true;
-                EEBFShutdownState currentState = mState.load();
-
-                /* Resume from the last incomplete phase on repeated calls. */
-                if (currentState == EEBFShutdownStatePrepare) {
-                    ret = runSynchronousPhase(EEBFShutdownStatePrepare);
-                    if (ret != EEBFResOk && !shouldContinueAfterError(ret)) {
-                        continueShutdown = false;
-                    } else {
-                        mState = EEBFShutdownStateStarted;
-                        currentState = EEBFShutdownStateStarted;
-                    }
-                }
-
-                if (continueShutdown &&
-                    currentState == EEBFShutdownStateStarted) {
-                    EEBFResult phaseResult =
-                        runSynchronousPhase(EEBFShutdownStateStarted);
-
-                    ret = mergeResult(ret, phaseResult);
-                    if (phaseResult != EEBFResOk &&
-                        !shouldContinueAfterError(phaseResult)) {
-                        continueShutdown = false;
-                    } else {
-                        mState = EEBFShutdownStateWaitForCompletion;
-                        currentState = EEBFShutdownStateWaitForCompletion;
-                    }
-                }
-
-                if (continueShutdown &&
-                    currentState == EEBFShutdownStateWaitForCompletion) {
-                    EEBFResult phaseResult = runWaitPhase();
-
-                    ret = mergeResult(ret, phaseResult);
-                    if (phaseResult != EEBFResOk &&
-                        !shouldContinueAfterError(phaseResult)) {
-                        continueShutdown = false;
-                    }
-                }
-
-                if (continueShutdown &&
-                    mState == EEBFShutdownStateWaitForCompletion) {
-                    EEBFResult phaseResult =
-                        runSynchronousPhase(EEBFShutdownStateCompleted);
-
-                    ret = mergeResult(ret, phaseResult);
-                    if (phaseResult == EEBFResOk ||
-                        shouldContinueAfterError(phaseResult)) {
-                        mState = EEBFShutdownStateCompleted;
-                    }
-                }
-            } else {
-                /* A concurrent caller may have completed the shutdown first. */
-                ret = EEBFResOk;
+            } else if (!isPolicyEscalationAllowed(mPolicy, aPolicy)) {
+                ret = EEBFResInvalidArgument;
+            } else if (mPolicy != aPolicy) {
+                mPolicy = aPolicy;
+                policyChanged = true;
             }
         }
     }
 
+    if (ret == EEBFResOk) {
+        if (policyChanged && policyWasAlreadyActive && oldPolicy != aPolicy) {
+            notifyPolicyChange(aPolicy);
+        }
+        {
+            lock_guard<mutex> lock(mCoordinatorMtx);
+            (void)lock;
+            if (!mCoordinatorStarted) {
+                try {
+                    mCoordinatorThread = thread(&CEBFShutdown::coordinatorLoop,
+                                                this);
+                    mCoordinatorStarted = true;
+                } catch (...) {
+                    ret = EEBFResNoMemory;
+                }
+            }
+            if (ret == EEBFResOk && mState != EEBFShutdownStateCompleted) {
+                mRequestPending = true;
+                mCoordinatorCnd.notify_one();
+            }
+        }
+    }
+
+    if (ret == EEBFResOk && CEBFUserCallbackGuard::IsActive(mEBF)) {
+        ret = EEBFResPending;
+    } else if (ret == EEBFResOk) {
+        unique_lock<mutex> lock(mCoordinatorMtx);
+        mCompletionCnd.wait(lock, [this]() {
+            return mState == EEBFShutdownStateCompleted;
+        });
+        ret = mShutdownResult.load();
+    }
+    return ret;
+}
+
+void CEBFShutdown::coordinatorLoop() {
+    {
+        unique_lock<mutex> lock(mCoordinatorMtx);
+        mCoordinatorCnd.wait(lock, [this]() {
+            return mRequestPending || mCoordinatorExit;
+        });
+        if (mCoordinatorExit) {
+            return;
+        }
+        mRequestPending = false;
+    }
+
+    /* Drain all active user callbacks before invoking shutdown participants. */
+    mEBF.WaitForUserCallbacks();
+
+    EEBFResult result = EEBFResUnknown;
+    try {
+        result = executeShutdown();
+    } catch (...) {
+        result = EEBFResUnknown;
+    }
+
+    {
+        lock_guard<mutex> lock(mCoordinatorMtx);
+        mShutdownResult = result;
+        mState = EEBFShutdownStateCompleted;
+        mCompletionCnd.notify_all();
+    }
+}
+
+EEBFResult CEBFShutdown::executeShutdown() {
+    EEBFResult ret = EEBFResOk;
+    bool continueShutdown = true;
+    EEBFShutdownState currentState = mState.load();
+
+    if (currentState == EEBFShutdownStatePrepare) {
+        ret = runSynchronousPhase(EEBFShutdownStatePrepare);
+        if (ret != EEBFResOk && !shouldContinueAfterError(ret)) {
+            continueShutdown = false;
+        } else {
+            mState = EEBFShutdownStateStarted;
+            currentState = EEBFShutdownStateStarted;
+        }
+    }
+
+    if (continueShutdown && currentState == EEBFShutdownStateStarted) {
+        EEBFResult phaseResult = runSynchronousPhase(EEBFShutdownStateStarted);
+        ret = mergeResult(ret, phaseResult);
+        if (phaseResult != EEBFResOk && !shouldContinueAfterError(phaseResult)) {
+            continueShutdown = false;
+        } else {
+            mState = EEBFShutdownStateWaitForCompletion;
+            currentState = EEBFShutdownStateWaitForCompletion;
+        }
+    }
+
+    if (continueShutdown &&
+        currentState == EEBFShutdownStateWaitForCompletion) {
+        EEBFResult phaseResult = runWaitPhase();
+        ret = mergeResult(ret, phaseResult);
+        if (phaseResult != EEBFResOk && !shouldContinueAfterError(phaseResult)) {
+            continueShutdown = false;
+        }
+    }
+
+    if (continueShutdown &&
+        mState == EEBFShutdownStateWaitForCompletion) {
+        EEBFResult phaseResult = runSynchronousPhase(EEBFShutdownStateCompleted);
+        ret = mergeResult(ret, phaseResult);
+        if (phaseResult == EEBFResOk || shouldContinueAfterError(phaseResult)) {
+            mState = EEBFShutdownStateCompleted;
+        }
+    }
     return ret;
 }
 

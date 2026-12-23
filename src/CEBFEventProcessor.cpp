@@ -21,6 +21,7 @@
 
 #include "CEBFEventProcessor.hpp"
 #include "CEBFLogger.hpp"
+#include "CEBFUserCallback.hpp"
 #include "IEBFEvent.hpp"
 #include "IEBFTimerEvent.hpp"
 #include "IEBFramework.hpp"
@@ -125,7 +126,10 @@ void CEBFEventProcessor::Tick() {
         }
         if (consumer && event &&
             (!event->Consumer() || event->Consumer() == consumer)) {
-            consumer->HandleEvent(*event);
+            {
+                CEBFUserCallbackGuard callbackGuard(mEBF);
+                consumer->HandleEvent(*event);
+            }
         }
 
     } while (0);

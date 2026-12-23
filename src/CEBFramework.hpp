@@ -106,6 +106,11 @@ public:
     void NotifyThreadRun() override;
     void NotifyThreadFree() override;
 
+    /* Active user callbacks are drained before shutdown phases begin. */
+    void EnterUserCallback() override;
+    void LeaveUserCallback() override;
+    void WaitForUserCallbacks() override;
+
     /* Internal watchdog facade; concrete watchdog stays private. */
     EEBFResult Watch(const std::string& aName, uint32_t aTimeoutMs) override;
     EEBFResult CoolDown(NativeThreadHandle aThread) override;
@@ -152,6 +157,10 @@ protected:
     std::mutex mSleepMtx;
     std::condition_variable mSleepCnd;
     bool mSleep = false;
+
+    std::mutex mUserCallbacksMtx;
+    std::condition_variable mUserCallbacksCnd;
+    std::size_t mActiveUserCallbacks = 0;
 };
 
 }  // namespace ebf

@@ -12,14 +12,18 @@
 #define CEBFSHUTDOWN_HPP_
 
 #include <atomic>
+#include <condition_variable>
 #include <map>
 #include <memory>
 #include <mutex>
+#include <thread>
 #include <vector>
 
 #include "IEBFShutdownParticipant.hpp"
 
 namespace ebf {
+
+class IEBFFrameworkInternal;
 
 /*
  * Coordinates shutdown of non-owning participants.
@@ -37,8 +41,8 @@ public:
         EEBFResult mFinalizeResult = EEBFResPending;
     };
 
-    CEBFShutdown();
-    virtual ~CEBFShutdown() = default;
+    explicit CEBFShutdown(IEBFFrameworkInternal& aEBF);
+    virtual ~CEBFShutdown();
 
     CEBFShutdown(const CEBFShutdown&) = delete;
     CEBFShutdown(CEBFShutdown&&) = delete;
@@ -80,6 +84,8 @@ private:
     typedef std::map<IEBFShutdownParticipant*, TParticipantInfo>
         TParticipantMap;
 
+    void coordinatorLoop();
+    EEBFResult executeShutdown();
     EEBFResult runSynchronousPhase(EEBFShutdownState aState);
     EEBFResult runWaitPhase();
     EEBFResult invokeWithRetry(IEBFShutdownParticipant* aParticipant,
@@ -101,9 +107,16 @@ private:
     uint32_t mPolicy;
     std::atomic<EEBFShutdownState> mState;
 
-    /* Serializes coordinator executions; policy escalation remains independent.
-     */
-    std::mutex mExecutionMtx;
+    /* One lazy worker owns execution of all shutdown phases. */
+    IEBFFrameworkInternal& mEBF;
+    mutable std::mutex mCoordinatorMtx;
+    std::condition_variable mCoordinatorCnd;
+    std::condition_variable mCompletionCnd;
+    std::thread mCoordinatorThread;
+    bool mCoordinatorStarted;
+    bool mRequestPending;
+    bool mCoordinatorExit;
+    std::atomic<EEBFResult> mShutdownResult;
 };
 
 }  // namespace ebf

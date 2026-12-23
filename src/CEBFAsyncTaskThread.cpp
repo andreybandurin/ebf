@@ -21,6 +21,7 @@
 #include "CEBFAsyncTaskProcessor.hpp"
 #include "CEBFAsyncTaskThread.hpp"
 #include "CEBFLogger.hpp"
+#include "CEBFUserCallback.hpp"
 #include "CEBFWatchdog.hpp"
 #include "IEBFAsyncTask.hpp"
 #include "IEBFFrameworkInternal.hpp"
@@ -135,11 +136,15 @@ void CEBFAsyncTaskThread::exec() {
             if (task->Timeout() != EBF_NO_WATCHDOG) {
                 mEBF.Watch(task->Name(), task->Timeout());
             }
-            try {
-                res = task->Exec(mEBF);
-                resEvent = task->GetResult(res);
-            } catch (...) {
-                res = EEBFResUnknown;
+            {
+                /* Exec() and GetResult() form one user-code execution scope. */
+                CEBFUserCallbackGuard callbackGuard(mEBF);
+                try {
+                    res = task->Exec(mEBF);
+                    resEvent = task->GetResult(res);
+                } catch (...) {
+                    res = EEBFResUnknown;
+                }
             }
             if (mTask->Timeout() != EBF_NO_WATCHDOG) {
                 mEBF.CoolDown(task->Name());

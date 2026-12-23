@@ -36,6 +36,7 @@ set(EBF_SOURCE_FILES
     src/CEBFLogger.cpp
     src/CEBFServiceEvent.cpp
     src/CEBFShutdown.cpp
+    src/CEBFUserCallback.cpp
     src/CEBFTimer.cpp
     src/CEBFTimerMgr.cpp
     src/CEBFWatchdog.cpp

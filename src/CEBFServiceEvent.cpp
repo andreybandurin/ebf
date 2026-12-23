@@ -45,6 +45,7 @@ private:
 
 CServiceProcessor::CServiceProcessor(IEBFFrameworkInternal& aParent)
     : IEBFServiceProcessor(aParent)
+    , mShutdown(aParent)
     , mServiceEventConsumer(new CServiceEventConsumerAdapter(*this)) {
     static_assert(
         sizeof(StrEEBFServiceEvent) / sizeof(StrEEBFServiceEvent[0]) ==
