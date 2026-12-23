@@ -619,7 +619,7 @@ EEBFResult CEBFShutdown::runWaitPhase() {
             if (startResult == EEBFResNotSupported) {
                 waitResult = EEBFResOk;
             } else if (startResult == EEBFResOk) {
-                waitResult = normalizeResult(waitForContext(context));
+                waitResult = normalizeResult(context->Wait());
             } else {
                 waitResult = normalizeResult(startResult);
             }
@@ -654,7 +654,7 @@ EEBFResult CEBFShutdown::runWaitPhase() {
                 waitResult = EEBFResOk;
                 break;
             } else if (startResult == EEBFResOk) {
-                waitResult = normalizeResult(waitForContext(context));
+                waitResult = normalizeResult(context->Wait());
             } else {
                 waitResult = normalizeResult(startResult);
             }
