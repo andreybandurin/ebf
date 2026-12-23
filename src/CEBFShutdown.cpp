@@ -523,23 +523,94 @@ EEBFResult CEBFShutdown::runWaitPhase() {
         }
     }
 
-    /* All accepted waits are now active; wait for each completion context. */
+    /*
+     * All accepted waits are now active. Process their completion contexts.
+     * Timeout/Busy results are retried immediately; transient access/network
+     * errors are retried once more after the initial participant queue.
+     */
+    vector<IEBFShutdownParticipant*> deferredCompletion;
+
+    const auto waitForContext = [](const shared_ptr<CEBFShutdownWaitContext>& aContext) {
+        EEBFResult result = EEBFResPending;
+        unique_lock<mutex> lock(aContext->mMutex);
+        aContext->mCondition.wait(lock, [&aContext]() {
+            return aContext->mResult != EEBFResPending;
+        });
+        result = aContext->mResult;
+        return result;
+    };
+
     for (size_t i = 0; i < waitItems.size(); ++i) {
-        EEBFResult waitResult = EEBFResPending;
-        {
-            shared_ptr<CEBFShutdownWaitContext> context =
-                waitItems[i].mContext;
-            unique_lock<mutex> lock(context->mMutex);
-            context->mCondition.wait(lock, [context]() {
-                return context->mResult != EEBFResPending;
-            });
-            waitResult = normalizeResult(context->mResult);
+        IEBFShutdownParticipant* participant = waitItems[i].mParticipant;
+        shared_ptr<CEBFShutdownWaitContext> context = waitItems[i].mContext;
+        EEBFResult waitResult = normalizeResult(waitForContext(context));
+        unsigned int attempt = 1;
+
+        while ((waitResult == EEBFResTimeout || waitResult == EEBFResBusy) &&
+               attempt < SHUTDOWN_RETRY_COUNT) {
+            this_thread::sleep_for(milliseconds(SHUTDOWN_RETRY_DELAY_MS));
+            context = make_shared<CEBFShutdownWaitContext>();
+            EEBFResult startResult =
+                participant->WaitForShutdownComplete(context);
+            ++attempt;
+
+            if (startResult == EEBFResNotSupported) {
+                waitResult = EEBFResOk;
+            } else if (startResult == EEBFResOk) {
+                waitResult = normalizeResult(waitForContext(context));
+            } else {
+                waitResult = normalizeResult(startResult);
+            }
         }
 
-        savePhaseResult(waitItems[i].mParticipant,
-                        EEBFShutdownStateWaitForCompletion, waitResult);
+        if (isDeferredResult(waitResult)) {
+            deferredCompletion.push_back(participant);
+        } else {
+            savePhaseResult(participant,
+                            EEBFShutdownStateWaitForCompletion, waitResult);
+            ret = mergeResult(ret, waitResult);
+        }
+
         waitItems[i].mContext.reset();
+        context.reset();
+    }
+
+    /* Retry pending/access/network/I/O completion results at the queue end. */
+    for (size_t i = 0; i < deferredCompletion.size(); ++i) {
+        IEBFShutdownParticipant* participant = deferredCompletion[i];
+        shared_ptr<CEBFShutdownWaitContext> context =
+            make_shared<CEBFShutdownWaitContext>();
+        EEBFResult waitResult = EEBFResUnknown;
+        unsigned int attempt = 0;
+
+        do {
+            EEBFResult startResult =
+                participant->WaitForShutdownComplete(context);
+            ++attempt;
+
+            if (startResult == EEBFResNotSupported) {
+                waitResult = EEBFResOk;
+                break;
+            } else if (startResult == EEBFResOk) {
+                waitResult = normalizeResult(waitForContext(context));
+            } else {
+                waitResult = normalizeResult(startResult);
+            }
+
+            if (waitResult != EEBFResTimeout && waitResult != EEBFResBusy) {
+                break;
+            }
+
+            if (attempt < SHUTDOWN_RETRY_COUNT) {
+                this_thread::sleep_for(milliseconds(SHUTDOWN_RETRY_DELAY_MS));
+                context = make_shared<CEBFShutdownWaitContext>();
+            }
+        } while (attempt < SHUTDOWN_RETRY_COUNT);
+
+        savePhaseResult(participant, EEBFShutdownStateWaitForCompletion,
+                        waitResult);
         ret = mergeResult(ret, waitResult);
+        context.reset();
     }
 
     return ret;
