@@ -110,7 +110,8 @@ EEBFResult CEBFShutdown::Shutdown(uint32_t aPolicy) {
         }
 
         if (ret == EEBFResOk) {
-            if (policyChanged && oldPolicy != aPolicy) {
+            /* Initial policy is passed through PrepareShutdown; notify only on escalation. */
+            if (policyChanged && oldPolicy != EBF_SF_NONE) {
                 notifyPolicyChange(aPolicy);
             }
 
@@ -118,28 +119,43 @@ EEBFResult CEBFShutdown::Shutdown(uint32_t aPolicy) {
             (void)executionLock;
 
             if (mState != EEBFShutdownStateCompleted) {
-                ret = runSynchronousPhase(EEBFShutdownStatePrepare);
+                bool continueShutdown = true;
 
-                if (ret == EEBFResOk || ShouldContinueAfterError(ret)) {
+                ret = runSynchronousPhase(EEBFShutdownStatePrepare);
+                if (ret != EEBFResOk && !ShouldContinueAfterError(ret)) {
+                    continueShutdown = false;
+                }
+
+                if (continueShutdown) {
                     mState = EEBFShutdownStateStarted;
                     EEBFResult phaseResult =
                         runSynchronousPhase(EEBFShutdownStateStarted);
                     ret = mergeResult(ret, phaseResult);
+                    if (phaseResult != EEBFResOk &&
+                        !ShouldContinueAfterError(phaseResult)) {
+                        continueShutdown = false;
+                    }
                 }
 
-                if (ret == EEBFResOk || ShouldContinueAfterError(ret)) {
+                if (continueShutdown) {
                     mState = EEBFShutdownStateWaitForCompletion;
                     EEBFResult phaseResult = runWaitPhase();
                     ret = mergeResult(ret, phaseResult);
+                    if (phaseResult != EEBFResOk &&
+                        !ShouldContinueAfterError(phaseResult)) {
+                        continueShutdown = false;
+                    }
                 }
 
-                if (ret == EEBFResOk || ShouldContinueAfterError(ret)) {
+                if (continueShutdown) {
                     EEBFResult phaseResult =
                         runSynchronousPhase(EEBFShutdownStateCompleted);
                     ret = mergeResult(ret, phaseResult);
+                    if (phaseResult == EEBFResOk ||
+                        ShouldContinueAfterError(phaseResult)) {
+                        mState = EEBFShutdownStateCompleted;
+                    }
                 }
-
-                mState = EEBFShutdownStateCompleted;
             } else {
                 ret = EEBFResOk;
             }
@@ -480,8 +496,7 @@ EEBFResult CEBFShutdown::runWaitPhase() {
         if (rawResult == EEBFResNotSupported) {
             savePhaseResult(item.mParticipant,
                             EEBFShutdownStateWaitForCompletion, EEBFResOk);
-        } else if (item.mStartResult == EEBFResOk ||
-                   item.mStartResult == EEBFResPending) {
+        } else if (item.mStartResult == EEBFResOk) {
             waitItems.push_back(item);
         } else {
             savePhaseResult(item.mParticipant,
