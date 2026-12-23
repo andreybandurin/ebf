@@ -1,4 +1,4 @@
-/*****************************************************************************
+/******************************************************************************
  * CEBFShutdown.hpp - Coordinated shutdown implementation
  * Copyright (C) 2026 Andrey Bandurin <Andrey.Bandurin@gmail.com>
  *
@@ -6,7 +6,15 @@
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
- *****************************************************************************/
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://gnu.org>.
+ ******************************************************************************/
 
 #ifndef CEBFSHUTDOWN_HPP_
 #define CEBFSHUTDOWN_HPP_
@@ -19,7 +27,7 @@
 #include <thread>
 #include <vector>
 
-#include "IEBFShutdownParticipant.hpp"
+#include "IEBFShutdown.hpp"
 
 namespace ebf {
 
@@ -31,18 +39,12 @@ class IEBFFrameworkInternal;
  * Participant lifetime is controlled by its owner. An owner must keep a
  * participant alive while this coordinator is executing its callbacks.
  */
-class CEBFShutdown {
+class CEBFShutdown : public IEBFShutdown {
 public:
-    struct CEBFShutdownParticipantInfo {
-        IEBFShutdownParticipant* mParticipant = nullptr;
-        EEBFResult mPrepareResult = EEBFResPending;
-        EEBFResult mStartResult = EEBFResPending;
-        EEBFResult mWaitResult = EEBFResPending;
-        EEBFResult mFinalizeResult = EEBFResPending;
-    };
+    typedef ebf::CEBFShutdownParticipantInfo CEBFShutdownParticipantInfo;
 
     explicit CEBFShutdown(IEBFFrameworkInternal& aEBF);
-    virtual ~CEBFShutdown();
+    ~CEBFShutdown() override;
 
     CEBFShutdown(const CEBFShutdown&) = delete;
     CEBFShutdown(CEBFShutdown&&) = delete;
@@ -50,13 +52,13 @@ public:
     CEBFShutdown& operator=(CEBFShutdown&&) = delete;
 
     EEBFResult RegisterShutdownParticipant(
-        IEBFShutdownParticipant* aParticipant);
-    EEBFResult Shutdown(uint32_t aPolicy);
+        IEBFShutdownParticipant* aParticipant) override;
+    EEBFResult Shutdown(uint32_t aPolicy) override;
 
-    EEBFShutdownState State() const;
-    uint32_t Policy() const;
+    EEBFShutdownState State() const override;
+    uint32_t Policy() const override;
     std::map<IEBFShutdownParticipant*, CEBFShutdownParticipantInfo>
-    ParticipantResults() const;
+    ParticipantResults() const override;
 
 protected:
     /*
