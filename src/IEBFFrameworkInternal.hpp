@@ -47,6 +47,7 @@ public:
     virtual bool IsEventQueueEmpty() const = 0;
 
     /* Async task processor forwarding point. */
+    using IEBFramework::ExecAsyncTask;
     virtual EEBFResult ExecAsyncTask(
         const std::shared_ptr<IEBFAsyncTask>& aTask) = 0;
 
