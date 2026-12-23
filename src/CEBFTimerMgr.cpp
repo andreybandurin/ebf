@@ -35,7 +35,7 @@ using namespace std;
 using namespace chrono;
 
 CEBFTimerMgr::CEBFTimerMgr(IEBFFrameworkInternal& aEBF)
-    : IEBFTimerMgr(aEBF), mQuit(false) {
+    : IEBFTimerMgr(aEBF), mQuit(false), mShutdownPrepared(false) {
     EBF_TRACE_FUNC();
 }
 
@@ -52,7 +52,7 @@ CEBFTimerMgr::~CEBFTimerMgr() {
 EEBFResult CEBFTimerMgr::Init() {
     EEBFResult ret = EEBFResOk;
 
-    if (!mThread && !mQuit) {
+    if (!mThread && !mQuit && !mShutdownPrepared) {
         EBF_LOG_DEBUG_NA("Initing...");
         mThread = make_shared<thread>([this] { exec(); });
 
@@ -71,6 +71,70 @@ EEBFResult CEBFTimerMgr::Init() {
     return ret;
 }
 
+EEBFResult CEBFTimerMgr::PrepareShutdown(uint32_t) {
+    mShutdownPrepared = true;
+    return EEBFResOk;
+}
+
+EEBFResult CEBFTimerMgr::StartShutdown() {
+    {
+        lock_guard<mutex> lock(mTimerListMtx);
+        (void)lock;
+
+        /* No timer may generate a new event after shutdown has started. */
+        mTimerList.clear();
+    }
+
+    mQuit = true;
+    notify();
+
+    return EEBFResOk;
+}
+
+EEBFResult CEBFTimerMgr::WaitForShutdownComplete(
+    shared_ptr<CEBFShutdownWaitContext> aContext) {
+    EEBFResult ret = EEBFResOk;
+    bool threadExited = false;
+
+    if (!aContext) {
+        ret = EEBFResInvalidArgument;
+    } else {
+        {
+            lock_guard<mutex> lock(mShutdownMtx);
+            (void)lock;
+
+            threadExited = mThreadExited || !mThread;
+            if (!threadExited) {
+                mShutdownWaitContext = aContext;
+            }
+        }
+
+        if (threadExited) {
+            aContext->SetResult(EEBFResOk);
+        }
+    }
+
+    return ret;
+}
+
+EEBFResult CEBFTimerMgr::FinalizeShutdown() {
+    if (mThread && mThread->joinable()) {
+        mThread->join();
+    }
+
+    {
+        lock_guard<mutex> lock(mShutdownMtx);
+        (void)lock;
+        mShutdownWaitContext.reset();
+    }
+
+    return EEBFResOk;
+}
+
+void CEBFTimerMgr::NotifyOnPolicyChange(uint32_t) {
+    /* Timer shutdown has no policy-dependent escalation actions. */
+}
+
 EEBFResult CEBFTimerMgr::StartTimer(const char* aName, uint32_t aTimeoutMs,
                                     int32_t aRepeat) {
     EEBFResult ret = EEBFResOk;
@@ -82,7 +146,9 @@ EEBFResult CEBFTimerMgr::StartTimer(const char* aName, uint32_t aTimeoutMs,
         EBF_LOG_TRACE("Starting timer %s, timeout: %d ms, repeat: %d", aName,
                       aTimeoutMs, aRepeat);
 
-        if (find_if(mTimerList.cbegin(), mTimerList.cend(),
+        if (mShutdownPrepared) {
+            ret = EEBFResInvalidState;
+        } else if (find_if(mTimerList.cbegin(), mTimerList.cend(),
                     [&](const CEBFTimer& aTimer) { return aTimer == aName; }) !=
             mTimerList.cend()) {
             ret = EEBFResAlreadyExists;
@@ -126,7 +192,9 @@ EEBFResult CEBFTimerMgr::RestartTimer(const char* aName, uint32_t aTimeoutMs,
         EBF_LOG_TRACE("Restarting timer %s, timeout: %d ms, repeat: %d", aName,
                       aTimeoutMs, aRepeat);
 
-        if (it == mTimerList.end()) {
+        if (mShutdownPrepared) {
+            ret = EEBFResInvalidState;
+        } else if (it == mTimerList.end()) {
             ret = EEBFResNoEntity;
             EBF_LOG_WARNING("%s timer not found!", aName);
         } else {
@@ -242,6 +310,18 @@ void CEBFTimerMgr::exec() {
         }
     }
     EBF_LOG_DEBUG_NA("Worker thread exited");
+
+    shared_ptr<CEBFShutdownWaitContext> waitContext;
+    {
+        lock_guard<mutex> lock(mShutdownMtx);
+        (void)lock;
+        mThreadExited = true;
+        waitContext = mShutdownWaitContext;
+    }
+
+    if (waitContext) {
+        waitContext->SetResult(EEBFResOk);
+    }
 }
 
 void CEBFTimerMgr::checkAndSendEvent() {
