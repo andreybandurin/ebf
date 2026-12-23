@@ -186,6 +186,14 @@ EEBFResult CEBFramework::init() {
             break;
         }
 
+        /* Register background components for coordinated shutdown. */
+        ret = mServiceProcessor->RegisterShutdownParticipant(mTimerMgr.get());
+        if (ret != EEBFResOk) {
+            EBF_LOG_ERROR("Cannot register CEBFTimerMgr for shutdown, error: %s!",
+                          StrEEBFResult[(int)ret]);
+            break;
+        }
+
         mState = EFWStateIdle;
         EBF_LOG_DEBUG_NA("Successfully initied");
 
