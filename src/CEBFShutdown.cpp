@@ -88,12 +88,14 @@ EEBFResult CEBFShutdown::Shutdown(uint32_t aPolicy) {
 
     if (ret == EEBFResOk) {
         bool policyChanged = false;
+        bool policyWasAlreadyActive = false;
         uint32_t oldPolicy = EBF_SF_NONE;
 
         {
             lock_guard<mutex> lock(mPolicyMutex);
             (void)lock;
 
+            policyWasAlreadyActive = mState != EEBFShutdownStateNone;
             oldPolicy = mPolicy;
             if (mState == EEBFShutdownStateNone) {
                 mPolicy = aPolicy;
@@ -111,7 +113,8 @@ EEBFResult CEBFShutdown::Shutdown(uint32_t aPolicy) {
 
         if (ret == EEBFResOk) {
             /* Initial policy is passed through PrepareShutdown; notify only on escalation. */
-            if (policyChanged && oldPolicy != EBF_SF_NONE) {
+            if (policyChanged && policyWasAlreadyActive &&
+                oldPolicy != aPolicy) {
                 notifyPolicyChange(aPolicy);
             }
 
@@ -377,7 +380,10 @@ EEBFResult CEBFShutdown::runSynchronousPhase(EEBFShutdownState aState) {
     }
 
     /* Retry transiently unavailable participants after the initial pass. */
-    for (size_t i = 0; i < deferred.size(); ++i) {
+    for (size_t i = 0;
+         i < deferred.size() &&
+         (ret == EEBFResOk || ShouldContinueAfterError(ret));
+         ++i) {
         EEBFResult phaseResult = invokeWithRetry(deferred[i], aState);
         savePhaseResult(deferred[i], aState, phaseResult);
         ret = mergeResult(ret, phaseResult);
