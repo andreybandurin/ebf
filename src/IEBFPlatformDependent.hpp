@@ -49,7 +49,11 @@ toWinHandle(T aHandle) {
  */
 inline NativeThreadHandle getNativeThreadHandle(std::thread& aThread) {
     HANDLE ret = nullptr;
-    HANDLE nativeHandle = detail::toWinHandle(aThread.native_handle());
+    HANDLE nativeHandle = nullptr;
+
+    if (aThread.joinable()) {
+        nativeHandle = detail::toWinHandle(aThread.native_handle());
+    }
 
     if (nativeHandle != nullptr) {
         ::DuplicateHandle(::GetCurrentProcess(), nativeHandle,
@@ -78,7 +82,8 @@ inline bool sameNativeThread(NativeThreadHandle aLeft,
 }
 
 inline bool isCurrentNativeThread(NativeThreadHandle aHandle) {
-    return sameNativeThread(aHandle, ::GetCurrentThread());
+    return aHandle != nullptr &&
+           ::GetThreadId(aHandle) == ::GetCurrentThreadId();
 }
 
 inline void closeNativeThreadHandle(NativeThreadHandle aHandle) {
