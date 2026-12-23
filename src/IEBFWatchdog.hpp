@@ -35,8 +35,8 @@ public:
     virtual EEBFResult Watch(const std::string& aName, uint32_t aTimeoutMs) { return mEBF.Watch(aName, aTimeoutMs); }
     virtual EEBFResult CoolDown(NativeThreadHandle aThread) { return mEBF.CoolDown(aThread); }
     virtual EEBFResult CoolDown(const std::string& aName) { return mEBF.CoolDown(aName); }
-    virtual void NotifyWatchdogTimerExpired(const std::string& aName) { return mEBF.CoolDown(aName); }
-    virtual void NotifyWatchdogDone(const std::string& aName) { return mEBF.CoolDown(aName); }
+    virtual void NotifyWatchdogTimerExpired(const std::string& aName) { mEBF.NotifyWatchdogTimerExpired(aName); }
+    virtual void NotifyWatchdogDone(const std::string& aName) { mEBF.NotifyWatchdogDone(aName); }
 
 protected:
     IEBFFrameworkInternal& mEBF;

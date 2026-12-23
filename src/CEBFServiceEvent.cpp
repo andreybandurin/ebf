@@ -114,8 +114,8 @@ void CServiceProcessor::HandleEvent(const CEBFServiceEvent& aEvent) {
     }
 }
 
-}  // namespace ebf
-
 IEBFFrameworkInternal& CServiceProcessor::EBF() {
     return mEBF;
 }
+
+}  // namespace ebf

@@ -25,13 +25,7 @@
 #include <memory>
 #include <mutex>
 
-#include "IEBFAsyncTaskProcessor.hpp"
-#include "IEBFEventProcessor.hpp"
-#include "IEBFServiceProcessor.hpp"
-#include "IEBFShutdownIFace.hpp"
-#include "IEBFTimerMgr.hpp"
-#include "IEBFWatchdog.hpp"
-#include "IFrameworkInternal.hpp"
+#include "IEBFFrameworkInternal.hpp"
 
 namespace ebf {
 
@@ -43,13 +37,7 @@ class CServiceProcessor;
 class IEBFAsyncTaskEvent;
 enum EEBFServiceEvent : unsigned;
 
-class CEBFramework : public IFrameworkInternal,
-                     public IEBFEventProcessor,
-                     public IEBFTimerMgr,
-                     public IEBFWatchdog,
-                     public IEBFAsyncTaskProcessor,
-                     public IEBFServiceProcessor,
-                     public IEBFShutdownIFace {
+class CEBFramework : public IEBFFrameworkInternal {
 public:
     CEBFramework(uint32_t aDefaultMainloopTimeoutMs,
                  uint32_t aDefaultWatchdogTimeoutMs,
@@ -59,6 +47,7 @@ public:
     bool NothingToDo() const override;
     void Tick() override;
     bool IsEventProcessingInProgress() const override;
+    bool IsEventQueueEmpty() const override;
     EEBFResult Run() override;
     EEBFResult Run(uint32_t aMainloopTimeoutMs) override;
     EEBFResult Pause() override;
@@ -86,9 +75,11 @@ public:
     EEBFResult StopTimer(const char* aName) override;
 
     EEBFResult ExecAsyncTask(const IEBFAsyncTask& aTask) override;
+    EEBFResult ExecAsyncTask(
+        const std::shared_ptr<IEBFAsyncTask>& aTask) override;
 
     /* Internal service and shutdown facade. */
-    EEBFResult Init() override;
+    EEBFResult InitServiceProcessor() override;
     EEBFResult RegisterShutdownParticipant(
         IEBFShutdownParticipant* aParticipant) override;
     bool HasShutdownParticipants() const override;
@@ -117,7 +108,7 @@ public:
 
     /* Internal watchdog facade; concrete watchdog stays private. */
     EEBFResult Watch(const std::string& aName, uint32_t aTimeoutMs) override;
-    EEBFResult CoolDown(std::thread::native_handle_type aThread) override;
+    EEBFResult CoolDown(NativeThreadHandle aThread) override;
     EEBFResult CoolDown(const std::string& aName) override;
     void NotifyWatchdogTimerExpired(const std::string& aName) override;
     void NotifyWatchdogDone(const std::string& aName) override;

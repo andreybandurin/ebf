@@ -27,12 +27,12 @@
 #include <thread>
 
 // namespace std {
-//::std::string to_string(::std::thread::native_handle_type aVal);
+//::std::string to_string(::NativeThreadHandle aVal);
 //}
 
 #include "EBFGeneral.hpp"
 #include "IEBFWatchdog.hpp"
-#include "IFrameworkInternal.hpp"
+#include "IEBFFrameworkInternal.hpp"
 #include "TEBFTimerEvent.hpp"
 
 namespace ebf {
@@ -48,7 +48,7 @@ class CEBFWatcher : public IEBFTimerExpiredEventConsumer {
 class CEBFWatcher {
 #endif
 public:
-    CEBFWatcher(IFrameworkInternal& aEBF, const std::string& aName,
+    CEBFWatcher(IEBFFrameworkInternal& aEBF, const std::string& aName,
                 uint32_t aTimeoutMs);
     virtual ~CEBFWatcher();
 
@@ -58,7 +58,7 @@ public:
     CEBFWatcher& operator=(CEBFWatcher&& aInstance) = delete;
 
     bool operator==(const std::string& aName) const { return mName == aName; }
-    bool operator==(const std::thread::native_handle_type& aHandler) const {
+    bool operator==(const NativeThreadHandle& aHandler) const {
         return mWatchedThread == aHandler;
     }
     bool operator==(const CEBFTimerExpiredEvent& aEvent) const {
@@ -68,6 +68,7 @@ public:
 
     void WatchMe();
     bool IsWatched() const { return mIsWatched; }
+    bool IsCurrentThread() const { return isCurrentNativeThread(mWatchedThread); }
     void CoolDown();
     void AbortWatchedThread();
 
@@ -78,27 +79,27 @@ public:
 #endif
 
     /* Platform-dependent */
-    static std::thread::native_handle_type GetNativeHandle();
+    static NativeThreadHandle GetNativeHandle();
 
 protected:
     /* Platform-dependent */
-    static void killWatchedThread(std::thread::native_handle_type aHandle);
+    static void killWatchedThread(NativeThreadHandle aHandle);
 #ifdef __unix__
     static void threadExitHandler(int);
 #endif
 
 protected:
-    IFrameworkInternal& mEBF;
+    IEBFFrameworkInternal& mEBF;
     const std::string mName;
     uint32_t mTimeoutMs = EBF_NO_WATCHDOG;
     std::atomic_bool mIsWatched;
-    std::thread::native_handle_type mWatchedThread =
-        std::thread::native_handle_type();
+    NativeThreadHandle mWatchedThread =
+        NativeThreadHandle();
 };
 
 class CEBFWatchdog : public IEBFWatchdog {
 public:
-    CEBFWatchdog(IFrameworkInternal& aEBF);
+    CEBFWatchdog(IEBFFrameworkInternal& aEBF);
     virtual ~CEBFWatchdog();
 
     CEBFWatchdog(const CEBFWatchdog&) = delete;
@@ -108,7 +109,7 @@ public:
 
     virtual EEBFResult Init();
     EEBFResult Watch(const std::string& aName, uint32_t aTimeoutMs) override;
-    EEBFResult CoolDown(std::thread::native_handle_type aThread = 0) override;
+    EEBFResult CoolDown(NativeThreadHandle aThread = NativeThreadHandle()) override;
     EEBFResult CoolDown(const std::string& aName) override;
 
     void NotifyWatchdogTimerExpired(const std::string& aName) override;

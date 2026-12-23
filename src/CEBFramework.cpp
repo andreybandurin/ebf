@@ -102,13 +102,7 @@ IEBFramework* IEBFramework::Create(uint32_t aDefaultMainloopTimeoutMs,
 CEBFramework::CEBFramework(uint32_t aDefaultMainloopTimeoutMs,
                            uint32_t aDefaultWatchdogTimeoutMs,
                            EEBFLogSeverity aDefaultSeverity)
-    : IFrameworkInternal(aDefaultMainloopTimeoutMs, aDefaultWatchdogTimeoutMs)
-    , IEBFEventProcessor(*this)
-    , IEBFTimerMgr(*this)
-    , IEBFWatchdog(*this)
-    , IEBFAsyncTaskProcessor(*this)
-    , IEBFServiceProcessor(*this)
-    , IEBFShutdownIFace(*this)
+    : IEBFFrameworkInternal(aDefaultMainloopTimeoutMs, aDefaultWatchdogTimeoutMs)
     , mState(EFWStateNotInitialized)
     , mDefaultSeverity(aDefaultSeverity) {
     static_assert(
@@ -217,6 +211,11 @@ void CEBFramework::Tick() {
 
 bool CEBFramework::IsEventProcessingInProgress() const {
     return mEventProcessor->IsEventProcessingInProgress();
+}
+
+/* Expose the event queue state without exposing the concrete processor. */
+bool CEBFramework::IsEventQueueEmpty() const {
+    return !mEventProcessor || mEventProcessor->NothingToDo();
 }
 
 EEBFResult CEBFramework::Run() {
@@ -523,6 +522,11 @@ EEBFResult CEBFramework::StopTimer(const char* aName) {
 }
 
 EEBFResult CEBFramework::ExecAsyncTask(const IEBFAsyncTask& aTask) {
+    return ExecAsyncTask(aTask.Clone());
+}
+
+EEBFResult CEBFramework::ExecAsyncTask(
+    const std::shared_ptr<IEBFAsyncTask>& aTask) {
     EEBFResult ret = EEBFResOk;
 
     if (EFWStateNotInitialized == mState || EFWStateIniting == mState) {
@@ -530,8 +534,10 @@ EEBFResult CEBFramework::ExecAsyncTask(const IEBFAsyncTask& aTask) {
             EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
         }
         ret = EEBFResInvalidState;
+    } else if (!aTask) {
+        ret = EEBFResInvalidArgument;
     } else {
-        ret = mAsyncTaskProcessor->ExecAsyncTask(aTask.Clone());
+        ret = mAsyncTaskProcessor->ExecAsyncTask(aTask);
     }
 
     return ret;
@@ -633,7 +639,7 @@ EEBFResult CEBFramework::Watch(const std::string& aName, uint32_t aTimeoutMs) {
     return mWatchdog->Watch(aName, aTimeoutMs);
 }
 
-EEBFResult CEBFramework::CoolDown(std::thread::native_handle_type aThread) {
+EEBFResult CEBFramework::CoolDown(NativeThreadHandle aThread) {
     return mWatchdog->CoolDown(aThread);
 }
 
@@ -649,7 +655,7 @@ void CEBFramework::NotifyWatchdogDone(const std::string& aName) {
     mWatchdog->NotifyWatchdogDone(aName);
 }
 
-EEBFResult CEBFramework::Init() {
+EEBFResult CEBFramework::InitServiceProcessor() {
     return mServiceProcessor ? mServiceProcessor->Init() : EEBFResInvalidState;
 }
 
