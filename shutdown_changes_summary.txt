@@ -51,7 +51,23 @@ Date: 2026-12-23
   framework forwarding role.
 
 Build status
-- No build was run after these changes. The previous successful GCC Win64
-  build was performed before this change set.
-- Please run the GCC Win64 build on this branch and report any compiler
-  diagnostics before proceeding with shutdown participant integration.
+- GCC Win64 build was run by the project owner after the interface and
+  platform-handle changes. It completed without errors or warnings using the
+  warning-related compiler options configured in CMakeLists.txt.
+
+6. Timer manager shutdown participant (in progress)
+- CEBFTimerMgr now implements IEBFShutdownParticipant.
+- PrepareShutdown prevents new timers from being started or restarted.
+- StartShutdown clears active timers, requests worker-thread exit and wakes
+  the worker.
+- The worker publishes completion through CEBFShutdownWaitContext when it
+  exits; WaitForShutdownComplete handles both early and late wait registration.
+- FinalizeShutdown joins the worker and releases the stored wait context.
+- CEBFramework registers CEBFTimerMgr with CServiceProcessor.
+- NotifyOnPolicyChange is currently a no-op because timer shutdown has no
+  policy-dependent escalation action.
+
+Build status
+- The GCC Win64 build confirmed by the project owner applies to the changes
+  before timer-manager shutdown participant integration.
+- The timer-manager changes have not yet been built or tested.
