@@ -86,6 +86,10 @@ inline bool isCurrentNativeThread(NativeThreadHandle aHandle) {
            ::GetThreadId(aHandle) == ::GetCurrentThreadId();
 }
 
+inline bool isValidNativeThreadHandle(NativeThreadHandle aHandle) {
+    return aHandle != nullptr;
+}
+
 inline void closeNativeThreadHandle(NativeThreadHandle aHandle) {
     if (aHandle != nullptr) {
         ::CloseHandle(aHandle);
@@ -118,6 +122,11 @@ inline bool sameNativeThread(NativeThreadHandle aLeft,
 
 inline bool isCurrentNativeThread(NativeThreadHandle aHandle) {
     return sameNativeThread(aHandle, pthread_self());
+}
+
+/* pthread_t is an opaque value; pthread_self() always supplies a valid one. */
+inline bool isValidNativeThreadHandle(NativeThreadHandle) {
+    return true;
 }
 
 /* pthread_t is a value, not an owned kernel handle. */
