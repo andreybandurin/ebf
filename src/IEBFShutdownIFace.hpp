@@ -23,6 +23,16 @@ class IEBFShutdownIFace {
 public:
     virtual ~IEBFShutdownIFace() = default;
 
+    virtual EEBFResult RegisterShutdownThread(NativeThreadHandle& aThread) {
+        return EBF().RegisterShutdownThread(aThread);
+    }
+    virtual void UnregisterShutdownThread(NativeThreadHandle aThread) {
+        EBF().UnregisterShutdownThread(aThread);
+    }
+    virtual bool IsCurrentThreadRegistered() const {
+        return EBF().IsCurrentThreadRegistered();
+    }
+
     virtual EEBFResult Shutdown(uint32_t aPolicy) {
         return EBF().Shutdown(aPolicy);
     }
