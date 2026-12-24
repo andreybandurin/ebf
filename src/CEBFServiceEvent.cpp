@@ -71,6 +71,19 @@ EEBFResult CServiceProcessor::RegisterShutdownParticipant(
     return mShutdown.RegisterShutdownParticipant(aParticipant);
 }
 
+EEBFResult CServiceProcessor::RegisterShutdownThread(
+    NativeThreadHandle& aThread) {
+    return mShutdown.RegisterShutdownThread(aThread);
+}
+
+void CServiceProcessor::UnregisterShutdownThread(NativeThreadHandle aThread) {
+    mShutdown.UnregisterShutdownThread(aThread);
+}
+
+bool CServiceProcessor::IsCurrentThreadRegistered() const {
+    return mShutdown.IsCurrentThreadRegistered();
+}
+
 bool CServiceProcessor::HasShutdownParticipants() const {
     return !mShutdown.ParticipantResults().empty();
 }
