@@ -8,7 +8,7 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 
-set(EXM_APP_NAMES async-task event log pause-resume run timer)
+set(EXM_APP_NAMES async-task event log pause-resume run shutdown timer)
 
 list(APPEND EXM_INCLUDES ${CMAKE_CURRENT_SOURCE_DIR})
 include_directories(${EXM_INCLUDES} ${EBF_INCLUDES} ${DEFAULT_INLUDE_DIRS})
