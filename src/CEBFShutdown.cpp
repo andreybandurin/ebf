@@ -143,6 +143,9 @@ void CEBFShutdown::UnregisterShutdownThread(NativeThreadHandle aThread) {
     if (it != mThreadRegistry.end()) {
         closeNativeThreadHandle(*it);
         mThreadRegistry.erase(it);
+    } else {
+        /* Also release the owned handle if registration was already removed. */
+        closeNativeThreadHandle(aThread);
     }
 }
 
