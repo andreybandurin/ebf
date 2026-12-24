@@ -153,7 +153,8 @@ protected:
     std::shared_ptr<CEBFEventProcessor> mEventProcessor;
     std::shared_ptr<CEBFTimerMgr> mTimerMgr;
     std::shared_ptr<CEBFWatchdog> mWatchdog;
-    /* Destroy worker threads before the service processor's shutdown registry. */
+    /* Destroy worker threads before the service processor's shutdown registry.
+     */
     std::shared_ptr<CServiceProcessor> mServiceProcessor;
     std::shared_ptr<CEBFAsyncTaskProcessor> mAsyncTaskProcessor;
 

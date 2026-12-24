@@ -31,7 +31,9 @@ namespace ebf {
 class CEBFShutdownThreadRegistration {
 public:
     explicit CEBFShutdownThreadRegistration(IEBFFrameworkInternal& aEBF)
-        : mEBF(aEBF), mThread(), mResult(mEBF.RegisterShutdownThread(mThread)) {}
+        : mEBF(aEBF)
+        , mThread()
+        , mResult(mEBF.RegisterShutdownThread(mThread)) {}
 
     ~CEBFShutdownThreadRegistration() {
         if (mResult == EEBFResOk) {
@@ -39,7 +41,8 @@ public:
         }
     }
 
-    CEBFShutdownThreadRegistration(const CEBFShutdownThreadRegistration&) = delete;
+    CEBFShutdownThreadRegistration(const CEBFShutdownThreadRegistration&) =
+        delete;
     CEBFShutdownThreadRegistration& operator=(
         const CEBFShutdownThreadRegistration&) = delete;
 

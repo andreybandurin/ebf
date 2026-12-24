@@ -161,11 +161,11 @@ void CEBFAsyncTaskThread::exec() {
                     mEBF.CoolDown(task->Name());
                 }
 
-                EBF_LOG_INFO("Task %s completed, result: %s", task->Name().c_str(),
-                             StrEEBFResult[(int)res]);
+                EBF_LOG_INFO("Task %s completed, result: %s",
+                             task->Name().c_str(), StrEEBFResult[(int)res]);
                 if (!resEvent) {
-                    resEvent =
-                        make_shared<CEBFAsyncTaskCompletedEvent>(task->Name(), res);
+                    resEvent = make_shared<CEBFAsyncTaskCompletedEvent>(
+                        task->Name(), res);
                 }
 
                 {
@@ -181,7 +181,8 @@ void CEBFAsyncTaskThread::exec() {
             } else {
                 if (task) {
                     EBF_LOG_ERROR("Cannot run task %s, wrong state: %s!",
-                                  task->Name().c_str(), StrEATState[(int)mState]);
+                                  task->Name().c_str(),
+                                  StrEATState[(int)mState]);
                 } else {
                     EBF_LOG_ERROR("Cannot run task, wrong state: %s!",
                                   StrEATState[(int)mState]);
