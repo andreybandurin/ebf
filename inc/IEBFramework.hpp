@@ -70,7 +70,12 @@ public:
     virtual EEBFResult Abort() = 0;
     virtual EEBFResult Exit() = 0;
 
-    /* Coordinated shutdown; see the result semantics in the API documentation. */
+    /*
+     * Start coordinated shutdown.
+     * Calls from Run() or an AsyncTask worker return EEBFResPending without
+     * waiting. Calls from other threads wait for completion and return the
+     * final shutdown result.
+     */
     virtual EEBFResult Shutdown(uint32_t aPolicy = EBF_SF_NONE) = 0;
 
     /*
