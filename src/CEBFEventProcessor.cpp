@@ -21,7 +21,6 @@
 
 #include "CEBFEventProcessor.hpp"
 #include "CEBFLogger.hpp"
-#include "CEBFUserCallback.hpp"
 #include "IEBFEvent.hpp"
 #include "IEBFTimerEvent.hpp"
 #include "IEBFramework.hpp"
@@ -126,12 +125,18 @@ void CEBFEventProcessor::Tick() {
         }
         if (consumer && event &&
             (!event->Consumer() || event->Consumer() == consumer)) {
-            {
-                CEBFUserCallbackGuard callbackGuard(mEBF);
-                (void)callbackGuard;
-
+            /*
+             * Keep active-callback accounting independent from thread
+             * identification. The coordinator waits for this call to finish.
+             */
+            mEBF.EnterUserCallback();
+            try {
                 consumer->HandleEvent(*event);
+            } catch (...) {
+                mEBF.LeaveUserCallback();
+                throw;
             }
+            mEBF.LeaveUserCallback();
         }
 
     } while (0);
