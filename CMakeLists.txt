@@ -7,7 +7,10 @@ set(CMAKE_BUILD_TYPE "DEBUG")
 set(THREADS_PREFER_PTHREAD_FLAG ON)
 find_package(Threads REQUIRED)
 
-set(EBF_LOG_LEVEL "NONE" CACHE STRING "EBF Logging level (NONE, TRACE, DEBUG, INFO, WARNING, ERROR, PANIC)")
+set(EBF_LOG_LEVEL "NONE"
+    CACHE
+      STRING
+      "EBF Logging level (NONE, TRACE, DEBUG, INFO, WARNING, ERROR, PANIC)")
 set(ALLOWED_LOG_LEVELS "NONE" "TRACE" "DEBUG" "INFO" "WARNING" "ERROR" "PANIC")
 # GUI prompt (ccmake, cmake-gui, IDE)
 set_property(CACHE EBF_LOG_LEVEL PROPERTY STRINGS ${ALLOWED_LOG_LEVELS})
@@ -15,13 +18,18 @@ set_property(CACHE EBF_LOG_LEVEL PROPERTY STRINGS ${ALLOWED_LOG_LEVELS})
 # Strip & empty validate
 string(STRIP "${EBF_LOG_LEVEL}" _EBF_LOG_LEVEL_CLEAN)
 if(_EBF_LOG_LEVEL_CLEAN STREQUAL "")
-    message(FATAL_ERROR "EBF_LOG_LEVEL cannot be empty. Allowed values: ${ALLOWED_LOG_LEVELS}")
+  message(
+    FATAL_ERROR
+      "EBF_LOG_LEVEL cannot be empty. Allowed values: ${ALLOWED_LOG_LEVELS}")
 endif()
 
 string(TOUPPER "${_EBF_LOG_LEVEL_CLEAN}" _EBF_LOG_LEVEL_UPPER)
 # Validate _EBF_LOG_LEVEL_UPPER
 if(NOT _EBF_LOG_LEVEL_UPPER IN_LIST ALLOWED_LOG_LEVELS)
-    message(FATAL_ERROR "Недопустимое значение EBF_LOG_LEVEL='${EBF_LOG_LEVEL}'. Допустимые значения: ${ALLOWED_LOG_LEVELS}")
+  message(
+    FATAL_ERROR
+      "Недопустимое значение EBF_LOG_LEVEL='${EBF_LOG_LEVEL}'. Допустимые значения: ${ALLOWED_LOG_LEVELS}"
+  )
 endif()
 
 set(EBF_LOG_LEVEL "${_EBF_LOG_LEVEL_UPPER}")
@@ -80,16 +88,18 @@ message(STATUS "EBF libraries: ${EBF_LIBRARIES}")
 
 add_library(${PROJECT_NAME} SHARED ${EBF_INCLUDE_FILES} ${EBF_SOURCE_FILES})
 if(EBF_LOG_LEVEL_ENUM)
-  target_compile_definitions(${PROJECT_NAME} PRIVATE EBF_LOG_LEVEL_ENUM=${EBF_LOG_LEVEL_ENUM})
+  target_compile_definitions(
+    ${PROJECT_NAME}
+    PRIVATE EBF_LOG_LEVEL_ENUM=${EBF_LOG_LEVEL_ENUM})
 endif()
 if(ENABLE_EBF_CALL_WATCHDOG_DIRECTLY)
   target_compile_definitions(${PROJECT_NAME} PRIVATE EBF_CALL_WATCHDOG_DIRECTLY)
 endif()
 
 if(MSVC)
-    target_compile_options(${PROJECT_NAME} PRIVATE /W4)
+  target_compile_options(${PROJECT_NAME} PRIVATE /W4)
 else()
-    target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Wextra -Wpedantic)
+  target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 target_link_libraries(${PROJECT_NAME} ${EBF_LIBRARIES})
 

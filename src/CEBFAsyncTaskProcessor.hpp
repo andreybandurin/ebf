@@ -64,9 +64,9 @@ protected:
     std::unique_ptr<CEBFThreadFreeEventConsumer> mThreadFreeEventConsumer;
 
     // Tasks
+    mutable std::mutex mAsyncTaskMtx;
     std::list<std::shared_ptr<IEBFAsyncTask>> mPendingAsyncTask;
     std::list<std::shared_ptr<CEBFAsyncTaskThread>> mActiveAsyncTask;
-    mutable std::mutex mAsyncTaskMtx;
 };
 
 }  // namespace ebf

@@ -128,6 +128,8 @@ void CEBFEventProcessor::Tick() {
             (!event->Consumer() || event->Consumer() == consumer)) {
             {
                 CEBFUserCallbackGuard callbackGuard(mEBF);
+                (void)callbackGuard;
+
                 consumer->HandleEvent(*event);
             }
         }
@@ -277,15 +279,15 @@ shared_ptr<IEBFEvent> CEBFEventProcessor::getProcessingEvent(
     lock_guard<mutex> lockMtx(mEventMtx);
     (void)lockMtx;
 
-    if (!aConsumer) {
+    if (mEventQueue.empty()) {
+        assert(mState != EEPStateEventProcessing);
+        EBF_LOG_TRACE_NA("No more events to process");
+    } else if (!aConsumer) {
         EBF_LOG_DEBUG("Event %s processed, dequeue. Total events: %u",
                       mEventQueue.front()->LogType().c_str(),
                       mEventQueue.size() - 1);
         mEventQueue.pop();
         mState = EEPStateIdle;
-    } else if (mEventQueue.empty()) {
-        assert(mState != EEPStateEventProcessing);
-        EBF_LOG_TRACE_NA("No more events to process");
     } else {
         /* There is a consumer to process the event */
         /* Access to the head of the event queue is safe within the single main

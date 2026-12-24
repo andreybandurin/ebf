@@ -8,14 +8,7 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 
-set(EXM_APP_NAMES
-    async-task
-    event
-    log
-    pause-resume
-    run
-    timer
-)
+set(EXM_APP_NAMES async-task event log pause-resume run timer)
 
 list(APPEND EXM_INCLUDES ${CMAKE_CURRENT_SOURCE_DIR})
 include_directories(${EXM_INCLUDES} ${EBF_INCLUDES} ${DEFAULT_INLUDE_DIRS})
@@ -24,17 +17,21 @@ message(STATUS "Example includes: ${EXM_INCLUDES}")
 message(STATUS "Example libraries: ${EXM_LIBRARIES}")
 
 foreach(name ${EXM_APP_NAMES})
-    set(EXM_SOURCES ${name}.cpp)
-    add_executable(${name} ${EXM_SOURCES})
-    target_compile_definitions(${name} PRIVATE EXM_PROJECT_NAME="${name}")
-if(WIN32)
+
+  set(EXM_SOURCES ${name}.cpp)
+  add_executable(${name} ${EXM_SOURCES})
+  target_compile_definitions(${name} PRIVATE EXM_PROJECT_NAME="${name}")
+
+  if(WIN32)
     target_link_libraries(${name} ${EXM_LIBRARIES} winmm)
-else()
+  else()
     target_link_libraries(${name} ${EXM_LIBRARIES})
-endif()
-if(MSVC)
+  endif()
+
+  if(MSVC)
     target_compile_options(${name} PRIVATE /W4)
-else()
+  else()
     target_compile_options(${name} PRIVATE -Wall -Wextra -Wpedantic)
-endif()
+  endif()
+
 endforeach()
