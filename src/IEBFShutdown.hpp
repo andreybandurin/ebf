@@ -21,6 +21,7 @@
 
 #include <map>
 
+#include "IEBFPlatformDependent.hpp"
 #include "IEBFShutdownParticipant.hpp"
 
 namespace ebf {
@@ -60,6 +61,9 @@ public:
 
     virtual EEBFResult RegisterShutdownParticipant(
         IEBFShutdownParticipant* aParticipant) = 0;
+    virtual EEBFResult RegisterShutdownThread(NativeThreadHandle& aThread) = 0;
+    virtual void UnregisterShutdownThread(NativeThreadHandle aThread) = 0;
+    virtual bool IsCurrentThreadRegistered() const = 0;
     virtual EEBFResult Shutdown(uint32_t aPolicy) = 0;
 
     virtual EEBFShutdownState State() const = 0;
