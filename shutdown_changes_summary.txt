@@ -119,3 +119,10 @@ Build status
   after the preceding shutdown changes. The interface and wait-context edits
   in this section were made after that confirmation and have not yet been
   independently built in this session.
+
+
+8. Build confirmation update
+- The project owner reconfirmed successful builds on Ubuntu and Windows 11
+  after the latest shutdown interface and wait-context changes.
+- The GPL headers in the new CEBFUserCallback.hpp and CEBFUserCallback.cpp
+  files have also been aligned with the full project header template.
