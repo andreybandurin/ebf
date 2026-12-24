@@ -21,7 +21,7 @@
 #include "CEBFAsyncTaskProcessor.hpp"
 #include "CEBFAsyncTaskThread.hpp"
 #include "CEBFLogger.hpp"
-#include "CEBFUserCallback.hpp"
+#include "CEBFShutdownThreadRegistration.hpp"
 #include "CEBFWatchdog.hpp"
 #include "IEBFAsyncTask.hpp"
 #include "IEBFFrameworkInternal.hpp"
@@ -103,6 +103,13 @@ const std::string CEBFAsyncTaskThread::Name() const {
 }
 
 void CEBFAsyncTaskThread::exec() {
+    CEBFShutdownThreadRegistration threadRegistration(mEBF);
+
+    if (threadRegistration.Result() != EEBFResOk) {
+        mState = EATStateFailed;
+        EBF_LOG_ERROR_NA(
+            "Cannot register AsyncTask worker thread for shutdown tracking");
+    } else {
     for (;;) {
         std::shared_ptr<IEBFAsyncTask> task;
 
@@ -136,16 +143,18 @@ void CEBFAsyncTaskThread::exec() {
             if (task->Timeout() != EBF_NO_WATCHDOG) {
                 mEBF.Watch(task->Name(), task->Timeout());
             }
-            {
-                /* Exec() and GetResult() form one user-code execution scope. */
-                CEBFUserCallbackGuard callbackGuard(mEBF);
-                try {
-                    res = task->Exec(mEBF);
-                    resEvent = task->GetResult(res);
-                } catch (...) {
-                    res = EEBFResUnknown;
-                }
+            /*
+             * Exec() and GetResult() form one logical user-code scope.
+             * The counter is released even when user code throws.
+             */
+            mEBF.EnterUserCallback();
+            try {
+                res = task->Exec(mEBF);
+                resEvent = task->GetResult(res);
+            } catch (...) {
+                res = EEBFResUnknown;
             }
+            mEBF.LeaveUserCallback();
             if (mTask->Timeout() != EBF_NO_WATCHDOG) {
                 mEBF.CoolDown(task->Name());
             }
@@ -176,6 +185,7 @@ void CEBFAsyncTaskThread::exec() {
                               StrEATState[(int)mState]);
             }
         }
+    }
     }
 }
 
