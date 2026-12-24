@@ -126,3 +126,25 @@ Build status
   after the latest shutdown interface and wait-context changes.
 - The GPL headers in the new CEBFUserCallback.hpp and CEBFUserCallback.cpp
   files have also been aligned with the full project header template.
+
+
+Thread-source tracking update
+-----------------------------
+
+- Removed CEBFUserCallbackGuard and its thread-local callbackStack.
+- Added a mutex-protected native thread-handle registry to CEBFShutdown.
+- CEBFramework::Run() registers its calling thread for the complete Run()
+  invocation and unregisters it automatically on every exit path.
+- CEBFAsyncTaskThread::exec() registers its worker thread for the complete
+  worker-loop lifetime and unregisters it automatically when the loop exits.
+- Shutdown() checks the registry: calls from Run/AsyncTask worker threads
+  return EEBFResPending; calls from other threads wait for coordinator
+  completion.
+- Active user-callback counting remains separate. HandleEvent() and the
+  combined AsyncTask Exec()/GetResult() scope still increment/decrement the
+  counter, and the coordinator still waits for the counter to reach zero.
+- Windows thread handles are duplicated when registered and closed when
+  unregistered. POSIX pthread_t values require no explicit release.
+- The framework member destruction order keeps CServiceProcessor and its
+  shutdown registry alive until AsyncTask worker threads have been joined.
+- Build and runtime verification have not yet been performed after this update.
