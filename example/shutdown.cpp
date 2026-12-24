@@ -16,8 +16,10 @@
  * along with this program.  If not, see <https://gnu.org>.
  ******************************************************************************/
 
+#include <condition_variable>
 #include <iostream>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <thread>
 
@@ -48,6 +50,35 @@ using namespace std;
  */
 
 EBF_DECLARE_EVENT(CShutdownRequestEvent, IShutdownRequestConsumer)
+EBF_DECLARE_EVENT(CRunReadyEvent, IRunReadyEventConsumer)
+
+// Signals main() when Run() has entered event processing. This avoids racing
+// the main-thread Exit()/Shutdown() scenario against the Run() thread startup.
+class CRunReadyConsumer : public IRunReadyEventConsumer {
+public:
+    CRunReadyConsumer(IEBFramework& aEBF, mutex& aMtx,
+                      condition_variable& aCnd, bool& aReady)
+        : mEBF(aEBF), mMtx(aMtx), mCnd(aCnd), mReady(aReady) {
+        mEBF.SubscribeConsumer(this);
+    }
+
+    ~CRunReadyConsumer() override {
+        mEBF.UnsubscribeConsumer(this);
+    }
+
+    void HandleEvent(const CRunReadyEvent&) override {
+        lock_guard<mutex> lock(mMtx);
+        (void)lock;
+        mReady = true;
+        mCnd.notify_one();
+    }
+
+private:
+    IEBFramework& mEBF;
+    mutex& mMtx;
+    condition_variable& mCnd;
+    bool& mReady;
+};
 
 // A consumer used by the first two scenarios. Exit() is always requested from
 // the event-processing thread. In the first scenario Shutdown() is requested
@@ -258,12 +289,25 @@ static void runMainScenario() {
     } else {
         ebf->Logger().AddLogChannel(EEBFLogChannelConsole);
 
+        mutex readyMtx;
+        condition_variable readyCnd;
+        bool runReady = false;
+        CRunReadyConsumer readyConsumer(*ebf, readyMtx, readyCnd, runReady);
+
         thread runThread([&ebf]() {
             LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Run thread: entering Run()");
             const EEBFResult runResult = ebf->Run();
             LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Run thread: Run() returned %s",
                         StrEEBFResult[static_cast<int>(runResult)]);
         });
+
+        // Wait until Run() has actually dispatched an event before requesting
+        // Exit(), so the scenario does not depend on thread scheduling.
+        ebf->SendEvent(CRunReadyEvent());
+        {
+            unique_lock<mutex> lock(readyMtx);
+            readyCnd.wait(lock, [&runReady]() { return runReady; });
+        }
 
         LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "main: request Exit()");
         const EEBFResult exitResult = ebf->Exit();
@@ -316,12 +360,13 @@ int main(int argc, char* argv[]) {
         runDirectShutdownScenario();
     }
 
+    int ret = 0;
     if (scenario != "all" && scenario != "consumer" && scenario != "run" &&
         scenario != "async" && scenario != "main" && scenario != "direct") {
         cerr << "Unknown scenario: " << scenario << endl;
         cerr << "Usage: shutdown [all|consumer|run|async|main|direct]" << endl;
-        return 1;
+        ret = 1;
     }
 
-    return 0;
+    return ret;
 }
