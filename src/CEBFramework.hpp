@@ -83,6 +83,9 @@ public:
     EEBFResult InitServiceProcessor() override;
     EEBFResult RegisterShutdownParticipant(
         IEBFShutdownParticipant* aParticipant) override;
+    EEBFResult RegisterShutdownThread(NativeThreadHandle& aThread) override;
+    void UnregisterShutdownThread(NativeThreadHandle aThread) override;
+    bool IsCurrentThreadRegistered() const override;
     bool HasShutdownParticipants() const override;
     EEBFResult Shutdown(uint32_t aPolicy) override;
     EEBFShutdownState ShutdownState() const override;
@@ -150,8 +153,9 @@ protected:
     std::shared_ptr<CEBFEventProcessor> mEventProcessor;
     std::shared_ptr<CEBFTimerMgr> mTimerMgr;
     std::shared_ptr<CEBFWatchdog> mWatchdog;
-    std::shared_ptr<CEBFAsyncTaskProcessor> mAsyncTaskProcessor;
+    /* Destroy worker threads before the service processor's shutdown registry. */
     std::shared_ptr<CServiceProcessor> mServiceProcessor;
+    std::shared_ptr<CEBFAsyncTaskProcessor> mAsyncTaskProcessor;
 
     EEBFLogSeverity mDefaultSeverity;
 
