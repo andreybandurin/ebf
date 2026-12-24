@@ -21,7 +21,6 @@
 #include <thread>
 
 #include "CEBFShutdown.hpp"
-#include "CEBFUserCallback.hpp"
 #include "IEBFFrameworkInternal.hpp"
 
 namespace ebf {
@@ -106,6 +105,66 @@ EEBFResult CEBFShutdown::RegisterShutdownParticipant(
     return ret;
 }
 
+/*
+ * Register the calling thread for the entire lifetime of Run() or an
+ * AsyncTask worker. On Windows the stored handle is an owned duplicate;
+ * on POSIX pthread_t is a value and does not require closing.
+ */
+EEBFResult CEBFShutdown::RegisterShutdownThread(NativeThreadHandle& aThread) {
+    EEBFResult ret = EEBFResOk;
+
+    aThread = getCurrentNativeThreadHandle();
+    if (!isValidNativeThreadHandle(aThread)) {
+        ret = EEBFResIOError;
+    } else {
+        try {
+            lock_guard<mutex> lock(mThreadRegistryMtx);
+            (void)lock;
+            mThreadRegistry.push_back(aThread);
+        } catch (...) {
+            closeNativeThreadHandle(aThread);
+            ret = EEBFResNoMemory;
+        }
+    }
+
+    return ret;
+}
+
+void CEBFShutdown::UnregisterShutdownThread(NativeThreadHandle aThread) {
+    lock_guard<mutex> lock(mThreadRegistryMtx);
+    (void)lock;
+
+    vector<NativeThreadHandle>::iterator it =
+        find_if(mThreadRegistry.begin(), mThreadRegistry.end(),
+                [aThread](NativeThreadHandle aRegisteredThread) {
+                    return sameNativeThread(aRegisteredThread, aThread);
+                });
+
+    if (it != mThreadRegistry.end()) {
+        closeNativeThreadHandle(*it);
+        mThreadRegistry.erase(it);
+    }
+}
+
+bool CEBFShutdown::IsCurrentThreadRegistered() const {
+    bool ret = false;
+    NativeThreadHandle currentThread = getCurrentNativeThreadHandle();
+
+    if (isValidNativeThreadHandle(currentThread)) {
+        lock_guard<mutex> lock(mThreadRegistryMtx);
+        (void)lock;
+
+        ret = find_if(mThreadRegistry.begin(), mThreadRegistry.end(),
+                      [currentThread](NativeThreadHandle aRegisteredThread) {
+                          return sameNativeThread(aRegisteredThread,
+                                                  currentThread);
+                      }) != mThreadRegistry.end();
+    }
+
+    closeNativeThreadHandle(currentThread);
+    return ret;
+}
+
 EEBFResult CEBFShutdown::Shutdown(uint32_t aPolicy) {
     EEBFResult ret = validatePolicy(aPolicy);
     bool policyChanged = false;
@@ -156,7 +215,7 @@ EEBFResult CEBFShutdown::Shutdown(uint32_t aPolicy) {
         }
     }
 
-    if (ret == EEBFResOk && CEBFUserCallbackGuard::IsActive(mEBF)) {
+    if (ret == EEBFResOk && mEBF.IsCurrentThreadRegistered()) {
         ret = EEBFResPending;
     } else if (ret == EEBFResOk) {
         unique_lock<mutex> lock(mCoordinatorMtx);
