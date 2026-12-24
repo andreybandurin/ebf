@@ -53,6 +53,9 @@ public:
 
     EEBFResult RegisterShutdownParticipant(
         IEBFShutdownParticipant* aParticipant) override;
+    EEBFResult RegisterShutdownThread(NativeThreadHandle& aThread) override;
+    void UnregisterShutdownThread(NativeThreadHandle aThread) override;
+    bool IsCurrentThreadRegistered() const override;
     EEBFResult Shutdown(uint32_t aPolicy) override;
 
     EEBFShutdownState State() const override;
@@ -102,6 +105,10 @@ private:
     mutable std::mutex mRegistryMtx;
     TParticipantMap mParticipants;
     std::vector<IEBFShutdownParticipant*> mParticipantOrder;
+
+    /* Owned native handles identify Run and AsyncTask worker threads. */
+    mutable std::mutex mThreadRegistryMtx;
+    std::vector<NativeThreadHandle> mThreadRegistry;
 
     /* One lazy worker owns execution of all shutdown phases. */
     IEBFFrameworkInternal& mEBF;
