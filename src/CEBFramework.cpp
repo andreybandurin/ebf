@@ -25,6 +25,7 @@
 #include "CEBFServiceEvent.hpp"
 #include "CEBFTimerMgr.hpp"
 #include "CEBFWatchdog.hpp"
+#include "CEBFShutdownThreadRegistration.hpp"
 #include "CEBFramework.hpp"
 #include "IEBFAsyncTask.hpp"
 #include "TEBFAsyncTaskEvent.hpp"
@@ -239,11 +240,14 @@ EEBFResult CEBFramework::Run() {
 }
 
 EEBFResult CEBFramework::Run(uint32_t aMainloopTimeoutMs) {
+    CEBFShutdownThreadRegistration threadRegistration(*this);
     auto startTime = steady_clock::now();
-    EEBFResult ret = EEBFResOk;
+    EEBFResult ret = threadRegistration.Result();
     bool exit = false;
 
-    if (ShutdownState() == EEBFShutdownStateCompleted) {
+    if (ret != EEBFResOk) {
+        EBF_LOG_ERROR_NA("Cannot register Run() thread for shutdown tracking");
+    } else if (ShutdownState() == EEBFShutdownStateCompleted) {
         EBF_LOG_ERROR_NA("Run() cannot be called after shutdown completed");
         ret = EEBFResInvalidState;
     } else if (EFWStateNotInitialized == mState || EFWStateIniting == mState) {
@@ -680,6 +684,24 @@ EEBFResult CEBFramework::RegisterShutdownParticipant(
     return mServiceProcessor
                ? mServiceProcessor->RegisterShutdownParticipant(aParticipant)
                : EEBFResInvalidState;
+}
+
+EEBFResult CEBFramework::RegisterShutdownThread(NativeThreadHandle& aThread) {
+    return mServiceProcessor
+               ? mServiceProcessor->RegisterShutdownThread(aThread)
+               : EEBFResInvalidState;
+}
+
+void CEBFramework::UnregisterShutdownThread(NativeThreadHandle aThread) {
+    if (mServiceProcessor) {
+        mServiceProcessor->UnregisterShutdownThread(aThread);
+    } else {
+        closeNativeThreadHandle(aThread);
+    }
+}
+
+bool CEBFramework::IsCurrentThreadRegistered() const {
+    return mServiceProcessor && mServiceProcessor->IsCurrentThreadRegistered();
 }
 
 bool CEBFramework::HasShutdownParticipants() const {
