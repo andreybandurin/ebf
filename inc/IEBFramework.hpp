@@ -70,6 +70,9 @@ public:
     virtual EEBFResult Abort() = 0;
     virtual EEBFResult Exit() = 0;
 
+    /* Coordinated shutdown; see the result semantics in the API documentation. */
+    virtual EEBFResult Shutdown(uint32_t aPolicy = EBF_SF_NONE) = 0;
+
     /*
      * Logger
      */
