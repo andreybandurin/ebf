@@ -41,7 +41,6 @@ namespace ebf {
 #define EBF_SF_NONE 0u
 
 #define EBF_SF_CANCEL_PENDING_ASYNC_TASK (1u << 0)
-#define EBF_SF_CANCEL_PENDING_RUN (1u << 1)
 #define EBF_SF_CANCEL_RUNNING_ASYNC_TASK (1u << 2)
 #define EBF_SF_CANCEL_RUN_THREAD (1u << 3)
 #define EBF_SF_STOP_CANCELLED_ASYNC_TASK (1u << 4)
@@ -53,8 +52,7 @@ namespace ebf {
 
 /* Aggregate policy levels. Use bitwise OR; policy masks are not ordinal values.
  */
-#define EBF_SF_CANCEL_PENDING \
-    (EBF_SF_CANCEL_PENDING_ASYNC_TASK | EBF_SF_CANCEL_PENDING_RUN)
+#define EBF_SF_CANCEL_PENDING EBF_SF_CANCEL_PENDING_ASYNC_TASK
 #define EBF_SF_CANCEL_RUNNING                                   \
     (EBF_SF_CANCEL_PENDING | EBF_SF_CANCEL_RUNNING_ASYNC_TASK | \
      EBF_SF_CANCEL_RUN_THREAD)

@@ -32,8 +32,8 @@ static const unsigned int SHUTDOWN_RETRY_COUNT = 3;
 static const unsigned int SHUTDOWN_RETRY_DELAY_MS = 100;
 
 static const uint32_t SHUTDOWN_KNOWN_FLAGS =
-    EBF_SF_CANCEL_PENDING_ASYNC_TASK | EBF_SF_CANCEL_PENDING_RUN |
-    EBF_SF_CANCEL_RUNNING_ASYNC_TASK | EBF_SF_CANCEL_RUN_THREAD |
+    EBF_SF_CANCEL_PENDING_ASYNC_TASK | EBF_SF_CANCEL_RUNNING_ASYNC_TASK |
+    EBF_SF_CANCEL_RUN_THREAD |
     EBF_SF_STOP_CANCELLED_ASYNC_TASK | EBF_SF_STOP_CANCELLED_RUN |
     EBF_SF_DETACH_CANCELLED_ASYNC_TASK | EBF_SF_DETACH_CANCELLED_RUN |
     EBF_SF_KILL_CANCELLED_ASYNC_TASK | EBF_SF_KILL_CANCELLED_RUN;
@@ -365,8 +365,7 @@ bool CEBFShutdown::isPolicyEscalationAllowed(uint32_t aCurrentPolicy,
                                              uint32_t aNewPolicy) const {
     bool ret = true;
 
-    const uint32_t pendingMask =
-        EBF_SF_CANCEL_PENDING_ASYNC_TASK | EBF_SF_CANCEL_PENDING_RUN;
+    const uint32_t pendingMask = EBF_SF_CANCEL_PENDING_ASYNC_TASK;
     const uint32_t runningMask =
         EBF_SF_CANCEL_RUNNING_ASYNC_TASK | EBF_SF_CANCEL_RUN_THREAD;
 

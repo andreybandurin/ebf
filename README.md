@@ -18,6 +18,7 @@ use fully qualified names such as `ebf::IEBFramework`, or add
 - Broadcast events and events addressed to a specific consumer.
 - Custom events with optional typed payloads.
 - A controllable event loop with run, pause, resume, abort, and exit operations.
+- Coordinated shutdown of framework-managed components with configurable policies.
 - Named timers with finite or infinite repetition.
 - Timer-expired notifications and public timer-started event types.
 - Severity-based logging with configurable output channels.
@@ -227,13 +228,19 @@ milliseconds.
 | Mode | Argument | Behavior |
 |---|---|---|
 | Process all queued events, then return | `EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN` (`0`) | Processes events from the queue until it becomes empty, then returns. |
-| Process one event, then return | `EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN` (`1`) | Processes one event and returns. |
+| Process one event, then return | `EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN` (`1`) | Processes one complete event, including delivery to all eligible consumers, then returns. |
 | Run without an overall timeout | `EBF_MAINLOOP_TIMEOUT_INFINITE` (`UINT32_MAX`) | Waits for and processes events continuously until the loop is stopped. |
 | Run for a specified duration | Any other timeout value | Runs for the specified number of milliseconds, processing events while the time budget remains. |
 
 `Run()` with no argument uses the default timeout configured when the
 framework is created. The no-argument factory configures
 `EBF_MAINLOOP_TIMEOUT_INFINITE`, so `Run()` runs continuously until stopped.
+
+For a finite timeout, `Run()` waits for events while time remains. It processes
+as many complete events as fit within the specified duration and returns when
+the timeout expires. Waiting for an event does not end the run early. Events
+that remain queued when `Run()` returns are not processed by that invocation;
+a later call to `Run()` can process them if the framework has not been closed.
 
 The values `0` and `1` are mode selectors, not millisecond durations. To
 request a finite run duration, pass the desired millisecond value other than
@@ -244,20 +251,63 @@ the three reserved constants.
 These methods intentionally have different shutdown semantics:
 
 - `Exit()` appends an internal exit service event to the end of the event
-  queue. The event processor continues handling events already ahead of that
-  service event. When it reaches the exit event, it processes the request and
-  leaves the main loop. Use `Exit()` when queued events should be allowed to
-  complete before shutdown.
-- `Abort()` does not enqueue an exit event. It allows the event currently
-  being processed to finish, then exits the main loop without processing the
-  remaining queued events. Use `Abort()` when the pending queue should not be
-  drained.
+  queue. Events already ahead of that service event are processed first. When
+  the event processor reaches the exit event, it processes the request and
+  leaves the main loop. Events enqueued after the exit service event are not
+  processed by that run.
+- `Abort()` closes the main loop immediately without adding an exit event.
+  No further queued events are processed. If `Abort()` is called from inside
+  a consumer callback, that callback is already in progress and is allowed to
+  return; the event loop does not start processing another event.
 
 Both operations are subject to the framework's current-state rules and can
 return `EEBFResInvalidState` when the requested transition is not valid.
 
 `Pause()` changes the framework to the paused state. `Resume()` changes it
 back to the idle state; call `Run()` again to continue processing.
+
+#### Coordinated shutdown
+
+```cpp
+
+using namespace ebf;
+EEBFResult Shutdown(uint32_t aPolicy = EBF_SF_NONE);
+```
+
+`Shutdown()` starts the coordinated shutdown of framework-managed components.
+It runs the shutdown sequence on a dedicated coordinator thread and waits for
+active user callbacks to leave before invoking component shutdown operations.
+The sequence has four phases: prepare components, start their shutdown,
+wait for asynchronous completion, and finalize them. Completion means that
+managed shutdown has finished; it does not destroy the `IEBFramework` object.
+The application must still release the framework object when it is no longer
+needed.
+
+The call's return behavior depends on the calling thread:
+
+- A call from the thread executing `Run()` or from an AsyncTask worker returns
+  `EEBFResPending` without waiting. This avoids waiting from a thread whose
+  completion may itself be required by the coordinator.
+- A call from another thread waits until coordinated shutdown completes and
+  returns its final result.
+- A call made after shutdown has already completed returns the stored final
+  result.
+
+A shutdown policy is a bit mask composed from the `EBF_SF_*` flags described
+under [Common types and constants](#common-types-and-constants). The policy
+requests how pending and running work should be handled. `EBF_SF_NONE` requests
+a graceful shutdown without cancellation or forced thread handling.
+
+Once shutdown has started, a subsequent call may keep the same policy or
+escalate it to a stricter policy; weakening the active policy is rejected with
+`EEBFResInvalidArgument`. Conflicting terminal actions for the same thread
+category, or a terminal action without the corresponding cancellation flag,
+are also invalid.
+
+`Shutdown()` does not drain the event queue and does not call `Run()` or
+`Tick()` on the application's behalf. Event delivery remains governed by the
+main-loop mode and by `Exit()` / `Abort()`. In particular, events left queued
+when the main loop has ended are not dispatched by the shutdown coordinator.
 
 #### Event consumer management
 
@@ -885,12 +935,61 @@ result codes.
 | `EEBFLogChannelMax` | Sentinel |
 | `EEEBFLogChannelCustomOffset` | Starting offset for custom channel values (`0x100`). |
 
+### Shutdown policy flags
+
+The individual shutdown flags are bit masks and can be combined with bitwise
+OR. They express the requested handling of pending work and worker threads.
+
+| Flag | Meaning |
+|---|---|
+| `EBF_SF_NONE` | Graceful shutdown; do not request cancellation or forced thread handling. |
+| `EBF_SF_CANCEL_PENDING_ASYNC_TASK` | Cancel AsyncTasks that have not started. |
+| `EBF_SF_CANCEL_RUNNING_ASYNC_TASK` | Request cancellation of running AsyncTask worker threads. |
+| `EBF_SF_CANCEL_RUN_THREAD` | Request cancellation of the thread executing `Run()`. |
+| `EBF_SF_STOP_CANCELLED_ASYNC_TASK` | After requesting cancellation, stop waiting for the affected AsyncTask worker thread. |
+| `EBF_SF_STOP_CANCELLED_RUN` | After requesting cancellation, stop waiting for the `Run()` thread. |
+| `EBF_SF_DETACH_CANCELLED_ASYNC_TASK` | Detach the affected AsyncTask worker thread rather than waiting for it to be joined. |
+| `EBF_SF_DETACH_CANCELLED_RUN` | Detach the affected `Run()` thread rather than waiting for it to be joined. |
+| `EBF_SF_KILL_CANCELLED_ASYNC_TASK` | Request forced termination of the affected AsyncTask worker thread. This is platform-dependent and may have process-wide consequences. |
+| `EBF_SF_KILL_CANCELLED_RUN` | Request forced termination of the `Run()` thread. This is platform-dependent and may have process-wide consequences. |
+
+For each thread category (AsyncTask worker and `Run()`), `STOP`, `DETACH`,
+and `KILL` are mutually exclusive terminal handling modes. A terminal mode
+requires the corresponding `EBF_SF_CANCEL_RUNNING_ASYNC_TASK` or
+`EBF_SF_CANCEL_RUN_THREAD` flag.
+Forced termination is inherently unsafe: on some platforms it can terminate
+the entire process, and on others it can bypass normal C++ cleanup. Detaching
+also means the framework no longer joins that thread; the application must
+ensure that code still running in the detached thread cannot access destroyed
+objects.
+
+### Aggregate shutdown policies
+
+These convenience macros combine individual flags. They are bit masks, not
+ordinal severity values.
+
+| Policy | Combined behavior |
+|---|---|
+| `EBF_SF_NONE` | Graceful shutdown. |
+| `EBF_SF_CANCEL_PENDING` | Cancel pending AsyncTasks. |
+| `EBF_SF_CANCEL_RUNNING` | Cancel pending AsyncTasks, request cancellation of running AsyncTasks, and request cancellation of the `Run()` thread. |
+| `EBF_SF_STOP_CANCELLED` | `EBF_SF_CANCEL_RUNNING` plus stop waiting for cancelled AsyncTask and `Run()` threads. |
+| `EBF_SF_DETACH_CANCELLED` | `EBF_SF_CANCEL_RUNNING` plus detach cancelled AsyncTask and `Run()` threads. |
+| `EBF_SF_KILL_CANCELLED` | `EBF_SF_CANCEL_RUNNING` plus forced termination requests for cancelled AsyncTask and `Run()` threads. |
+
+A policy may be escalated after shutdown starts, but not weakened. For
+example, adding cancellation or moving from `STOP` to `DETACH` / `KILL` is an
+escalation. Removing an active flag or selecting a less strict terminal mode
+is rejected. The `EBF_SF_CANCEL_PENDING` aggregate applies only to pending
+AsyncTasks; queued events are governed by `Run()`, `Exit()`, and `Abort()`, not
+by a shutdown policy flag.
+
 ### Constants
 
 | Constant | Value / meaning |
 |---|---|
 | `EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN` | `0`; process queued events until the queue is empty, then return. |
-| `EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN` | `1`; process one event-processing step, then return. |
+| `EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN` | `1`; process one complete event for all eligible consumers, then return. |
 | `EBF_MAINLOOP_TIMEOUT_INFINITE` | `UINT32_MAX`; no fixed overall event-loop timeout. |
 | `EBF_TIMER_REPEAT_INFINITY` | `-1`; infinite timer repetition. |
 | `EBF_NO_WATCHDOG` | `0`; disables the main-loop watchdog. |
