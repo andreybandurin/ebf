@@ -21,10 +21,10 @@
 #include "CEBFAsyncTaskProcessor.hpp"
 #include "CEBFAsyncTaskThread.hpp"
 #include "CEBFLogger.hpp"
-#include "CEBFShutdownThreadRegistration.hpp"
+#include "CEBFShutdownThreadRegistrator.hpp"
 #include "CEBFWatchdog.hpp"
 #include "IEBFAsyncTask.hpp"
-#include "IEBFFrameworkInternal.hpp"
+#include "IEBFrameworkInternal.hpp"
 #include "TEBFAsyncTaskEvent.hpp"
 
 namespace ebf {
@@ -35,7 +35,7 @@ const char* CEBFAsyncTaskThread::StrEATState[] = {
     "EATStateEmpty", "EATStateRunning", "EATStateActive", "EATStateFailed",
     "EATStateMax"};
 
-CEBFAsyncTaskThread::CEBFAsyncTaskThread(IEBFFrameworkInternal& aEBF)
+CEBFAsyncTaskThread::CEBFAsyncTaskThread(IEBFrameworkInternal& aEBF)
     : mEBF(aEBF), mState(EATStateEmpty), mExit(false) {
     static_assert(
         sizeof(StrEATState) / sizeof(StrEATState[0]) == EATStateMax + 1,
@@ -103,7 +103,7 @@ const std::string CEBFAsyncTaskThread::Name() const {
 }
 
 void CEBFAsyncTaskThread::exec() {
-    CEBFShutdownThreadRegistration threadRegistration(mEBF);
+    CEBFShutdownThreadRegistrator threadRegistration(mEBF);
 
     if (threadRegistration.Result() != EEBFResOk) {
         mState = EATStateFailed;

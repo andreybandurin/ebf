@@ -23,7 +23,7 @@
 #include "CEBFLogger.hpp"
 #include "IEBFEvent.hpp"
 #include "IEBFTimerEvent.hpp"
-#include "IEBFramework.hpp"
+#include "IEBFrameworkInternal.hpp"
 
 namespace ebf {
 
@@ -58,7 +58,30 @@ const char* CEBFEventProcessor::StrEEPState[] = {
     "EEPStateNotInitialized", "EEPStateIdle", "EEPStateEventProcessing",
     "EEPStateMax"};
 
-CEBFEventProcessor::CEBFEventProcessor(IEBFFrameworkInternal& aParent)
+IEBFEventProcessor* IEBFEventProcessor::Create(IEBFrameworkInternal& aEBF) {
+    IEBFEventProcessor* ret = new CEBFEventProcessor(aEBF);
+
+    try {
+        if (ret) {
+            auto res = ret->init();
+
+            if (res != EEBFResOk) {
+                delete ret;
+                ret = nullptr;
+            } else {
+                LOG_DEBUG_NA(aEBF, EBF_COMPONENT_NAME,
+                             "Event Processor created successfully");
+            }
+        }
+    } catch (...) {
+        delete ret;
+        ret = nullptr;
+    }
+
+    return ret;
+}
+
+CEBFEventProcessor::CEBFEventProcessor(IEBFrameworkInternal& aParent)
     : IEBFEventProcessor(aParent)
     , mState(EEPStateNotInitialized)
     , mConsumerIt(mConsumerList.cend()) {
@@ -70,21 +93,6 @@ CEBFEventProcessor::CEBFEventProcessor(IEBFFrameworkInternal& aParent)
 
 CEBFEventProcessor::~CEBFEventProcessor() {
     EBF_TRACE_FUNC();
-}
-
-EEBFResult CEBFEventProcessor::Init() {
-    EEBFResult ret = EEBFResOk;
-
-    if (EEPStateNotInitialized == mState) {
-        /* Complete consumers subscribing (if any) */
-        mState = EEPStateIdle;
-        EBF_LOG_DEBUG_NA("Initied");
-    } else {
-        ret = EEBFResInvalidState;
-        EBF_LOG_ERROR("Wrong state: %s!", StrEEPState[(int)mState]);
-    }
-
-    return ret;
 }
 
 void CEBFEventProcessor::Tick() {
@@ -117,12 +125,6 @@ void CEBFEventProcessor::Tick() {
          * one if no more consumers */
         event = getProcessingEvent(consumer);
 
-        /* Process event */
-        if (event && consumer) {
-            EBF_LOG_TRACE("Processing of event %s by consumer %s",
-                          event->LogType().c_str(),
-                          consumer->LogType().c_str());
-        }
         if (consumer && event &&
             (!event->Consumer() || event->Consumer() == consumer)) {
             /*
@@ -130,6 +132,11 @@ void CEBFEventProcessor::Tick() {
              * identification. The coordinator waits for this call to finish.
              */
             mEBF.EnterUserCallback();
+
+            EBF_LOG_TRACE("Processing of event %s by consumer %s",
+                          event->LogType().c_str(),
+                          consumer->LogType().c_str());
+
             try {
                 consumer->HandleEvent(*event);
             } catch (...) {
@@ -225,6 +232,21 @@ EEBFResult CEBFEventProcessor::UnsubscribeConsumer(
 
 void CEBFEventProcessor::SendEvent(const IEBFEvent& aEvent) {
     sendEvent(aEvent.Clone());
+}
+
+EEBFResult CEBFEventProcessor::init() {
+    EEBFResult ret = EEBFResOk;
+
+    if (EEPStateNotInitialized == mState) {
+        /* Complete consumers subscribing (if any) */
+        mState = EEPStateIdle;
+        EBF_LOG_DEBUG_NA("Initied");
+    } else {
+        ret = EEBFResInvalidState;
+        EBF_LOG_ERROR("Wrong state: %s!", StrEEPState[(int)mState]);
+    }
+
+    return ret;
 }
 
 void CEBFEventProcessor::sendEvent(shared_ptr<IEBFEvent> aEvent) {

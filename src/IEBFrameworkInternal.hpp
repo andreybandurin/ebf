@@ -1,5 +1,5 @@
 /*****************************************************************************
- * IEBFFrameworkInternal.hpp - Internal EBF framework interface
+ * IEBFrameworkInternal.hpp - Internal EBF framework interface
  * Copyright (C) 2026 Andrey Bandurin <Andrey.Bandurin@gmail.com>
  *
  * This program is free software: you can redistribute it and/or modify
@@ -8,13 +8,15 @@
  * (at your option) any later version.
  *****************************************************************************/
 
-#ifndef IEBFFRAMEWORKINTERNAL_HPP_
-#define IEBFFRAMEWORKINTERNAL_HPP_
+#ifndef IEBFRAMEWORKINTERNAL_H
+#define IEBFRAMEWORKINTERNAL_H
 
 #include <chrono>
 #include <memory>
 #include <string>
 
+#include "CEBFServiceEvent.hpp"
+#include "EBFGeneral.hpp"
 #include "IEBFPlatformDependent.hpp"
 #include "IEBFramework.hpp"
 
@@ -26,19 +28,19 @@ class IEBFShutdownParticipant;
 
 /*
  * Internal extension of the public framework API.
- *
- * Concrete processors receive this interface instead of depending on
- * CEBFramework. The methods below are framework-side forwarding points:
- * CEBFramework implements them by delegating to its owned components.
  */
-class IEBFFrameworkInternal : public IEBFramework {
+class IEBFrameworkInternal : public IEBFramework {
 protected:
-    IEBFFrameworkInternal(uint32_t aDefaultMainloopTimeoutMs,
-                          uint32_t aDefaultWatchdogTimeoutMs)
+    IEBFrameworkInternal(uint32_t aDefaultMainloopTimeoutMs,
+                         uint32_t aDefaultWatchdogTimeoutMs)
         : IEBFramework(aDefaultMainloopTimeoutMs, aDefaultWatchdogTimeoutMs) {}
 
 public:
-    virtual ~IEBFFrameworkInternal() = default;
+    virtual ~IEBFrameworkInternal() = default;
+
+    /* Extension of IEBFramework::SendEvent() */
+    using IEBFramework::SendEvent;
+    virtual void SendEvent(EEBFServiceEvent aCommand) = 0;
 
     /* User callback lifetime tracking shared by event and async-task workers.
      */
@@ -46,36 +48,23 @@ public:
     virtual void LeaveUserCallback() = 0;
     virtual void WaitForUserCallbacks() = 0;
 
-    /* Event processor forwarding points. */
-    virtual void Tick() = 0;
-    virtual bool IsEventProcessingInProgress() const = 0;
-    virtual bool IsEventQueueEmpty() const = 0;
-
-    /* Async task processor forwarding point. */
-    using IEBFramework::ExecAsyncTask;
-    virtual EEBFResult ExecAsyncTask(
-        const std::shared_ptr<IEBFAsyncTask>& aTask) = 0;
-
     /* Watchdog forwarding points. */
     virtual EEBFResult Watch(const std::string& aName, uint32_t aTimeoutMs) = 0;
     virtual EEBFResult CoolDown(NativeThreadHandle aThread) = 0;
     virtual EEBFResult CoolDown(const std::string& aName) = 0;
     virtual void NotifyWatchdogTimerExpired(const std::string& aName) = 0;
-    virtual void NotifyWatchdogDone(const std::string& aName) = 0;
 
-    /* Service processor and shutdown forwarding points. */
-    virtual EEBFResult InitServiceProcessor() = 0;
+    /* Shutdown participants interface */
     virtual EEBFResult RegisterShutdownParticipant(
         IEBFShutdownParticipant* aParticipant) = 0;
+    virtual bool HasShutdownParticipants() const = 0;
+
+    /* Client callback-involving threads notifications */
     virtual EEBFResult RegisterShutdownThread(NativeThreadHandle& aThread) = 0;
     virtual void UnregisterShutdownThread(NativeThreadHandle aThread) = 0;
     virtual bool IsCurrentThreadRegistered() const = 0;
-    virtual bool HasShutdownParticipants() const = 0;
-    virtual EEBFResult Shutdown(uint32_t aPolicy) = 0;
-    virtual EEBFShutdownState ShutdownState() const = 0;
-    virtual uint32_t ShutdownPolicy() const = 0;
 
-    /* Timer manager notifications. */
+    /* Timer manager notifications */
     virtual void NotifyTimerStarted(
         const std::string& aName,
         const std::chrono::steady_clock::time_point& aEndTime) = 0;
@@ -83,7 +72,7 @@ public:
         const std::string& aName,
         const std::chrono::steady_clock::time_point& aEndTime) = 0;
 
-    /* Async task notifications. */
+    /* Async task notifications */
     virtual void NotifyAsyncTaskPending(const std::string& aName,
                                         EEBFResult aResult) = 0;
     virtual void NotifyAsyncTaskStarted(const std::string& aName,
@@ -91,10 +80,12 @@ public:
     virtual void NotifyAsyncTaskCompleted(
         const std::string& aName,
         const IEBFAsyncTaskEvent& aCompletedEvent) = 0;
+
+    /* Async task work threads activity notifications */
     virtual void NotifyThreadRun() = 0;
     virtual void NotifyThreadFree() = 0;
 };
 
 }  // namespace ebf
 
-#endif /* IEBFFRAMEWORKINTERNAL_HPP_ */
+#endif /* IEBFRAMEWORKINTERNAL_H */

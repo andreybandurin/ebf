@@ -19,16 +19,18 @@
 #include <chrono>
 #include <iostream>
 
-#include "CEBFAsyncTaskProcessor.hpp"
-#include "CEBFEventProcessor.hpp"
 #include "CEBFLogger.hpp"
-#include "CEBFServiceEvent.hpp"
-#include "CEBFShutdownThreadRegistration.hpp"
-#include "CEBFTimerMgr.hpp"
-#include "CEBFWatchdog.hpp"
+#include "CEBFShutdownThreadRegistrator.hpp"
 #include "CEBFramework.hpp"
 #include "IEBFAsyncTask.hpp"
+#include "IEBFAsyncTaskProcessor.hpp"
+#include "IEBFEventProcessor.hpp"
+#include "IEBFServiceProcessor.hpp"
+#include "IEBFTimerMgr.hpp"
+#include "IEBFWatchdog.hpp"
 #include "TEBFAsyncTaskEvent.hpp"
+#include "TEBFTimerEvent.hpp"
+#include "IEBFShutdownParticipant.hpp"
 
 namespace ebf {
 
@@ -103,8 +105,7 @@ IEBFramework* IEBFramework::Create(uint32_t aDefaultMainloopTimeoutMs,
 CEBFramework::CEBFramework(uint32_t aDefaultMainloopTimeoutMs,
                            uint32_t aDefaultWatchdogTimeoutMs,
                            EEBFLogSeverity aDefaultSeverity)
-    : IEBFFrameworkInternal(aDefaultMainloopTimeoutMs,
-                            aDefaultWatchdogTimeoutMs)
+    : IEBFrameworkInternal(aDefaultMainloopTimeoutMs, aDefaultWatchdogTimeoutMs)
     , mState(EFWStateNotInitialized)
     , mDefaultSeverity(aDefaultSeverity) {
     static_assert(
@@ -129,110 +130,14 @@ CEBFramework::~CEBFramework() {
     }
 }
 
-EEBFResult CEBFramework::init() {
-    EEBFResult ret = EEBFResOk;
-
-    do {
-
-        if (mState != EFWStateNotInitialized) {
-            if (mLogger) {
-                EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
-            }
-            ret = EEBFResInvalidState;
-            break;
-        }
-
-        mState = EFWStateIniting;
-        mLogger = make_shared<CEBFLogger>(mDefaultSeverity);
-        ret = mLogger->Init();
-        if (ret != EEBFResOk) {
-            EBF_LOG_ERROR("Cannot init CEBFLogger, error: %s!",
-                          StrEEBFResult[(int)ret]);
-            break;
-        }
-
-        EBF_LOG_DEBUG_NA("Initing...");
-        mEventProcessor = make_shared<CEBFEventProcessor>(*this);
-        ret = mEventProcessor->Init();
-        if (ret != EEBFResOk) {
-            ret = EEBFResNoMemory;
-            EBF_LOG_ERROR("Cannot create CEBFEventProcessor, error: %s!",
-                          StrEEBFResult[(int)ret]);
-            break;
-        }
-
-        mTimerMgr = make_shared<CEBFTimerMgr>(*this);
-        ret = mTimerMgr->Init();
-        if (ret != EEBFResOk) {
-            EBF_LOG_ERROR("Cannot init CEBFTimerMgr, error: %s!",
-                          StrEEBFResult[(int)ret]);
-            break;
-        }
-
-        mWatchdog = make_shared<CEBFWatchdog>(*this);
-        ret = mWatchdog->Init();
-        if (ret != EEBFResOk) {
-            EBF_LOG_ERROR("Cannot init CEBFWatchdog, error: %s!",
-                          StrEEBFResult[(int)ret]);
-            break;
-        }
-
-        mAsyncTaskProcessor = make_shared<CEBFAsyncTaskProcessor>(*this);
-        ret = mAsyncTaskProcessor->Init();
-        if (ret != EEBFResOk) {
-            ret = EEBFResNoMemory;
-            EBF_LOG_ERROR("Cannot create CEBFAsyncTaskProcessor, error: %s!",
-                          StrEEBFResult[(int)ret]);
-            break;
-        }
-
-        mServiceProcessor = make_shared<CServiceProcessor>(*this);
-        ret = mServiceProcessor->Init();
-        if (ret != EEBFResOk) {
-            EBF_LOG_ERROR("Cannot init CServiceProcessor, error: %s!",
-                          StrEEBFResult[(int)ret]);
-            break;
-        }
-
-        /* Register background components for coordinated shutdown. */
-        ret = mServiceProcessor->RegisterShutdownParticipant(mTimerMgr.get());
-        if (ret != EEBFResOk) {
-            EBF_LOG_ERROR(
-                "Cannot register CEBFTimerMgr for shutdown, error: %s!",
-                StrEEBFResult[(int)ret]);
-            break;
-        }
-
-        mState = EFWStateIdle;
-        EBF_LOG_DEBUG_NA("Successfully initied");
-
-    } while (0);
-
-    return ret;
-}
-
 bool CEBFramework::NothingToDo() const {
     bool ret = true;
 
     if (mState != EFWStateNotInitialized) {
-        ret = mEventProcessor->NothingToDo();
+        ret = mEventProcessor && mEventProcessor->NothingToDo();
     }
 
     return ret;
-}
-
-/* Processor-interface forwarding keeps concrete event processor private. */
-void CEBFramework::Tick() {
-    mEventProcessor->Tick();
-}
-
-bool CEBFramework::IsEventProcessingInProgress() const {
-    return mEventProcessor->IsEventProcessingInProgress();
-}
-
-/* Expose the event queue state without exposing the concrete processor. */
-bool CEBFramework::IsEventQueueEmpty() const {
-    return !mEventProcessor || mEventProcessor->NothingToDo();
 }
 
 EEBFResult CEBFramework::Run() {
@@ -240,7 +145,7 @@ EEBFResult CEBFramework::Run() {
 }
 
 EEBFResult CEBFramework::Run(uint32_t aMainloopTimeoutMs) {
-    CEBFShutdownThreadRegistration threadRegistration(*this);
+    CEBFShutdownThreadRegistrator threadRegistration(*this);
     auto startTime = steady_clock::now();
     EEBFResult ret = threadRegistration.Result();
     bool exit = false;
@@ -256,6 +161,7 @@ EEBFResult CEBFramework::Run(uint32_t aMainloopTimeoutMs) {
         }
         ret = EEBFResInvalidState;
     } else {
+
         while (!exit) {
             bool ok2process = false;
 
@@ -272,13 +178,9 @@ EEBFResult CEBFramework::Run(uint32_t aMainloopTimeoutMs) {
             switch (aMainloopTimeoutMs) {
                 case EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN:
                 case EBF_MAINLOOP_TIMEOUT_INFINITE:
+                case EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN:
                     /* Continue events processing */
                     ok2process = true;
-                    break;
-
-                case EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN:
-                    /* Exit if at least one event has already been processed */
-                    ok2process = mEventProcessor->IsEventProcessingInProgress();
                     break;
 
                 default: {
@@ -675,10 +577,6 @@ void CEBFramework::NotifyWatchdogDone(const std::string& aName) {
     mWatchdog->NotifyWatchdogDone(aName);
 }
 
-EEBFResult CEBFramework::InitServiceProcessor() {
-    return mServiceProcessor ? mServiceProcessor->Init() : EEBFResInvalidState;
-}
-
 EEBFResult CEBFramework::RegisterShutdownParticipant(
     IEBFShutdownParticipant* aParticipant) {
     return mServiceProcessor
@@ -725,11 +623,15 @@ uint32_t CEBFramework::ShutdownPolicy() const {
 
 void CEBFramework::EnterUserCallback() {
     lock_guard<mutex> lock(mUserCallbacksMtx);
+    (void)lock;
+
     ++mActiveUserCallbacks;
 }
 
 void CEBFramework::LeaveUserCallback() {
     lock_guard<mutex> lock(mUserCallbacksMtx);
+    (void)lock;
+
     if (mActiveUserCallbacks > 0) {
         --mActiveUserCallbacks;
     }
@@ -740,8 +642,88 @@ void CEBFramework::LeaveUserCallback() {
 
 void CEBFramework::WaitForUserCallbacks() {
     unique_lock<mutex> lock(mUserCallbacksMtx);
+
     mUserCallbacksCnd.wait(lock,
                            [this]() { return mActiveUserCallbacks == 0; });
+}
+
+EEBFResult CEBFramework::init() {
+    EEBFResult ret = EEBFResOk;
+
+    do {
+
+        if (mState != EFWStateNotInitialized) {
+            if (mLogger) {
+                EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
+            }
+            ret = EEBFResInvalidState;
+            break;
+        }
+
+        mState = EFWStateIniting;
+        mLogger.reset(IEBFLogger::Create(mDefaultSeverity));
+        if (!mLogger) {
+            ret = EEBFResNoMemory;
+            break;
+        }
+
+        EBF_LOG_DEBUG_NA("Initing...");
+        mEventProcessor.reset(IEBFEventProcessor::Create(*this));
+        if (!mEventProcessor) {
+            ret = EEBFResNoMemory;
+            EBF_LOG_ERROR("Cannot create CEBFEventProcessor, error: %s!",
+                          StrEEBFResult[(int)ret]);
+            break;
+        }
+
+        mTimerMgr.reset(IEBFTimerMgr::Create(*this));
+        if (!mTimerMgr) {
+            ret = EEBFResNoMemory;
+            EBF_LOG_ERROR("Cannot init CEBFTimerMgr, error: %s!",
+                          StrEEBFResult[(int)ret]);
+            break;
+        }
+
+        mWatchdog.reset(IEBFWatchdog::Create(*this));
+        if (!mWatchdog) {
+            ret = EEBFResNoMemory;
+            EBF_LOG_ERROR("Cannot init CEBFWatchdog, error: %s!",
+                          StrEEBFResult[(int)ret]);
+            break;
+        }
+
+        mAsyncTaskProcessor.reset(IEBFAsyncTaskProcessor::Create(*this));
+        if (!mAsyncTaskProcessor) {
+            ret = EEBFResNoMemory;
+            EBF_LOG_ERROR("Cannot create CEBFAsyncTaskProcessor, error: %s!",
+                          StrEEBFResult[(int)ret]);
+            break;
+        }
+
+        mServiceProcessor.reset(IEBFServiceProcessor::Create(*this));
+        if (!mServiceProcessor) {
+            ret = EEBFResNoMemory;
+            EBF_LOG_ERROR("Cannot init CServiceProcessor, error: %s!",
+                          StrEEBFResult[(int)ret]);
+            break;
+        }
+
+        /* Register background components for coordinated shutdown. */
+        ret = mServiceProcessor->RegisterShutdownParticipant(
+            dynamic_pointer_cast<IEBFShutdownParticipant>(mTimerMgr).get());
+        if (ret != EEBFResOk) {
+            EBF_LOG_ERROR(
+                "Cannot register CEBFTimerMgr for shutdown, error: %s!",
+                StrEEBFResult[(int)ret]);
+            break;
+        }
+
+        mState = EFWStateIdle;
+        EBF_LOG_DEBUG_NA("Successfully initied");
+
+    } while (0);
+
+    return ret;
 }
 
 void CEBFramework::notify() {
@@ -773,7 +755,7 @@ uint32_t CEBFramework::getRemainingTime(
         (aMainloopTimeoutMs - elapsed < 0) ? 0 : aMainloopTimeoutMs - elapsed;
 
     /* Exit if we have no more time to process one more event */
-    if ((ret < MIN_TIME_TO_PROCESS_EVENT)) {
+    if (ret < MIN_TIME_TO_PROCESS_EVENT) {
         EBF_LOG_TRACE(
             "Elapsed: %d ms, remaining: "
             "%d ms, required: %d "
@@ -800,9 +782,12 @@ bool CEBFramework::sleepThenExit(uint32_t aMainloopTimeoutMs,
         mSleepCnd.wait(lock, [this]() { return mSleep; });
         mSleep = false;
         EBF_LOG_TRACE_NA("Condvar notified");
+
     } else if (EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN == aMainloopTimeoutMs ||
                EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN == aMainloopTimeoutMs) {
+        ret = NothingToDo();
         EBF_LOG_TRACE_NA("No sleep required");
+
     } else {
         auto now(steady_clock::now());
         auto elapsed = duration_cast<milliseconds>(now - aStartTime);
@@ -828,6 +813,7 @@ bool CEBFramework::sleepThenExit(uint32_t aMainloopTimeoutMs,
                 EBF_LOG_TRACE_NA("No sleep required");
             }
             mSleep = false;
+
         } else {
             ret = true;
             EBF_LOG_TRACE(

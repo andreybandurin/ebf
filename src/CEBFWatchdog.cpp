@@ -29,11 +29,11 @@
 
 #include "CEBFLogger.hpp"
 #include "CEBFWatchdog.hpp"
-#include "IEBFFrameworkInternal.hpp"
-
-namespace ebf {
+#include "IEBFrameworkInternal.hpp"
 
 using namespace std;
+
+namespace ebf {
 
 /* Keep native thread handle formatting independent of platform type. */
 static string nativeThreadHandleToString(NativeThreadHandle aHandle) {
@@ -42,7 +42,7 @@ static string nativeThreadHandleToString(NativeThreadHandle aHandle) {
     return ss.str();
 }
 
-CEBFWatcher::CEBFWatcher(IEBFFrameworkInternal& aEBF, const string& aName,
+CEBFWatcher::CEBFWatcher(IEBFrameworkInternal& aEBF, const string& aName,
                          uint32_t aTimeoutMs)
 #ifndef EBF_CALL_WATCHDOG_DIRECTLY
     : CEBFWDTimerExpiredEventConsumer(aName)
@@ -108,7 +108,7 @@ void CEBFWatcher::AbortWatchedThread() {
         killWatchedThread(mWatchedThread);
         closeNativeThreadHandle(mWatchedThread);
         mWatchedThread = NativeThreadHandle();
-        mEBF.NotifyWatchdogDone(mName);
+        //        mEBF.NotifyWatchdogDone(mName);
     }
 }
 
@@ -157,7 +157,30 @@ void CEBFWatcher::killWatchedThread(NativeThreadHandle aHandle) {
 #error "Unsupported operating system"
 #endif
 
-CEBFWatchdog::CEBFWatchdog(IEBFFrameworkInternal& aEBF)
+IEBFWatchdog* IEBFWatchdog::Create(IEBFrameworkInternal& aEBF) {
+    IEBFWatchdog* ret = new CEBFWatchdog(aEBF);
+
+    try {
+        if (ret) {
+            auto res = ret->init();
+
+            if (res != EEBFResOk) {
+                delete ret;
+                ret = nullptr;
+            } else {
+                LOG_DEBUG_NA(aEBF, EBF_COMPONENT_NAME,
+                             "Watchdog created successfully");
+            }
+        }
+    } catch (...) {
+        delete ret;
+        ret = nullptr;
+    }
+
+    return ret;
+}
+
+CEBFWatchdog::CEBFWatchdog(IEBFrameworkInternal& aEBF)
     : IEBFWatchdog(aEBF), mQuit(false) {
     EBF_TRACE_FUNC();
 }
@@ -170,29 +193,6 @@ CEBFWatchdog::~CEBFWatchdog() {
         mWatchThread->join();
     }
     EBF_LOG_TRACE_NA("Closed");
-}
-
-EEBFResult CEBFWatchdog::Init() {
-    EEBFResult ret = EEBFResOk;
-
-    if (!mWatchThread && !mQuit) {
-        EBF_LOG_DEBUG_NA("Initing...");
-        mWatchThread = make_shared<thread>([this] { exec(); });
-
-        if (mWatchThread) {
-            EBF_LOG_DEBUG_NA("Successfully initied");
-            notify();
-        } else {
-            ret = EEBFResNoMemory;
-            EBF_LOG_ERROR_NA("Cannot create watchdog: no memory!");
-        }
-    } else {
-        ret = EEBFResInvalidState;
-        EBF_LOG_ERROR_NA(
-            "Either the watchdog already initialized or is closing!");
-    }
-
-    return ret;
 }
 
 EEBFResult CEBFWatchdog::Watch(const std::string& aName, uint32_t aTimeoutMs) {
@@ -287,6 +287,29 @@ void CEBFWatchdog::NotifyWatchdogDone(const std::string& aName) {
         mDoneTimerList.push_back(aName);
     }
     notify();
+}
+
+EEBFResult CEBFWatchdog::init() {
+    EEBFResult ret = EEBFResOk;
+
+    if (!mWatchThread && !mQuit) {
+        EBF_LOG_DEBUG_NA("Initing...");
+        mWatchThread = make_shared<thread>([this] { exec(); });
+
+        if (mWatchThread) {
+            EBF_LOG_DEBUG_NA("Successfully initied");
+            notify();
+        } else {
+            ret = EEBFResNoMemory;
+            EBF_LOG_ERROR_NA("Cannot create watchdog: no memory!");
+        }
+    } else {
+        ret = EEBFResInvalidState;
+        EBF_LOG_ERROR_NA(
+            "Either the watchdog already initialized or is closing!");
+    }
+
+    return ret;
 }
 
 void CEBFWatchdog::exec() {

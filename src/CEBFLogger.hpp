@@ -133,9 +133,6 @@ public:
         , mChannelBuffer(*this, aDefaultSeverity) {}
     virtual ~CEBFLogger() = default;
 
-public:
-    EEBFResult Init() override;
-
     EEBFResult AddLogChannel(EEBFLogChannel aType) override {
         return mChannelBuffer.AddLogChannel(aType);
     }
@@ -189,6 +186,9 @@ public:
     EEBFResult LogPanic(const char* aComponent, char const* aFormat,
                         ...) override;
     std::ostream& Panic(const char* aComponent) override;
+
+protected:
+    EEBFResult init() override;
 
 protected:
     CEBFChannelBuffer mChannelBuffer;

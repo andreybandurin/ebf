@@ -27,9 +27,9 @@
 
 #include "CEBFTimer.hpp"
 #include "EBFGeneral.hpp"
-#include "IEBFFrameworkInternal.hpp"
 #include "IEBFShutdownParticipant.hpp"
 #include "IEBFTimerMgr.hpp"
+#include "IEBFrameworkInternal.hpp"
 
 namespace ebf {
 
@@ -37,15 +37,13 @@ class IEBFTimerEventConsumer;
 
 class CEBFTimerMgr : public IEBFTimerMgr, public IEBFShutdownParticipant {
 public:
-    CEBFTimerMgr(IEBFFrameworkInternal& aEBF);
+    CEBFTimerMgr(IEBFrameworkInternal& aEBF);
     virtual ~CEBFTimerMgr();
 
     CEBFTimerMgr(const CEBFTimerMgr&) = delete;
     CEBFTimerMgr(CEBFTimerMgr&&) = delete;
     CEBFTimerMgr& operator=(const CEBFTimerMgr&) = delete;
     CEBFTimerMgr& operator=(CEBFTimerMgr&&) = delete;
-
-    EEBFResult Init();
 
     /* IEBFShutdownParticipant */
     EEBFResult PrepareShutdown(uint32_t aPolicy) override;
@@ -62,6 +60,7 @@ public:
     EEBFResult StopTimer(const char* aName);
 
 protected:
+    EEBFResult init() override;
     /* Thread function */
     void exec();
     /* Spurious wakeup safe notification */

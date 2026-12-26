@@ -27,7 +27,7 @@
 
 #include "CEBFLogChannel.hpp"
 #include "CEBFLogger.hpp"
-#include "IEBFramework.hpp"
+#include "IEBFrameworkInternal.hpp"
 
 namespace ebf {
 
@@ -643,6 +643,26 @@ void CEBFThreadStreamBuffer::Flush() {
     mBuffer.clear();
 }
 
+IEBFLogger* IEBFLogger::Create(EEBFLogSeverity aDefaultSeverity) {
+    IEBFLogger* ret = new CEBFLogger(aDefaultSeverity);
+
+    try {
+        if (ret) {
+            auto res = ret->init();
+
+            if (res != EEBFResOk) {
+                delete ret;
+                ret = nullptr;
+            }
+        }
+    } catch (...) {
+        delete ret;
+        ret = nullptr;
+    }
+
+    return ret;
+}
+
 std::ostream& CEBFLogger::Stream(const char* aComponent,
                                  EEBFLogSeverity aSeverity) {
     const std::thread::id threadId = std::this_thread::get_id();
@@ -666,15 +686,6 @@ std::ostream& CEBFLogger::Stream(const char* aComponent,
 void CEBFLogger::WriteStream(const char* aComponent, EEBFLogSeverity aSeverity,
                              const std::string& aMessage) {
     mChannelBuffer.LogStream(aComponent, aSeverity, aMessage);
-}
-
-EEBFResult CEBFLogger::Init() {
-
-#ifdef EBF_LOG_LEVEL_ENUM
-    SetComponentSeverity(EBF_COMPONENT_NAME, EBF_LOG_LEVEL_ENUM);
-#endif
-
-    return EEBFResOk;
 }
 
 EEBFResult CEBFLogger::Log(char const* aFormat, ...) {
@@ -794,6 +805,15 @@ EEBFResult CEBFLogger::LogPanic(char const* aComponent, char const* aFormat,
 
 ostream& CEBFLogger::Panic(const char* aComponent) {
     return Stream(aComponent, EEBFLogSeverityPanic);
+}
+
+EEBFResult CEBFLogger::init() {
+
+#ifdef EBF_LOG_LEVEL_ENUM
+    SetComponentSeverity(EBF_COMPONENT_NAME, EBF_LOG_LEVEL_ENUM);
+#endif
+
+    return EEBFResOk;
 }
 
 string CEBFLogHelper::Prefix(char const* aComponent,

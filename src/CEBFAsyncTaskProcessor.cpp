@@ -21,9 +21,9 @@
 #include "CEBFAsyncTaskProcessor.hpp"
 #include "CEBFAsyncTaskThread.hpp"
 #include "CEBFLogger.hpp"
-#include "CEBFServiceEvent.hpp"
 #include "IEBFAsyncTask.hpp"
-#include "IEBFFrameworkInternal.hpp"
+#include "IEBFServiceProcessor.hpp"
+#include "IEBFrameworkInternal.hpp"
 #include "TEBFAsyncTaskEvent.hpp"
 #include "TEBFTimerEvent.hpp"
 
@@ -39,7 +39,7 @@ using namespace std;
 class CEBFThreadPoolTimerExpiredEventConsumer
     : public IEBFTimerExpiredEventConsumer {
 public:
-    CEBFThreadPoolTimerExpiredEventConsumer(IEBFFrameworkInternal& aEBF,
+    CEBFThreadPoolTimerExpiredEventConsumer(IEBFrameworkInternal& aEBF,
                                             CEBFAsyncTaskProcessor& aParent)
         : IEBFTimerExpiredEventConsumer(THREAD_POOL_TIMER_NAME)
         , mEBF(aEBF)
@@ -57,14 +57,14 @@ public:
     }
 
 protected:
-    IEBFFrameworkInternal& mEBF;
+    IEBFrameworkInternal& mEBF;
     CEBFAsyncTaskProcessor& mParent;
 };
 
 class CEBFAnyAsyncTaskCompletedEventConsumer
     : public IEBFAsyncTaskCompletedEventConsumer {
 public:
-    CEBFAnyAsyncTaskCompletedEventConsumer(IEBFFrameworkInternal& aEBF,
+    CEBFAnyAsyncTaskCompletedEventConsumer(IEBFrameworkInternal& aEBF,
                                            CEBFAsyncTaskProcessor& aParent)
         : IEBFAsyncTaskCompletedEventConsumer("")
         , mEBF(aEBF)
@@ -82,13 +82,13 @@ public:
     }
 
 protected:
-    IEBFFrameworkInternal& mEBF;
+    IEBFrameworkInternal& mEBF;
     CEBFAsyncTaskProcessor& mParent;
 };
 
 class CEBFThreadRunEventConsumer : public IEBFServiceEventConsumer {
 public:
-    CEBFThreadRunEventConsumer(IEBFFrameworkInternal& aEBF,
+    CEBFThreadRunEventConsumer(IEBFrameworkInternal& aEBF,
                                CEBFAsyncTaskProcessor& aParent)
         : mEBF(aEBF), mParent(aParent) {
         mEBF.SubscribeConsumer(this);
@@ -105,13 +105,13 @@ public:
     }
 
 protected:
-    IEBFFrameworkInternal& mEBF;
+    IEBFrameworkInternal& mEBF;
     CEBFAsyncTaskProcessor& mParent;
 };
 
 class CEBFThreadFreeEventConsumer : public IEBFServiceEventConsumer {
 public:
-    CEBFThreadFreeEventConsumer(IEBFFrameworkInternal& aEBF,
+    CEBFThreadFreeEventConsumer(IEBFrameworkInternal& aEBF,
                                 CEBFAsyncTaskProcessor& aParent)
         : mEBF(aEBF), mParent(aParent) {
         mEBF.SubscribeConsumer(this);
@@ -129,7 +129,7 @@ public:
     }
 
 protected:
-    IEBFFrameworkInternal& mEBF;
+    IEBFrameworkInternal& mEBF;
     CEBFAsyncTaskProcessor& mParent;
 };
 
@@ -138,7 +138,31 @@ shared_ptr<IEBFAsyncTaskEvent> IEBFAsyncTask::GetResult(
     return make_shared<CEBFAsyncTaskCompletedEvent>(Name(), aResult);
 }
 
-CEBFAsyncTaskProcessor::CEBFAsyncTaskProcessor(IEBFFrameworkInternal& aEBF)
+IEBFAsyncTaskProcessor* IEBFAsyncTaskProcessor::Create(
+    IEBFrameworkInternal& aEBF) {
+    IEBFAsyncTaskProcessor* ret = new CEBFAsyncTaskProcessor(aEBF);
+
+    try {
+        if (ret) {
+            auto res = ret->init();
+
+            if (res != EEBFResOk) {
+                delete ret;
+                ret = nullptr;
+            } else {
+                LOG_DEBUG_NA(aEBF, EBF_COMPONENT_NAME,
+                             "Async Task Processor created successfully");
+            }
+        }
+    } catch (...) {
+        delete ret;
+        ret = nullptr;
+    }
+
+    return ret;
+}
+
+CEBFAsyncTaskProcessor::CEBFAsyncTaskProcessor(IEBFrameworkInternal& aEBF)
     : IEBFAsyncTaskProcessor(aEBF)
     , mHWCoreCount(thread::hardware_concurrency())
     , mMaxThreadsCount((mHWCoreCount >= THREAD_POOL_ABSOLUTE_MAX_SIZE)
@@ -156,14 +180,6 @@ CEBFAsyncTaskProcessor::CEBFAsyncTaskProcessor(IEBFFrameworkInternal& aEBF)
 
 CEBFAsyncTaskProcessor::~CEBFAsyncTaskProcessor() {
     EBF_TRACE_FUNC();
-}
-
-EEBFResult CEBFAsyncTaskProcessor::Init() {
-    EEBFResult ret = EEBFResOk;
-
-    EBF_LOG_DEBUG_NA("Initied");
-
-    return ret;
 }
 
 EEBFResult CEBFAsyncTaskProcessor::ExecAsyncTask(
@@ -247,6 +263,14 @@ void CEBFAsyncTaskProcessor::EnqueueNextTask() {
     (void)lock;
 
     enqueueNextTask();
+}
+
+EEBFResult CEBFAsyncTaskProcessor::init() {
+    EEBFResult ret = EEBFResOk;
+
+    EBF_LOG_DEBUG_NA("Initied");
+
+    return ret;
 }
 
 void CEBFAsyncTaskProcessor::enqueueNextTask() {

@@ -11,9 +11,12 @@
 #ifndef IEBFSHUTDOWNIFACE_HPP_
 #define IEBFSHUTDOWNIFACE_HPP_
 
-#include "IEBFFrameworkInternal.hpp"
+#include "EBFGeneral.hpp"
+#include "IEBFPlatformDependent.hpp"
 
 namespace ebf {
+
+class IEBFShutdownParticipant;
 
 /*
  * Shutdown control exposed between internal framework components.
@@ -23,26 +26,17 @@ class IEBFShutdownIFace {
 public:
     virtual ~IEBFShutdownIFace() = default;
 
-    virtual EEBFResult RegisterShutdownThread(NativeThreadHandle& aThread) {
-        return EBF().RegisterShutdownThread(aThread);
-    }
-    virtual void UnregisterShutdownThread(NativeThreadHandle aThread) {
-        EBF().UnregisterShutdownThread(aThread);
-    }
-    virtual bool IsCurrentThreadRegistered() const {
-        return EBF().IsCurrentThreadRegistered();
-    }
+    virtual EEBFResult RegisterShutdownParticipant(
+        IEBFShutdownParticipant* aParticipant) = 0;
+    virtual bool HasShutdownParticipants() const = 0;
 
-    virtual EEBFResult Shutdown(uint32_t aPolicy) {
-        return EBF().Shutdown(aPolicy);
-    }
-    virtual EEBFShutdownState ShutdownState() const {
-        return EBF().ShutdownState();
-    }
-    virtual uint32_t ShutdownPolicy() const { return EBF().ShutdownPolicy(); }
+    virtual EEBFResult RegisterShutdownThread(NativeThreadHandle& aThread) = 0;
+    virtual void UnregisterShutdownThread(NativeThreadHandle aThread) = 0;
+    virtual bool IsCurrentThreadRegistered() const = 0;
 
-protected:
-    virtual IEBFFrameworkInternal& EBF() const = 0;
+    virtual EEBFResult Shutdown(uint32_t aPolicy) = 0;
+    virtual EEBFShutdownState ShutdownState() const = 0;
+    virtual uint32_t ShutdownPolicy() const = 0;
 };
 
 }  // namespace ebf

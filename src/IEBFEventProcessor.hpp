@@ -21,17 +21,21 @@
 
 #include <memory>
 
-#include "IEBFFrameworkInternal.hpp"
+#include "EBFGeneral.hpp"
 
 namespace ebf {
 
 class IEBFEvent;
 class IEBFEventConsumer;
 class IEBFTimerEventConsumer;
+class IEBFrameworkInternal;
 
 class IEBFEventProcessor {
+protected:
+    explicit IEBFEventProcessor(IEBFrameworkInternal& aEBF) : mEBF(aEBF) {}
+
 public:
-    IEBFEventProcessor(IEBFFrameworkInternal& aEBF) : mEBF(aEBF) {}
+    static IEBFEventProcessor* Create(IEBFrameworkInternal& aEBF);
     IEBFEventProcessor(const IEBFEventProcessor&) = delete;
     IEBFEventProcessor(IEBFEventProcessor&&) = delete;
     virtual ~IEBFEventProcessor() = default;
@@ -39,23 +43,20 @@ public:
     IEBFEventProcessor& operator=(const IEBFEventProcessor&) = delete;
     IEBFEventProcessor& operator=(IEBFEventProcessor&&) = delete;
 
-    virtual void Tick() { mEBF.Tick(); }
-    virtual bool IsEventProcessingInProgress() const {
-        return mEBF.IsEventProcessingInProgress();
-    }
-    virtual bool NothingToDo() const { return mEBF.IsEventQueueEmpty(); }
+    virtual void Tick() = 0;
+    virtual bool IsEventProcessingInProgress() const = 0;
+    virtual bool NothingToDo() const = 0;
 
-    virtual EEBFResult SubscribeConsumer(IEBFEventConsumer* aConsumer) {
-        return mEBF.SubscribeConsumer(aConsumer);
-    }
-    virtual EEBFResult UnsubscribeConsumer(IEBFEventConsumer* aConsumer) {
-        return mEBF.UnsubscribeConsumer(aConsumer);
-    }
+    virtual EEBFResult SubscribeConsumer(IEBFEventConsumer* aConsumer) = 0;
+    virtual EEBFResult UnsubscribeConsumer(IEBFEventConsumer* aConsumer) = 0;
 
-    virtual void SendEvent(const IEBFEvent& aEvent) { mEBF.SendEvent(aEvent); }
+    virtual void SendEvent(const IEBFEvent& aEvent) = 0;
 
 protected:
-    IEBFFrameworkInternal& mEBF;
+    virtual EEBFResult init() = 0;
+
+protected:
+    IEBFrameworkInternal& mEBF;
 };
 
 }  // namespace ebf

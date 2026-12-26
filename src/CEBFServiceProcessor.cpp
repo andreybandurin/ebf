@@ -19,12 +19,12 @@
 #include <iostream>
 
 #include "CEBFLogger.hpp"
-#include "CEBFServiceEvent.hpp"
-#include "IEBFFrameworkInternal.hpp"
+#include "CEBFServiceProcessor.hpp"
+#include "IEBFrameworkInternal.hpp"
 
 namespace ebf {
 
-const char* CServiceProcessor::StrEEBFServiceEvent[] = {
+const char* CEBFServiceProcessor::StrEEBFServiceEvent[] = {
     "EEBFServiceEventCmdNope",   "EEBFServiceEventCmdPause",
     "EEBFServiceEventCmdResume", "EEBFServiceEventCmdExit",
     "EEBFServiceEventThreadRun", "EEBFServiceEventThreadFree",
@@ -32,7 +32,7 @@ const char* CServiceProcessor::StrEEBFServiceEvent[] = {
 
 class CServiceEventConsumerAdapter : public IEBFServiceEventConsumer {
 public:
-    explicit CServiceEventConsumerAdapter(CServiceProcessor& aProcessor)
+    explicit CServiceEventConsumerAdapter(CEBFServiceProcessor& aProcessor)
         : mProcessor(aProcessor) {}
 
     void HandleEvent(const CEBFServiceEvent& aEvent) override {
@@ -40,10 +40,33 @@ public:
     }
 
 private:
-    CServiceProcessor& mProcessor;
+    CEBFServiceProcessor& mProcessor;
 };
 
-CServiceProcessor::CServiceProcessor(IEBFFrameworkInternal& aParent)
+IEBFServiceProcessor* IEBFServiceProcessor::Create(IEBFrameworkInternal& aEBF) {
+    IEBFServiceProcessor* ret = new CEBFServiceProcessor(aEBF);
+
+    try {
+        if (ret) {
+            auto res = ret->init();
+
+            if (res != EEBFResOk) {
+                delete ret;
+                ret = nullptr;
+            } else {
+                LOG_DEBUG_NA(aEBF, EBF_COMPONENT_NAME,
+                             "Service Processor created successfully");
+            }
+        }
+    } catch (...) {
+        delete ret;
+        ret = nullptr;
+    }
+
+    return ret;
+}
+
+CEBFServiceProcessor::CEBFServiceProcessor(IEBFrameworkInternal& aParent)
     : IEBFServiceProcessor(aParent)
     , mShutdown(aParent)
     , mServiceEventConsumer(new CServiceEventConsumerAdapter(*this)) {
@@ -54,53 +77,54 @@ CServiceProcessor::CServiceProcessor(IEBFFrameworkInternal& aParent)
     EBF_TRACE_FUNC();
 }
 
-CServiceProcessor::~CServiceProcessor() {
+CEBFServiceProcessor::~CEBFServiceProcessor() {
     EBF_TRACE_FUNC();
 
     /* Stop receiving service events before the processor is destroyed. */
     mEBF.UnsubscribeConsumer(mServiceEventConsumer.get());
 }
 
-EEBFResult CServiceProcessor::Init() {
+EEBFResult CEBFServiceProcessor::init() {
     EEBFResult ret = mEBF.SubscribeConsumer(mServiceEventConsumer.get());
     return ret;
 }
 
-EEBFResult CServiceProcessor::RegisterShutdownParticipant(
+EEBFResult CEBFServiceProcessor::RegisterShutdownParticipant(
     IEBFShutdownParticipant* aParticipant) {
     return mShutdown.RegisterShutdownParticipant(aParticipant);
 }
 
-EEBFResult CServiceProcessor::RegisterShutdownThread(
+EEBFResult CEBFServiceProcessor::RegisterShutdownThread(
     NativeThreadHandle& aThread) {
     return mShutdown.RegisterShutdownThread(aThread);
 }
 
-void CServiceProcessor::UnregisterShutdownThread(NativeThreadHandle aThread) {
+void CEBFServiceProcessor::UnregisterShutdownThread(
+    NativeThreadHandle aThread) {
     mShutdown.UnregisterShutdownThread(aThread);
 }
 
-bool CServiceProcessor::IsCurrentThreadRegistered() const {
+bool CEBFServiceProcessor::IsCurrentThreadRegistered() const {
     return mShutdown.IsCurrentThreadRegistered();
 }
 
-bool CServiceProcessor::HasShutdownParticipants() const {
+bool CEBFServiceProcessor::HasShutdownParticipants() const {
     return !mShutdown.ParticipantResults().empty();
 }
 
-EEBFResult CServiceProcessor::Shutdown(uint32_t aPolicy) {
+EEBFResult CEBFServiceProcessor::Shutdown(uint32_t aPolicy) {
     return mShutdown.Shutdown(aPolicy);
 }
 
-EEBFShutdownState CServiceProcessor::ShutdownState() const {
+EEBFShutdownState CEBFServiceProcessor::ShutdownState() const {
     return mShutdown.State();
 }
 
-uint32_t CServiceProcessor::ShutdownPolicy() const {
+uint32_t CEBFServiceProcessor::ShutdownPolicy() const {
     return mShutdown.Policy();
 }
 
-void CServiceProcessor::HandleEvent(const CEBFServiceEvent& aEvent) {
+void CEBFServiceProcessor::HandleEvent(const CEBFServiceEvent& aEvent) {
     switch (aEvent.Data()) {
         case EEBFServiceEventCmdNope:
         case EEBFServiceEventCmdPause:
@@ -126,10 +150,6 @@ void CServiceProcessor::HandleEvent(const CEBFServiceEvent& aEvent) {
             EBF_LOG_ERROR("Command received: %d", (int)aEvent.Data());
             break;
     }
-}
-
-IEBFFrameworkInternal& CServiceProcessor::EBF() const {
-    return mEBF;
 }
 
 }  // namespace ebf

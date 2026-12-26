@@ -27,7 +27,6 @@
 #include <thread>
 
 #include "EBFGeneral.hpp"
-#include "IEBFFrameworkInternal.hpp"
 #include "IEBFWatchdog.hpp"
 #include "TEBFTimerEvent.hpp"
 
@@ -37,6 +36,7 @@ namespace ebf {
 
 class CEBFWatchdog;
 class CEBFServiceEvent;
+class IEBFrameworkInternal;
 
 #ifndef EBF_CALL_WATCHDOG_DIRECTLY
 class CEBFWatcher : public IEBFTimerExpiredEventConsumer {
@@ -44,7 +44,7 @@ class CEBFWatcher : public IEBFTimerExpiredEventConsumer {
 class CEBFWatcher {
 #endif
 public:
-    CEBFWatcher(IEBFFrameworkInternal& aEBF, const std::string& aName,
+    CEBFWatcher(IEBFrameworkInternal& aEBF, const std::string& aName,
                 uint32_t aTimeoutMs);
     virtual ~CEBFWatcher();
 
@@ -87,7 +87,7 @@ protected:
 #endif
 
 protected:
-    IEBFFrameworkInternal& mEBF;
+    IEBFrameworkInternal& mEBF;
     const std::string mName;
     uint32_t mTimeoutMs = EBF_NO_WATCHDOG;
     std::atomic_bool mIsWatched;
@@ -96,7 +96,7 @@ protected:
 
 class CEBFWatchdog : public IEBFWatchdog {
 public:
-    CEBFWatchdog(IEBFFrameworkInternal& aEBF);
+    CEBFWatchdog(IEBFrameworkInternal& aEBF);
     virtual ~CEBFWatchdog();
 
     CEBFWatchdog(const CEBFWatchdog&) = delete;
@@ -104,7 +104,6 @@ public:
     CEBFWatchdog& operator=(const CEBFWatchdog&) = delete;
     CEBFWatchdog& operator=(CEBFWatchdog&&) = delete;
 
-    virtual EEBFResult Init();
     EEBFResult Watch(const std::string& aName, uint32_t aTimeoutMs) override;
     EEBFResult CoolDown(
         NativeThreadHandle aThread = NativeThreadHandle()) override;
@@ -114,6 +113,7 @@ public:
     void NotifyWatchdogDone(const std::string& aName) override;
 
 protected:
+    EEBFResult init() override;
     /* Thread function */
     void exec();
     /* Spurious wakeup safe notification */

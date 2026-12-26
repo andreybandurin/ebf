@@ -11,36 +11,36 @@
 #ifndef IEBFSERVICEPROCESSOR_HPP_
 #define IEBFSERVICEPROCESSOR_HPP_
 
-#include "IEBFFrameworkInternal.hpp"
+#include "EBFGeneral.hpp"
+#include "IEBFShutdownIFace.hpp"
 
 namespace ebf {
 
 class IEBFShutdownParticipant;
+class IEBFrameworkInternal;
 
 /*
  * Internal service processor facade. The concrete CServiceProcessor owns the
  * service-event consumer and coordinates the registered shutdown participants.
  */
-class IEBFServiceProcessor {
+class IEBFServiceProcessor : public IEBFShutdownIFace {
+protected:
+    explicit IEBFServiceProcessor(IEBFrameworkInternal& aEBF) : mEBF(aEBF) {}
+
 public:
-    explicit IEBFServiceProcessor(IEBFFrameworkInternal& aEBF) : mEBF(aEBF) {}
+    static IEBFServiceProcessor* Create(IEBFrameworkInternal& aEBF);
+
     IEBFServiceProcessor(const IEBFServiceProcessor&) = delete;
     IEBFServiceProcessor(IEBFServiceProcessor&&) = delete;
     IEBFServiceProcessor& operator=(const IEBFServiceProcessor&) = delete;
     IEBFServiceProcessor& operator=(IEBFServiceProcessor&&) = delete;
     virtual ~IEBFServiceProcessor() = default;
 
-    virtual EEBFResult Init() { return mEBF.InitServiceProcessor(); }
-    virtual EEBFResult RegisterShutdownParticipant(
-        IEBFShutdownParticipant* aParticipant) {
-        return mEBF.RegisterShutdownParticipant(aParticipant);
-    }
-    virtual bool HasShutdownParticipants() const {
-        return mEBF.HasShutdownParticipants();
-    }
+protected:
+    virtual EEBFResult init() { return EEBFResOk; }
 
 protected:
-    IEBFFrameworkInternal& mEBF;
+    IEBFrameworkInternal& mEBF;
 };
 
 }  // namespace ebf

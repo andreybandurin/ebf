@@ -53,16 +53,18 @@ protected:
 };
 
 class IEBFLogger : public std::ostream {
-public:
+protected:
     IEBFLogger(std::streambuf* streamBuf) : std::ostream(streamBuf) {}
+
+public:
+    static IEBFLogger* Create(
+        EEBFLogSeverity aDefaultSeverity = EEBFLogSeverityInfo);
     IEBFLogger(const IEBFLogger&) = delete;
     IEBFLogger(IEBFLogger&&) = delete;
     virtual ~IEBFLogger() = default;
 
     IEBFLogger& operator=(const IEBFLogger&) = delete;
     IEBFLogger& operator=(IEBFLogger&&) = delete;
-
-    virtual EEBFResult Init() = 0;
 
     virtual EEBFResult AddLogChannel(EEBFLogChannel aType) = 0;
     virtual EEBFResult AddLogChannel(EEBFLogChannel Type,
@@ -103,6 +105,9 @@ public:
     virtual EEBFResult LogPanic(const char* aComponent, const char* aFormat,
                                 ...) = 0;
     virtual std::ostream& Panic(const char* aComponent) = 0;
+
+protected:
+    virtual EEBFResult init() = 0;
 
 public:
     static const char* StrEEBFLogChannel[];

@@ -28,7 +28,7 @@ string(TOUPPER "${_EBF_LOG_LEVEL_CLEAN}" _EBF_LOG_LEVEL_UPPER)
 if(NOT _EBF_LOG_LEVEL_UPPER IN_LIST ALLOWED_LOG_LEVELS)
   message(
     FATAL_ERROR
-      "Недопустимое значение EBF_LOG_LEVEL='${EBF_LOG_LEVEL}'. Допустимые значения: ${ALLOWED_LOG_LEVELS}"
+      "Invalid value EBF_LOG_LEVEL='${EBF_LOG_LEVEL}'. Allowed ones: ${ALLOWED_LOG_LEVELS}"
   )
 endif()
 
@@ -63,7 +63,7 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 message(STATUS "C compiler: ${CMAKE_C_COMPILER}")
 message(STATUS "C++ compiler: ${CMAKE_CXX_COMPILER}")
 
-set(EBF_INCLUDES inc)
+set(EBF_INCLUDES inc src)
 file(GLOB EBF_INCLUDE_FILES "inc/*.h*" "src/*.h*" "inc/sm/*.h*")
 
 set(EBF_SOURCE_FILES
@@ -73,8 +73,9 @@ set(EBF_SOURCE_FILES
     src/CEBFramework.cpp
     src/CEBFLogChannel.cpp
     src/CEBFLogger.cpp
-    src/CEBFServiceEvent.cpp
+    src/CEBFServiceProcessor.cpp
     src/CEBFShutdown.cpp
+    src/CEBFShutdownThreadRegistrator.cpp
     src/CEBFTimer.cpp
     src/CEBFTimerMgr.cpp
     src/CEBFWatchdog.cpp

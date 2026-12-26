@@ -37,10 +37,8 @@ class CEBFThreadFreeEventConsumer;
 
 class CEBFAsyncTaskProcessor : public IEBFAsyncTaskProcessor {
 public:
-    CEBFAsyncTaskProcessor(IEBFFrameworkInternal& aEBF);
+    CEBFAsyncTaskProcessor(IEBFrameworkInternal& aEBF);
     virtual ~CEBFAsyncTaskProcessor();
-
-    EEBFResult Init();
 
     EEBFResult ExecAsyncTask(
         const std::shared_ptr<IEBFAsyncTask>& aTask) override;
@@ -49,6 +47,7 @@ public:
     void EnqueueNextTask();
 
 protected:
+    EEBFResult init() override;
     void enqueueNextTask();
 
 protected:

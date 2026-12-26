@@ -1,6 +1,6 @@
 /******************************************************************************
- * CEBFShutdownThreadRegistration.hpp - Scoped shutdown thread registration
- * Copyright (C) 2026 Andrey Bandurin <Andrey.Bandurin@gmail.com>
+ * CEBFShutdownThreadRegistrator.hpp - Scoped shutdown thread registration
+ * declaration Copyright (C) 2026 Andrey Bandurin <Andrey.Bandurin@gmail.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -16,44 +16,39 @@
  * along with this program.  If not, see <https://gnu.org>.
  ******************************************************************************/
 
-#ifndef CEBFSHUTDOWNTHREADREGISTRATION_HPP_
-#define CEBFSHUTDOWNTHREADREGISTRATION_HPP_
+#ifndef CEBFSHUTDOWNTHREADREGISTRATOR_H
+#define CEBFSHUTDOWNTHREADREGISTRATOR_H
 
-#include "IEBFFrameworkInternal.hpp"
+#include "EBFGeneral.hpp"
+#include "IEBFPlatformDependent.hpp"
 
 namespace ebf {
+
+class IEBFrameworkInternal;
 
 /*
  * Registers the current thread for the lifetime of a Run() call or an
  * AsyncTask worker loop. The coordinator uses this registry only to decide
  * whether Shutdown() must return Pending instead of waiting on itself.
  */
-class CEBFShutdownThreadRegistration {
+class CEBFShutdownThreadRegistrator {
 public:
-    explicit CEBFShutdownThreadRegistration(IEBFFrameworkInternal& aEBF)
-        : mEBF(aEBF)
-        , mThread()
-        , mResult(mEBF.RegisterShutdownThread(mThread)) {}
+    explicit CEBFShutdownThreadRegistrator(IEBFrameworkInternal& aEBF);
+    ~CEBFShutdownThreadRegistrator();
 
-    ~CEBFShutdownThreadRegistration() {
-        if (mResult == EEBFResOk) {
-            mEBF.UnregisterShutdownThread(mThread);
-        }
-    }
-
-    CEBFShutdownThreadRegistration(const CEBFShutdownThreadRegistration&) =
+    CEBFShutdownThreadRegistrator(const CEBFShutdownThreadRegistrator&) =
         delete;
-    CEBFShutdownThreadRegistration& operator=(
-        const CEBFShutdownThreadRegistration&) = delete;
+    CEBFShutdownThreadRegistrator& operator=(
+        const CEBFShutdownThreadRegistrator&) = delete;
 
     EEBFResult Result() const { return mResult; }
 
 private:
-    IEBFFrameworkInternal& mEBF;
+    IEBFrameworkInternal& mEBF;
     NativeThreadHandle mThread;
     EEBFResult mResult;
 };
 
 }  // namespace ebf
 
-#endif /* CEBFSHUTDOWNTHREADREGISTRATION_HPP_ */
+#endif /* CEBFSHUTDOWNTHREADREGISTRATOR_H */

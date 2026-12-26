@@ -32,10 +32,9 @@ class CEBFEventRemovableConsumer;
 
 class CEBFEventProcessor : public IEBFEventProcessor {
 public:
-    CEBFEventProcessor(IEBFFrameworkInternal& aParent);
+    CEBFEventProcessor(IEBFrameworkInternal& aParent);
     virtual ~CEBFEventProcessor();
 
-    EEBFResult Init();
     void Tick() override;
     bool IsEventProcessingInProgress() const override;
     bool NothingToDo() const override;
@@ -53,6 +52,7 @@ protected:
         EEPStateMax
     };
 
+    EEBFResult init() override;
     void sendEvent(std::shared_ptr<IEBFEvent> aEvent);
 
     /* Events processing internals  */

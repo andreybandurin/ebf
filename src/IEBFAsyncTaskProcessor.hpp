@@ -21,15 +21,19 @@
 
 #include <memory>
 
-#include "IEBFFrameworkInternal.hpp"
+#include "EBFGeneral.hpp"
 
 namespace ebf {
 
+class IEBFrameworkInternal;
 class IEBFAsyncTask;
 
 class IEBFAsyncTaskProcessor {
+protected:
+    IEBFAsyncTaskProcessor(IEBFrameworkInternal& aEBF) : mEBF(aEBF) {}
+
 public:
-    IEBFAsyncTaskProcessor(IEBFFrameworkInternal& aEBF) : mEBF(aEBF) {}
+    static IEBFAsyncTaskProcessor* Create(IEBFrameworkInternal& aEBF);
     IEBFAsyncTaskProcessor(const IEBFAsyncTaskProcessor&) = delete;
     IEBFAsyncTaskProcessor(IEBFAsyncTaskProcessor&&) = delete;
     virtual ~IEBFAsyncTaskProcessor() = default;
@@ -38,12 +42,13 @@ public:
     IEBFAsyncTaskProcessor& operator=(IEBFAsyncTaskProcessor&&) = delete;
 
     virtual EEBFResult ExecAsyncTask(
-        const std::shared_ptr<IEBFAsyncTask>& aTask) {
-        return mEBF.ExecAsyncTask(aTask);
-    }
+        const std::shared_ptr<IEBFAsyncTask>& aTask) = 0;
 
 protected:
-    IEBFFrameworkInternal& mEBF;
+    virtual EEBFResult init() = 0;
+
+protected:
+    IEBFrameworkInternal& mEBF;
 };
 
 }  // namespace ebf

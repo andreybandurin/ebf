@@ -14,42 +14,40 @@
 #include <string>
 #include <thread>
 
-#include "IEBFFrameworkInternal.hpp"
+#include "EBFGeneral.hpp"
 #include "IEBFPlatformDependent.hpp"
 
 namespace ebf {
+
+class IEBFrameworkInternal;
 
 /*
  * Watchdog operations exposed through the framework facade. This interface
  * deliberately avoids returning the concrete CEBFWatchdog object.
  */
 class IEBFWatchdog {
+protected:
+    explicit IEBFWatchdog(IEBFrameworkInternal& aEBF) : mEBF(aEBF) {}
+
 public:
-    explicit IEBFWatchdog(IEBFFrameworkInternal& aEBF) : mEBF(aEBF) {}
+    static IEBFWatchdog* Create(IEBFrameworkInternal& aEBF);
     IEBFWatchdog(const IEBFWatchdog&) = delete;
     IEBFWatchdog(IEBFWatchdog&&) = delete;
     IEBFWatchdog& operator=(const IEBFWatchdog&) = delete;
     IEBFWatchdog& operator=(IEBFWatchdog&&) = delete;
     virtual ~IEBFWatchdog() = default;
 
-    virtual EEBFResult Watch(const std::string& aName, uint32_t aTimeoutMs) {
-        return mEBF.Watch(aName, aTimeoutMs);
-    }
-    virtual EEBFResult CoolDown(NativeThreadHandle aThread) {
-        return mEBF.CoolDown(aThread);
-    }
-    virtual EEBFResult CoolDown(const std::string& aName) {
-        return mEBF.CoolDown(aName);
-    }
-    virtual void NotifyWatchdogTimerExpired(const std::string& aName) {
-        mEBF.NotifyWatchdogTimerExpired(aName);
-    }
-    virtual void NotifyWatchdogDone(const std::string& aName) {
-        mEBF.NotifyWatchdogDone(aName);
-    }
+    virtual EEBFResult Watch(const std::string& aName, uint32_t aTimeoutMs) = 0;
+    virtual EEBFResult CoolDown(NativeThreadHandle aThread) = 0;
+    virtual EEBFResult CoolDown(const std::string& aName) = 0;
+    virtual void NotifyWatchdogTimerExpired(const std::string& aName) = 0;
+    virtual void NotifyWatchdogDone(const std::string& aName) = 0;
 
 protected:
-    IEBFFrameworkInternal& mEBF;
+    virtual EEBFResult init() = 0;
+
+protected:
+    IEBFrameworkInternal& mEBF;
 };
 
 }  // namespace ebf

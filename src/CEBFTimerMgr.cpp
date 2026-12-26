@@ -21,10 +21,10 @@
 #include <chrono>
 
 #include "CEBFLogger.hpp"
-#include "CEBFServiceEvent.hpp"
 #include "CEBFTimerMgr.hpp"
-#include "IEBFFrameworkInternal.hpp"
+#include "IEBFServiceProcessor.hpp"
 #include "IEBFTimerEvent.hpp"
+#include "IEBFrameworkInternal.hpp"
 
 namespace ebf {
 
@@ -34,7 +34,30 @@ namespace ebf {
 using namespace std;
 using namespace chrono;
 
-CEBFTimerMgr::CEBFTimerMgr(IEBFFrameworkInternal& aEBF)
+IEBFTimerMgr* IEBFTimerMgr::Create(IEBFrameworkInternal& aEBF) {
+    IEBFTimerMgr* ret = new CEBFTimerMgr(aEBF);
+
+    try {
+        if (ret) {
+            auto res = ret->init();
+
+            if (res != EEBFResOk) {
+                delete ret;
+                ret = nullptr;
+            } else {
+                LOG_DEBUG_NA(aEBF, EBF_COMPONENT_NAME,
+                             "Event Processor created successfully");
+            }
+        }
+    } catch (...) {
+        delete ret;
+        ret = nullptr;
+    }
+
+    return ret;
+}
+
+CEBFTimerMgr::CEBFTimerMgr(IEBFrameworkInternal& aEBF)
     : IEBFTimerMgr(aEBF), mQuit(false), mShutdownPrepared(false) {
     EBF_TRACE_FUNC();
 }
@@ -50,28 +73,6 @@ CEBFTimerMgr::~CEBFTimerMgr() {
     }
 
     EBF_LOG_TRACE_NA("Closed");
-}
-
-EEBFResult CEBFTimerMgr::Init() {
-    EEBFResult ret = EEBFResOk;
-
-    if (!mThread && !mQuit && !mShutdownPrepared) {
-        EBF_LOG_DEBUG_NA("Initing...");
-        mThread = make_shared<thread>([this] { exec(); });
-
-        if (mThread) {
-            EBF_LOG_DEBUG_NA("Successfully initied");
-            notify();
-        } else {
-            ret = EEBFResNoMemory;
-            EBF_LOG_ERROR_NA("Cannot init CEBFTimerMgr: no memory!");
-        }
-    } else {
-        ret = EEBFResInvalidState;
-        EBF_LOG_ERROR_NA("Already initialized!");
-    }
-
-    return ret;
 }
 
 EEBFResult CEBFTimerMgr::PrepareShutdown(uint32_t) {
@@ -263,12 +264,26 @@ EEBFResult CEBFTimerMgr::StopTimer(const char* aName) {
     return ret;
 }
 
-void CEBFTimerMgr::notify() {
-    lock_guard<mutex> lock(mSleepMtx);
-    (void)lock;
+EEBFResult CEBFTimerMgr::init() {
+    EEBFResult ret = EEBFResOk;
 
-    mSleep = true;
-    mSleepCnd.notify_one();
+    if (!mThread && !mQuit && !mShutdownPrepared) {
+        EBF_LOG_DEBUG_NA("Initing...");
+        mThread = make_shared<thread>([this] { exec(); });
+
+        if (mThread) {
+            EBF_LOG_DEBUG_NA("Successfully initied");
+            notify();
+        } else {
+            ret = EEBFResNoMemory;
+            EBF_LOG_ERROR_NA("Cannot init CEBFTimerMgr: no memory!");
+        }
+    } else {
+        ret = EEBFResInvalidState;
+        EBF_LOG_ERROR_NA("Already initialized!");
+    }
+
+    return ret;
 }
 
 void CEBFTimerMgr::exec() {
@@ -325,6 +340,14 @@ void CEBFTimerMgr::exec() {
     if (waitContext) {
         waitContext->SetResult(EEBFResOk);
     }
+}
+
+void CEBFTimerMgr::notify() {
+    lock_guard<mutex> lock(mSleepMtx);
+    (void)lock;
+
+    mSleep = true;
+    mSleepCnd.notify_one();
 }
 
 void CEBFTimerMgr::checkAndSendEvent() {

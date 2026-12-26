@@ -21,7 +21,7 @@
 #include <thread>
 
 #include "CEBFShutdown.hpp"
-#include "IEBFFrameworkInternal.hpp"
+#include "IEBFrameworkInternal.hpp"
 
 namespace ebf {
 
@@ -58,7 +58,7 @@ static bool isDeferredResult(EEBFResult aResult) {
            aResult == EEBFResNetError || aResult == EEBFResIOError;
 }
 
-CEBFShutdown::CEBFShutdown(IEBFFrameworkInternal& aEBF)
+CEBFShutdown::CEBFShutdown(IEBFrameworkInternal& aEBF)
     : mEBF(aEBF)
     , mPolicy(EBF_SF_NONE)
     , mState(EEBFShutdownStateNone)

@@ -26,19 +26,18 @@
 #include <memory>
 #include <mutex>
 
-#include "IEBFFrameworkInternal.hpp"
+#include "IEBFrameworkInternal.hpp"
 
 namespace ebf {
 
-class CEBFEventProcessor;
-class CEBFAsyncTaskProcessor;
-class CEBFWatchdog;
-class CEBFTimerMgr;
-class CServiceProcessor;
+class IEBFEventProcessor;
+class IEBFAsyncTaskProcessor;
+class IEBFWatchdog;
+class IEBFTimerMgr;
+class IEBFServiceProcessor;
 class IEBFAsyncTaskEvent;
-enum EEBFServiceEvent : unsigned;
 
-class CEBFramework : public IEBFFrameworkInternal {
+class CEBFramework : public IEBFrameworkInternal {
 public:
     CEBFramework(uint32_t aDefaultMainloopTimeoutMs,
                  uint32_t aDefaultWatchdogTimeoutMs,
@@ -46,9 +45,7 @@ public:
     virtual ~CEBFramework();
 
     bool NothingToDo() const override;
-    void Tick() override;
-    bool IsEventProcessingInProgress() const override;
-    bool IsEventQueueEmpty() const override;
+
     EEBFResult Run() override;
     EEBFResult Run(uint32_t aMainloopTimeoutMs) override;
     EEBFResult Pause() override;
@@ -66,7 +63,7 @@ public:
      * Events
      */
     void SendEvent(const IEBFEvent& aEvent) override;
-    void SendEvent(EEBFServiceEvent aCommand);
+    void SendEvent(EEBFServiceEvent aCommand) override;
 
     EEBFResult StartTimer(const char* aName, uint32_t aTimeoutMs,
                           int32_t aRepeat) override;
@@ -76,20 +73,18 @@ public:
     EEBFResult StopTimer(const char* aName) override;
 
     EEBFResult ExecAsyncTask(const IEBFAsyncTask& aTask) override;
-    EEBFResult ExecAsyncTask(
-        const std::shared_ptr<IEBFAsyncTask>& aTask) override;
+    EEBFResult ExecAsyncTask(const std::shared_ptr<IEBFAsyncTask>& aTask);
 
     /* Internal service and shutdown facade. */
-    EEBFResult InitServiceProcessor() override;
     EEBFResult RegisterShutdownParticipant(
         IEBFShutdownParticipant* aParticipant) override;
     EEBFResult RegisterShutdownThread(NativeThreadHandle& aThread) override;
     void UnregisterShutdownThread(NativeThreadHandle aThread) override;
     bool IsCurrentThreadRegistered() const override;
     bool HasShutdownParticipants() const override;
-    EEBFResult Shutdown(uint32_t aPolicy) override;
-    EEBFShutdownState ShutdownState() const override;
-    uint32_t ShutdownPolicy() const override;
+    EEBFResult Shutdown(uint32_t aPolicy) final;
+    EEBFShutdownState ShutdownState() const;
+    uint32_t ShutdownPolicy() const;
 
     // Timer Manager notifications handling
     void NotifyTimerStarted(
@@ -120,7 +115,7 @@ public:
     EEBFResult CoolDown(NativeThreadHandle aThread) override;
     EEBFResult CoolDown(const std::string& aName) override;
     void NotifyWatchdogTimerExpired(const std::string& aName) override;
-    void NotifyWatchdogDone(const std::string& aName) override;
+    void NotifyWatchdogDone(const std::string& aName);
 
 protected:
     enum EFWState {
@@ -150,13 +145,13 @@ protected:
 
     std::shared_ptr<IEBFLogger> mLogger;
 
-    std::shared_ptr<CEBFEventProcessor> mEventProcessor;
-    std::shared_ptr<CEBFTimerMgr> mTimerMgr;
-    std::shared_ptr<CEBFWatchdog> mWatchdog;
+    std::shared_ptr<IEBFEventProcessor> mEventProcessor;
+    std::shared_ptr<IEBFTimerMgr> mTimerMgr;
+    std::shared_ptr<IEBFWatchdog> mWatchdog;
     /* Destroy worker threads before the service processor's shutdown registry.
      */
-    std::shared_ptr<CServiceProcessor> mServiceProcessor;
-    std::shared_ptr<CEBFAsyncTaskProcessor> mAsyncTaskProcessor;
+    std::shared_ptr<IEBFServiceProcessor> mServiceProcessor;
+    std::shared_ptr<IEBFAsyncTaskProcessor> mAsyncTaskProcessor;
 
     EEBFLogSeverity mDefaultSeverity;
 

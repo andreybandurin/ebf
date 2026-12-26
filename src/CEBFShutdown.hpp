@@ -31,7 +31,7 @@
 
 namespace ebf {
 
-class IEBFFrameworkInternal;
+class IEBFrameworkInternal;
 
 /*
  * Coordinates shutdown of non-owning participants.
@@ -43,7 +43,7 @@ class CEBFShutdown : public IEBFShutdown {
 public:
     typedef ebf::CEBFShutdownParticipantInfo CEBFShutdownParticipantInfo;
 
-    explicit CEBFShutdown(IEBFFrameworkInternal& aEBF);
+    explicit CEBFShutdown(IEBFrameworkInternal& aEBF);
     ~CEBFShutdown() override;
 
     CEBFShutdown(const CEBFShutdown&) = delete;
@@ -111,7 +111,7 @@ private:
     std::vector<NativeThreadHandle> mThreadRegistry;
 
     /* One lazy worker owns execution of all shutdown phases. */
-    IEBFFrameworkInternal& mEBF;
+    IEBFrameworkInternal& mEBF;
 
     /* Protects the active policy; independent of the execution lock so a
      * running shutdown can be escalated while it waits for participants. */
