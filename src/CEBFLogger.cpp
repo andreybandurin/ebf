@@ -542,8 +542,7 @@ void CEBFChannelBuffer::LogStream(const char* aComponent,
     }
     message += "\n";
 
-    const bool isEBF = strcmp(aComponent, EBF_COMPONENT_NAME) == 0;
-    if (isEBF) {
+    if (strcmp(aComponent, EBF_COMPONENT_NAME) == 0) {
         message = CEBFLogHelper::CleanupLogStr(message);
     }
 
@@ -557,12 +556,6 @@ void CEBFChannelBuffer::LogStream(const char* aComponent,
         if (it != mComponentSeverity.end()) {
             allowedSeverity = it->second;
         }
-
-#ifdef DISABLE_EBF_LOGGING
-        if (isEBF) {
-            allowedSeverity = EEBFLogSeverityMax;
-        }
-#endif
 
         if (aSeverity >= allowedSeverity) {
             out(prefix + message);

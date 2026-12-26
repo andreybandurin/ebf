@@ -26,11 +26,11 @@
 #include "IEBFAsyncTaskProcessor.hpp"
 #include "IEBFEventProcessor.hpp"
 #include "IEBFServiceProcessor.hpp"
+#include "IEBFShutdownParticipant.hpp"
 #include "IEBFTimerMgr.hpp"
 #include "IEBFWatchdog.hpp"
 #include "TEBFAsyncTaskEvent.hpp"
 #include "TEBFTimerEvent.hpp"
-#include "IEBFShutdownParticipant.hpp"
 
 namespace ebf {
 
@@ -163,7 +163,6 @@ EEBFResult CEBFramework::Run(uint32_t aMainloopTimeoutMs) {
     } else {
 
         while (!exit) {
-            bool ok2process = false;
 
             /* The state can be changed outside */
             if (EFWStateClosed == mState || EFWStatePaused == mState) {
@@ -173,31 +172,22 @@ EEBFResult CEBFramework::Run(uint32_t aMainloopTimeoutMs) {
 
             // Process the queued events (if any)
             // either within mMainloopTimeoutMs time slot or
-            // single event only for EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN
+            // anyway for special timout values
             mState = EFWStateRunnng;
-            switch (aMainloopTimeoutMs) {
-                case EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN:
-                case EBF_MAINLOOP_TIMEOUT_INFINITE:
-                case EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN:
-                    /* Continue events processing */
-                    ok2process = true;
-                    break;
-
-                default: {
-                    ok2process =
-                        getRemainingTime(aMainloopTimeoutMs, startTime) > 0;
-                } break;
-            }
-
-            if (ok2process) {
+            if (EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN == aMainloopTimeoutMs ||
+                EBF_MAINLOOP_TIMEOUT_INFINITE == aMainloopTimeoutMs ||
+                EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN || aMainloopTimeoutMs ||
+                getRemainingTime(aMainloopTimeoutMs, startTime) > 0)
                 /* Process the queued event */
                 callWatched([this]() { mEventProcessor->Tick(); });
-            }
 
-            // Sleep as nothing to do
-            if (mEventProcessor->NothingToDo()) {
-                exit = sleepThenExit(aMainloopTimeoutMs, startTime);
-            }
+            // Return-and-exit if an event procvessing is completed for
+            // EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN
+            //   or all the events processing is completed for
+            //   EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN
+            // or sleep if nothing to do for
+            // EBF_MAINLOOP_TIMEOUT_INFINITE/remaining timeout
+            exit = sleepThenExit(aMainloopTimeoutMs, startTime);
 
             if (EFWStateRunnng == mState) {
                 mState = EFWStateIdle;
@@ -774,8 +764,9 @@ uint32_t CEBFramework::getRemainingTime(
 bool CEBFramework::sleepThenExit(uint32_t aMainloopTimeoutMs,
                                  const steady_clock::time_point& aStartTime) {
     bool ret = false;
+    bool sleep = NothingToDo();
 
-    if (EBF_MAINLOOP_TIMEOUT_INFINITE == aMainloopTimeoutMs) {
+    if (sleep && EBF_MAINLOOP_TIMEOUT_INFINITE == aMainloopTimeoutMs) {
         unique_lock<mutex> lock(mSleepMtx);
 
         EBF_LOG_TRACE_NA("No more events to process, waiting for condvar");
@@ -783,12 +774,15 @@ bool CEBFramework::sleepThenExit(uint32_t aMainloopTimeoutMs,
         mSleep = false;
         EBF_LOG_TRACE_NA("Condvar notified");
 
-    } else if (EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN == aMainloopTimeoutMs ||
-               EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN == aMainloopTimeoutMs) {
-        ret = NothingToDo();
+    } else if (EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN == aMainloopTimeoutMs) {
+        ret = sleep;
         EBF_LOG_TRACE_NA("No sleep required");
 
-    } else {
+    } else if (EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN == aMainloopTimeoutMs) {
+        ret = !mEventProcessor->IsEventProcessingInProgress();
+        EBF_LOG_TRACE_NA("No sleep required");
+
+    } else if (sleep) {
         auto now(steady_clock::now());
         auto elapsed = duration_cast<milliseconds>(now - aStartTime);
 
