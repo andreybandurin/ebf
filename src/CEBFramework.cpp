@@ -176,7 +176,7 @@ EEBFResult CEBFramework::Run(uint32_t aMainloopTimeoutMs) {
             mState = EFWStateRunnng;
             if (EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN == aMainloopTimeoutMs ||
                 EBF_MAINLOOP_TIMEOUT_INFINITE == aMainloopTimeoutMs ||
-                EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN || aMainloopTimeoutMs ||
+                EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN == aMainloopTimeoutMs ||
                 getRemainingTime(aMainloopTimeoutMs, startTime) > 0)
                 /* Process the queued event */
                 callWatched([this]() { mEventProcessor->Tick(); });
