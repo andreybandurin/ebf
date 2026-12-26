@@ -955,7 +955,8 @@ OR. They express the requested handling of pending work and worker threads.
 
 For each thread category (AsyncTask worker and `Run()`), `STOP`, `DETACH`,
 and `KILL` are mutually exclusive terminal handling modes. A terminal mode
-requires the corresponding `CANCEL_RUNNING` or `CANCEL_RUN_THREAD` flag.
+requires the corresponding `EBF_SF_CANCEL_RUNNING_ASYNC_TASK` or
+`EBF_SF_CANCEL_RUN_THREAD` flag.
 Forced termination is inherently unsafe: on some platforms it can terminate
 the entire process, and on others it can bypass normal C++ cleanup. Detaching
 also means the framework no longer joins that thread; the application must
