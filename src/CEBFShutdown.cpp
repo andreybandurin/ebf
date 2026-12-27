@@ -33,20 +33,17 @@ static const unsigned int SHUTDOWN_RETRY_DELAY_MS = 100;
 
 static const uint32_t SHUTDOWN_KNOWN_FLAGS =
     EBF_SF_CANCEL_PENDING_ASYNC_TASK | EBF_SF_CANCEL_RUNNING_ASYNC_TASK |
-    EBF_SF_CANCEL_RUN_THREAD | EBF_SF_STOP_CANCELLED_ASYNC_TASK |
-    EBF_SF_STOP_CANCELLED_RUN | EBF_SF_DETACH_CANCELLED_ASYNC_TASK |
+    EBF_SF_CANCEL_RUN_THREAD | EBF_SF_DETACH_CANCELLED_ASYNC_TASK |
     EBF_SF_DETACH_CANCELLED_RUN | EBF_SF_KILL_CANCELLED_ASYNC_TASK |
     EBF_SF_KILL_CANCELLED_RUN;
 
-static uint32_t terminalLevel(uint32_t aPolicy, uint32_t aStop,
-                              uint32_t aDetach, uint32_t aKill) {
+static uint32_t terminalLevel(uint32_t aPolicy, uint32_t aDetach,
+                              uint32_t aKill) {
     uint32_t ret = 0;
 
     if (aPolicy & aKill) {
         ret = 3;
     } else if (aPolicy & aDetach) {
-        ret = 2;
-    } else if (aPolicy & aStop) {
         ret = 1;
     }
 
@@ -339,12 +336,10 @@ EEBFResult CEBFShutdown::validatePolicy(uint32_t aPolicy) const {
     }
 
     const uint32_t asyncTerminal =
-        aPolicy &
-        (EBF_SF_STOP_CANCELLED_ASYNC_TASK | EBF_SF_DETACH_CANCELLED_ASYNC_TASK |
-         EBF_SF_KILL_CANCELLED_ASYNC_TASK);
+        aPolicy & (EBF_SF_DETACH_CANCELLED_ASYNC_TASK |
+                   EBF_SF_KILL_CANCELLED_ASYNC_TASK);
     const uint32_t runTerminal =
-        aPolicy & (EBF_SF_STOP_CANCELLED_RUN | EBF_SF_DETACH_CANCELLED_RUN |
-                   EBF_SF_KILL_CANCELLED_RUN);
+        aPolicy & (EBF_SF_DETACH_CANCELLED_RUN | EBF_SF_KILL_CANCELLED_RUN);
 
     if (ret == EEBFResOk &&
         ((asyncTerminal && (asyncTerminal & (asyncTerminal - 1))) ||
@@ -375,20 +370,17 @@ bool CEBFShutdown::isPolicyEscalationAllowed(uint32_t aCurrentPolicy,
     }
 
     if (ret &&
-        terminalLevel(aNewPolicy, EBF_SF_STOP_CANCELLED_ASYNC_TASK,
-                      EBF_SF_DETACH_CANCELLED_ASYNC_TASK,
+        terminalLevel(aNewPolicy, EBF_SF_DETACH_CANCELLED_ASYNC_TASK,
                       EBF_SF_KILL_CANCELLED_ASYNC_TASK) <
-            terminalLevel(aCurrentPolicy, EBF_SF_STOP_CANCELLED_ASYNC_TASK,
-                          EBF_SF_DETACH_CANCELLED_ASYNC_TASK,
+            terminalLevel(aCurrentPolicy, EBF_SF_DETACH_CANCELLED_ASYNC_TASK,
                           EBF_SF_KILL_CANCELLED_ASYNC_TASK)) {
         ret = false;
     }
 
     if (ret &&
-        terminalLevel(aNewPolicy, EBF_SF_STOP_CANCELLED_RUN,
-                      EBF_SF_DETACH_CANCELLED_RUN, EBF_SF_KILL_CANCELLED_RUN) <
-            terminalLevel(aCurrentPolicy, EBF_SF_STOP_CANCELLED_RUN,
-                          EBF_SF_DETACH_CANCELLED_RUN,
+        terminalLevel(aNewPolicy, EBF_SF_DETACH_CANCELLED_RUN,
+                      EBF_SF_KILL_CANCELLED_RUN) <
+            terminalLevel(aCurrentPolicy, EBF_SF_DETACH_CANCELLED_RUN,
                           EBF_SF_KILL_CANCELLED_RUN)) {
         ret = false;
     }
