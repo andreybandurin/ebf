@@ -213,6 +213,7 @@ EEBFResult CEBFWatchdog::Watch(const std::string& aName, uint32_t aTimeoutMs) {
         } else if (it->IsWatched()) {
             EBF_LOG_WARNING("Watcher %s already exists & active!",
                             aName.c_str());
+            ret = EEBFResAlreadyExists;
         } else {
             EBF_LOG_TRACE("Watcher %s already exists, activate", aName.c_str());
             it->WatchMe();
