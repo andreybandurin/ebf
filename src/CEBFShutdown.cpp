@@ -237,9 +237,6 @@ void CEBFShutdown::coordinatorLoop() {
         mRequestPending = false;
     }
 
-    /* Drain all active user callbacks before invoking shutdown participants. */
-    mEBF.WaitForUserCallbacks();
-
     EEBFResult result = EEBFResUnknown;
     try {
         result = executeShutdown();
@@ -284,6 +281,14 @@ EEBFResult CEBFShutdown::executeShutdown() {
 
     if (continueShutdown &&
         currentState == EEBFShutdownStateWaitForCompletion) {
+        /*
+         * Participants have now received the Started phase and can request
+         * cancellation of active callbacks. Only then is it safe to drain
+         * the callback counter; waiting before Started would deadlock when a
+         * running AsyncTask requires deferred cancellation.
+         */
+        mEBF.WaitForUserCallbacks();
+
         EEBFResult phaseResult = runWaitPhase();
         ret = mergeResult(ret, phaseResult);
         if (phaseResult != EEBFResOk &&
