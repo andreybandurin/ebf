@@ -16,6 +16,7 @@
  * along with this program.  If not, see <https://gnu.org>.
  *****************************************************************************/
 
+#include <cxxabi.h>
 #include <mutex>
 
 #include "CEBFAsyncTaskProcessor.hpp"
@@ -152,6 +153,9 @@ void CEBFAsyncTaskThread::exec() {
                 try {
                     res = task->Exec(mEBF);
                     resEvent = task->GetResult(res);
+                } catch (abi::__forced_unwind&) {
+                    // Forwar this special exception for pthread_cancel support
+                    throw;
                 } catch (...) {
                     res = EEBFResUnknown;
                 }
