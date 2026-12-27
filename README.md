@@ -946,16 +946,15 @@ OR. They express the requested handling of pending work and worker threads.
 | `EBF_SF_CANCEL_PENDING_ASYNC_TASK` | Cancel AsyncTasks that have not started. |
 | `EBF_SF_CANCEL_RUNNING_ASYNC_TASK` | Request cancellation of running AsyncTask worker threads. |
 | `EBF_SF_CANCEL_RUN_THREAD` | Request cancellation of the thread executing `Run()`. |
-| `EBF_SF_STOP_CANCELLED_ASYNC_TASK` | After requesting cancellation, stop waiting for the affected AsyncTask worker thread. |
-| `EBF_SF_STOP_CANCELLED_RUN` | After requesting cancellation, stop waiting for the `Run()` thread. |
 | `EBF_SF_DETACH_CANCELLED_ASYNC_TASK` | Detach the affected AsyncTask worker thread rather than waiting for it to be joined. |
 | `EBF_SF_DETACH_CANCELLED_RUN` | Detach the affected `Run()` thread rather than waiting for it to be joined. |
 | `EBF_SF_KILL_CANCELLED_ASYNC_TASK` | Request forced termination of the affected AsyncTask worker thread. This is platform-dependent and may have process-wide consequences. |
 | `EBF_SF_KILL_CANCELLED_RUN` | Request forced termination of the `Run()` thread. This is platform-dependent and may have process-wide consequences. |
 
-For each thread category (AsyncTask worker and `Run()`), `STOP`, `DETACH`,
-and `KILL` are mutually exclusive terminal handling modes. A terminal mode
-requires the corresponding `EBF_SF_CANCEL_RUNNING_ASYNC_TASK` or
+For each thread category (AsyncTask worker and `Run()`), `DETACH` and `KILL`
+are mutually exclusive alternatives to the default behavior. By default,
+shutdown waits for the cancelled thread to finish and joins it. `DETACH` and
+`KILL` require the corresponding `EBF_SF_CANCEL_RUNNING_ASYNC_TASK` or
 `EBF_SF_CANCEL_RUN_THREAD` flag.
 Forced termination is inherently unsafe: on some platforms it can terminate
 the entire process, and on others it can bypass normal C++ cleanup. Detaching
@@ -973,14 +972,13 @@ ordinal severity values.
 | `EBF_SF_NONE` | Graceful shutdown. |
 | `EBF_SF_CANCEL_PENDING` | Cancel pending AsyncTasks. |
 | `EBF_SF_CANCEL_RUNNING` | Cancel pending AsyncTasks, request cancellation of running AsyncTasks, and request cancellation of the `Run()` thread. |
-| `EBF_SF_STOP_CANCELLED` | `EBF_SF_CANCEL_RUNNING` plus stop waiting for cancelled AsyncTask and `Run()` threads. |
 | `EBF_SF_DETACH_CANCELLED` | `EBF_SF_CANCEL_RUNNING` plus detach cancelled AsyncTask and `Run()` threads. |
 | `EBF_SF_KILL_CANCELLED` | `EBF_SF_CANCEL_RUNNING` plus forced termination requests for cancelled AsyncTask and `Run()` threads. |
 
 A policy may be escalated after shutdown starts, but not weakened. For
-example, adding cancellation or moving from `STOP` to `DETACH` / `KILL` is an
-escalation. Removing an active flag or selecting a less strict terminal mode
-is rejected. The `EBF_SF_CANCEL_PENDING` aggregate applies only to pending
+example, adding cancellation or moving from the default wait-and-join behavior
+to `DETACH` or `KILL` is an escalation. Removing an active flag or selecting
+a less strict terminal mode is rejected. The `EBF_SF_CANCEL_PENDING` aggregate applies only to pending
 AsyncTasks; queued events are governed by `Run()`, `Exit()`, and `Abort()`, not
 by a shutdown policy flag.
 
