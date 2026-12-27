@@ -166,7 +166,7 @@ void CEBFAsyncTaskThread::exec() {
 
                 private:
                     IEBFrameworkInternal& mEBF;
-                    const std::string& mName;
+                    const std::string mName;
                     bool mActive;
                 };
 
