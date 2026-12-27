@@ -141,28 +141,67 @@ void CEBFAsyncTaskThread::exec() {
                 mEBF.NotifyAsyncTaskStarted(task->Name(), EEBFResOk);
                 mEBF.NotifyThreadRun();
 
-                if (task->Timeout() != EBF_NO_WATCHDOG) {
-                    mEBF.Watch(task->Name(), task->Timeout());
-                }
+                /*
+                 * Keep watchdog activation and user-callback accounting
+                 * exception-safe. Local guards are sufficient because this
+                 * lifecycle is specific to the AsyncTask worker.
+                 */
+                class CWatchdogCooldownGuard {
+                public:
+                    CWatchdogCooldownGuard(IEBFrameworkInternal& aEBF,
+                                           const std::string& aName,
+                                           uint32_t aTimeoutMs)
+                        : mEBF(aEBF), mName(aName), mActive(false) {
+                        if (aTimeoutMs != EBF_NO_WATCHDOG) {
+                            mActive = (mEBF.Watch(mName, aTimeoutMs) ==
+                                       EEBFResOk);
+                        }
+                    }
+
+                    ~CWatchdogCooldownGuard() noexcept {
+                        if (mActive) {
+                            (void)mEBF.CoolDown(mName);
+                        }
+                    }
+
+                private:
+                    IEBFrameworkInternal& mEBF;
+                    const std::string& mName;
+                    bool mActive;
+                };
+
+                class CUserCallbackGuard {
+                public:
+                    explicit CUserCallbackGuard(IEBFrameworkInternal& aEBF)
+                        : mEBF(aEBF) {
+                        mEBF.EnterUserCallback();
+                    }
+
+                    ~CUserCallbackGuard() noexcept {
+                        mEBF.LeaveUserCallback();
+                    }
+
+                private:
+                    IEBFrameworkInternal& mEBF;
+                };
+
+                CWatchdogCooldownGuard watchdogGuard(
+                    mEBF, task->Name(), task->Timeout());
 
                 /*
-                 * Exec() and GetResult() form one logical user-code scope.
-                 * The counter is released even when user code throws.
+                 * Exec() and GetResult() are one logical user-code scope.
+                 * The guard also releases the callback counter when POSIX
+                 * deferred cancellation unwinds through this function.
                  */
-                mEBF.EnterUserCallback();
+                CUserCallbackGuard callbackGuard(mEBF);
                 try {
                     res = task->Exec(mEBF);
                     resEvent = task->GetResult(res);
                 } catch (abi::__forced_unwind&) {
-                    // Forwar this special exception for pthread_cancel support
+                    // Forward this special exception for pthread_cancel support.
                     throw;
                 } catch (...) {
                     res = EEBFResUnknown;
-                }
-                mEBF.LeaveUserCallback();
-
-                if (mTask->Timeout() != EBF_NO_WATCHDOG) {
-                    mEBF.CoolDown(task->Name());
                 }
 
                 EBF_LOG_INFO("Task %s completed, result: %s",
