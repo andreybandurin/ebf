@@ -1,5 +1,5 @@
 /*****************************************************************************
- * CEBFFramework.cpp - Event-Based Framework main class implementation
+ * CEBFAsyncTaskPool.hpp - EBF Async task pool implementation
  * Copyright (C) 2026 Andrey Bandurin <Andrey.Bandurin@gmail.com>
  *
  * This program is free software: you can redistribute it and/or modify
@@ -16,820 +16,421 @@
  * along with this program.  If not, see <https://gnu.org>.
  *****************************************************************************/
 
-#include <chrono>
-#include <iostream>
+#include <cxxabi.h>
+#include <mutex>
+#include <cstring>
 
+#include "IEBFPlatformDependent.hpp"
+
+#if defined(_WIN32) || defined(_WIN64)
+#include <windows.h>
+#else
+#include <pthread.h>
+#include <signal.h>
+#endif
+
+#include "CEBFAsyncTaskProcessor.hpp"
+#include "CEBFAsyncTaskThread.hpp"
 #include "CEBFLogger.hpp"
 #include "CEBFShutdownThreadRegistrator.hpp"
-#include "CEBFramework.hpp"
+#include "CEBFWatchdog.hpp"
 #include "IEBFAsyncTask.hpp"
-#include "IEBFAsyncTaskProcessor.hpp"
-#include "IEBFEventProcessor.hpp"
-#include "IEBFServiceProcessor.hpp"
-#include "IEBFShutdownParticipant.hpp"
-#include "IEBFTimerMgr.hpp"
-#include "IEBFWatchdog.hpp"
+#include "IEBFrameworkInternal.hpp"
 #include "TEBFAsyncTaskEvent.hpp"
-#include "TEBFTimerEvent.hpp"
 
 namespace ebf {
 
 using namespace std;
-using namespace chrono;
 
-#define MIN_TIME_TO_PROCESS_EVENT 2
-#define WAIT_INFINITY UINT32_MAX
-#define EBF_MAIN_THREAD_NAME "_EBF:RunThread"
+const char* CEBFAsyncTaskThread::StrEATState[] = {
+    "EATStateEmpty", "EATStateRunning", "EATStateActive", "EATStateFailed",
+    "EATStateExited", "EATStateMax"};
 
-const char* EBF_COMPONENT_NAME = "EBF";
-
-const char* StrEEBFResult[] = {"EEBFResOk",           "EEBFResNotSupported",
-                               "EEBFResIOError",      "EEBFResNetError",
-                               "EEBFResBusy",         "EEBFResTimeout",
-                               "EEBFResInvalidState", "EEBFResInvalidArgument",
-                               "EEBFResNoMemory",     "EEBFResAccess",
-                               "EEBFResNoEntity",     "EEBFResAlreadyExists",
-                               "EEBFResPending",      "EEBFResFatal",
-                               "EEBFResLowPriority",  "EEBFResUnknown",
-                               "EEBFResMax"};
-const char* StrEEBFTaskPriority[] = {
-    "EEBFTaskPriImmediately", "EEBFTaskPriHigh",       "EEBFTaskPriNormal",
-    "EEBFTaskPriLow",         "EEBFTaskPriIfPossible", "EEBFTaskPriMax"};
-const char* CEBFramework::StrEFWState[] = {"EFWStateNotInitialized",
-                                           "EFWStateIniting",
-                                           "EFWStateIdle",
-                                           "EFWStateRunnng",
-                                           "EFWStatePaused",
-                                           "EFWStateClosed",
-                                           "EFWStateMax"};
-
-IEBFramework* IEBFramework::Create() {
-    return Create(EBF_MAINLOOP_TIMEOUT_INFINITE, EBF_NO_WATCHDOG,
-                  EEBFLogSeverityInfo);
-}
-
-IEBFramework* IEBFramework::Create(uint32_t aDefaultMainloopTimeoutMs,
-                                   uint32_t aDefaultWatchdogTimeoutMs,
-                                   EEBFLogSeverity aDefaultSeverity) {
-    IEBFramework* ret = new CEBFramework(
-        aDefaultMainloopTimeoutMs, aDefaultWatchdogTimeoutMs, aDefaultSeverity);
-
-    try {
-        if (ret) {
-            auto res = ret->init();
-
-            if (res != EEBFResOk) {
-                delete ret;
-                ret = nullptr;
-            } else {
-                LOG_DEBUG_NA(*ret, EBF_COMPONENT_NAME,
-                             "EBF created successfully");
-            }
-        }
-    } catch (...) {
-        delete ret;
-        ret = nullptr;
-    }
-
-    return ret;
-}
-
-CEBFramework::CEBFramework(uint32_t aDefaultMainloopTimeoutMs,
-                           uint32_t aDefaultWatchdogTimeoutMs,
-                           EEBFLogSeverity aDefaultSeverity)
-    : IEBFrameworkInternal(aDefaultMainloopTimeoutMs, aDefaultWatchdogTimeoutMs)
-    , mState(EFWStateNotInitialized)
-    , mDefaultSeverity(aDefaultSeverity) {
+CEBFAsyncTaskThread::CEBFAsyncTaskThread(IEBFrameworkInternal& aEBF,
+                                         CEBFAsyncTaskProcessor& aProcessor)
+    : mEBF(aEBF)
+    , mProcessor(aProcessor)
+    , mState(EATStateEmpty)
+    , mExit(false) {
     static_assert(
-        sizeof(StrEEBFResult) / sizeof(StrEEBFResult[0]) == EEBFResMax + 1,
-        "StrEEBFResult & EEBFResult size mismatch");
-    static_assert(
-        sizeof(StrEEBFTaskPriority) / sizeof(StrEEBFTaskPriority[0]) ==
-            EEBFTaskPriMax + 1,
-        "StrEEBFTaskPriority & EEBFTaskPriority size mismatch");
-    static_assert(
-        sizeof(StrEFWState) / sizeof(StrEFWState[0]) == EFWStateMax + 1,
-        "StrEFWState & EFWState size mismatch");
-}
-
-CEBFramework::~CEBFramework() {
+        sizeof(StrEATState) / sizeof(StrEATState[0]) == EATStateMax + 1,
+        "StrEATState & EEATState size mismatch");
     EBF_TRACE_FUNC();
+    try {
+        mThread = std::move(thread([this] { exec(); }));
+    } catch (const exception& e) {
+        EBF_LOG_ERROR("Cannot start thread: %s!", e.what());
+    } catch (...) {
+        EBF_LOG_ERROR_NA("Cannot start thread: unknown error!");
+    }
 
-    /* Complete managed shutdown before owned components begin destruction. */
-    if (mServiceProcessor && mServiceProcessor->HasShutdownParticipants() &&
-        ShutdownState() != EEBFShutdownStateCompleted) {
-        Shutdown(ShutdownPolicy());
+    if (!mThread.joinable()) {
+        mState = EATStateFailed;
     }
 }
 
-bool CEBFramework::NothingToDo() const {
-    bool ret = true;
-
-    if (mState != EFWStateNotInitialized) {
-        ret = mEventProcessor && mEventProcessor->NothingToDo();
+CEBFAsyncTaskThread::~CEBFAsyncTaskThread() {
+    exit();
+    if (mThread.joinable()) {
+        mThread.join();
     }
+}
 
+EEBFResult CEBFAsyncTaskThread::CancelPending() {
+    EEBFResult ret = EEBFResNoEntity;
+    shared_ptr<IEBFAsyncTask> task;
+    {
+        lock_guard<mutex> lock(mTaskMtx);
+        (void)lock;
+        if (mState == EATStateRunning && mTask) {
+            task = mTask;
+            mTask.reset();
+            mTaskReady = false;
+            mState = EATStateEmpty;
+            ret = EEBFResOk;
+        }
+    }
+    if (task) {
+        mEBF.NotifyAsyncTaskCompleted(
+            task->Name(),
+            CEBFAsyncTaskCompletedEvent(task->Name(), EEBFResInvalidState));
+    }
     return ret;
 }
 
-EEBFResult CEBFramework::Run() {
-    return Run(mDefaultMainloopTimeoutMs);
+EEBFResult CEBFAsyncTaskThread::CancelRunning() {
+    EEBFResult ret = EEBFResNotSupported;
+    if (mState == EATStateActive) {
+#if defined(__unix__)
+        ret = (pthread_cancel(mThread.native_handle()) == 0)
+                  ? EEBFResOk
+                  : EEBFResIOError;
+#elif defined(_WIN32) || defined(_WIN64)
+        NativeThreadHandle handle = getNativeThreadHandle(mThread);
+        if (isValidNativeThreadHandle(handle)) {
+            if (::CancelSynchronousIo(handle)) {
+                ret = EEBFResOk;
+            } else if (::GetLastError() == ERROR_NOT_FOUND) {
+                ret = EEBFResNotSupported;
+            } else {
+                ret = EEBFResIOError;
+            }
+            closeNativeThreadHandle(handle);
+        } else {
+            ret = EEBFResIOError;
+        }
+#endif
+    }
+    return ret;
 }
 
-EEBFResult CEBFramework::Run(uint32_t aMainloopTimeoutMs) {
-    CEBFShutdownThreadRegistrator threadRegistration(*this);
-    auto startTime = steady_clock::now();
-    EEBFResult ret = threadRegistration.Result();
-    bool exit = false;
+#if defined(__unix__)
+static void asyncTaskThreadExitHandler(int) { pthread_exit(0); }
+#endif
 
-    if (ret != EEBFResOk) {
-        EBF_LOG_ERROR_NA("Cannot register Run() thread for shutdown tracking");
-    } else if (ShutdownState() == EEBFShutdownStateCompleted) {
-        EBF_LOG_ERROR_NA("Run() cannot be called after shutdown completed");
-        ret = EEBFResInvalidState;
-    } else if (EFWStateNotInitialized == mState || EFWStateIniting == mState) {
-        if (mLogger) {
-            EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
-        }
-        ret = EEBFResInvalidState;
+EEBFResult CEBFAsyncTaskThread::Kill() {
+    EEBFResult ret = EEBFResNotSupported;
+#if defined(__unix__)
+    struct sigaction actions;
+    memset(&actions, 0, sizeof(actions));
+    sigemptyset(&actions.sa_mask);
+    actions.sa_flags = 0;
+    actions.sa_handler = asyncTaskThreadExitHandler;
+    if (sigaction(SIGUSR1, &actions, NULL) == 0) {
+        ret = (pthread_kill(mThread.native_handle(), SIGUSR1) == 0)
+                  ? EEBFResOk
+                  : EEBFResIOError;
     } else {
-
-        while (!exit) {
-
-            /* The state can be changed outside */
-            if (EFWStateClosed == mState || EFWStatePaused == mState) {
-                EBF_LOG_INFO("State is %s, exit", StrEFWState[(int)mState]);
-                break;
-            }
-
-            // Process the queued events (if any)
-            // either within mMainloopTimeoutMs time slot or
-            // anyway for special timout values
-            mState = EFWStateRunnng;
-            if (EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN == aMainloopTimeoutMs ||
-                EBF_MAINLOOP_TIMEOUT_INFINITE == aMainloopTimeoutMs ||
-                EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN == aMainloopTimeoutMs ||
-                getRemainingTime(aMainloopTimeoutMs, startTime) > 0)
-                /* Process the queued event */
-                callWatched([this]() { mEventProcessor->Tick(); });
-
-            // Return-and-exit if an event procvessing is completed for
-            // EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN
-            //   or all the events processing is completed for
-            //   EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN
-            // or sleep if nothing to do for
-            // EBF_MAINLOOP_TIMEOUT_INFINITE/remaining timeout
-            exit = sleepThenExit(aMainloopTimeoutMs, startTime);
-
-            if (EFWStateRunnng == mState) {
-                mState = EFWStateIdle;
+        ret = EEBFResIOError;
+    }
+#elif defined(_WIN32) || defined(_WIN64)
+    NativeThreadHandle handle = getNativeThreadHandle(mThread);
+    if (isValidNativeThreadHandle(handle)) {
+        {
+            lock_guard<mutex> lock(mCallbackMtx);
+            ret = ::TerminateThread(handle, 0) ? EEBFResOk : EEBFResIOError;
+            if (ret == EEBFResOk && mCallbackActive) {
+                mCallbackActive = false;
+                mEBF.LeaveUserCallback();
             }
         }
-    }
-
-    /*
-     * Shutdown runs only after the event loop has left its event handler.
-     * This preserves the existing Abort semantics and avoids starting the
-     * coordinated shutdown from inside the service-event callback.
-     */
-    /*
-     * Do not complete an empty coordinator: a later destructor-triggered
-     * shutdown must still be able to escalate the active policy once its
-     * participants have been registered.
-     */
-    if (mState == EFWStateClosed && mServiceProcessor &&
-        mServiceProcessor->HasShutdownParticipants() &&
-        ShutdownState() != EEBFShutdownStateCompleted) {
-        EEBFResult shutdownResult = Shutdown(EBF_SF_NONE);
-
+        closeNativeThreadHandle(handle);
         if (ret == EEBFResOk) {
-            ret = shutdownResult;
+            mEBF.NotifyWatchdogDone(Name());
+            NativeThreadHandle registeredHandle = getNativeThreadHandle(mThread);
+            if (isValidNativeThreadHandle(registeredHandle)) {
+                mEBF.UnregisterShutdownThread(registeredHandle);
+            }
+            notifyThreadExited();
         }
+    } else {
+        ret = EEBFResIOError;
     }
-
+#endif
     return ret;
 }
 
-EEBFResult CEBFramework::Pause() {
+EEBFResult CEBFAsyncTaskThread::Detach() {
     EEBFResult ret = EEBFResOk;
-    EFWState old_state(mState);
-
-    if (EFWStateNotInitialized == mState || EFWStateIniting == mState) {
-        if (mLogger) {
-            EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
-        }
-        ret = EEBFResInvalidState;
-    } else {
-        if (EFWStateIdle == mState || EFWStateRunnng == mState) {
-            mState = EFWStatePaused;
-            notify();
-        } else {
-            ret = EEBFResInvalidState;
-        }
-
-        if (old_state != mState) {
-            EBF_LOG_INFO("State %s => %s, result: %s",
-                         StrEFWState[(int)old_state], StrEFWState[(int)mState],
-                         StrEEBFResult[(int)ret]);
+    if (mThread.joinable()) {
+        try {
+            mThread.detach();
+        } catch (...) {
+            ret = EEBFResIOError;
         }
     }
-
     return ret;
 }
 
-EEBFResult CEBFramework::Resume() {
-    EEBFResult ret = EEBFResOk;
-    EFWState old_state(mState);
+void CEBFAsyncTaskThread::RequestExit() { exit(); }
 
-    if (EFWStateNotInitialized == mState || EFWStateIniting == mState) {
-        if (mLogger) {
-            EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
-        }
-        ret = EEBFResInvalidState;
-    } else {
-        if (EFWStatePaused == mState) {
-            mState = EFWStateIdle;
-            notify();
-        } else {
-            ret = EEBFResInvalidState;
-        }
-
-        if (old_state != mState) {
-            EBF_LOG_INFO("State %s => %s, result: %s",
-                         StrEFWState[(int)old_state], StrEFWState[(int)mState],
-                         StrEEBFResult[(int)ret]);
-        }
-    }
-
-    return ret;
+void CEBFAsyncTaskThread::WaitForExit() {
+    unique_lock<mutex> lock(mExitMtx);
+    mExitCnd.wait(lock, [this]() { return mThreadExited.load(); });
 }
 
-EEBFResult CEBFramework::Abort() {
-    EEBFResult ret = EEBFResOk;
-    EFWState old_state(mState);
-
-    if (EFWStateNotInitialized == mState || EFWStateIniting == mState) {
-        if (mLogger) {
-            EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
-        }
-        ret = EEBFResInvalidState;
-    } else {
-        if (EFWStateIdle == mState || EFWStatePaused == mState ||
-            EFWStateRunnng == mState) {
-            mState = EFWStateClosed;
-            notify();
-        } else {
-            ret = EEBFResInvalidState;
-        }
-
-        if (old_state != mState) {
-            EBF_LOG_INFO("State %s => %s, result: %s",
-                         StrEFWState[(int)old_state], StrEFWState[(int)mState],
-                         StrEEBFResult[(int)ret]);
-        }
-    }
-
-    return ret;
-}
-
-EEBFResult CEBFramework::Exit() {
-    EEBFResult ret = EEBFResOk;
-    EFWState old_state(mState);
-
-    if (EFWStateNotInitialized == mState || EFWStateIniting == mState) {
-        if (mLogger) {
-            EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
-        }
-        ret = EEBFResInvalidState;
-    } else {
-        if (EFWStateIdle == mState || EFWStateRunnng == mState ||
-            EFWStatePaused == mState) {
-            EBF_LOG_INFO_NA("Closing EBF requiest received");
-            SendEvent(EEBFServiceEventCmdExit);
-        } else {
-            ret = EEBFResInvalidState;
-        }
-
-        if (old_state != mState) {
-            EBF_LOG_INFO("State %s => %s, result: %s",
-                         StrEFWState[(int)old_state], StrEFWState[(int)mState],
-                         StrEEBFResult[(int)ret]);
-        }
-    }
-
-    return ret;
-}
-
-EEBFResult CEBFramework::SubscribeConsumer(IEBFEventConsumer* aConsumer) {
-    EEBFResult ret = EEBFResOk;
-
-    if (EFWStateNotInitialized == mState) {
-        if (mLogger) {
-            EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
-        }
-        ret = EEBFResInvalidState;
-    } else {
-        ret = mEventProcessor->SubscribeConsumer(aConsumer);
-    }
-
-    return ret;
-}
-
-EEBFResult CEBFramework::UnsubscribeConsumer(IEBFEventConsumer* aConsumer) {
-    EEBFResult ret = EEBFResOk;
-    if (EFWStateNotInitialized == mState) {
-        if (mLogger) {
-            EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
-        }
-        ret = EEBFResInvalidState;
-    } else {
-        ret = mEventProcessor->UnsubscribeConsumer(aConsumer);
-    }
-
-    return ret;
-}
-
-void CEBFramework::SendEvent(const IEBFEvent& aEvent) {
-    if (EFWStateNotInitialized == mState) {
-        if (mLogger) {
-            EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
-        }
-    } else {
-        EBF_TRACE_FUNC();
-        mEventProcessor->SendEvent(aEvent);
-        notify();
+void CEBFAsyncTaskThread::Join() {
+    if (mThread.joinable() && mThread.get_id() != this_thread::get_id()) {
+        mThread.join();
     }
 }
 
-void CEBFramework::SendEvent(EEBFServiceEvent aCommand) {
-    SendEvent(CEBFServiceEvent{aCommand});
-}
-
-EEBFResult CEBFramework::StartTimer(const char* aName, uint32_t aTimeoutMs,
-                                    int32_t aRepeat) {
-    EEBFResult ret = EEBFResOk;
-
-    if (EFWStateNotInitialized == mState || EFWStateIniting == mState) {
-        if (mLogger) {
-            EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
+void CEBFAsyncTaskThread::notifyThreadExited() {
+    shared_ptr<IEBFAsyncTask> cancelledTask;
+    {
+        lock_guard<mutex> lock(mTaskMtx);
+        (void)lock;
+        if ((mState == EATStateActive || mState == EATStateRunning) && mTask) {
+            cancelledTask = mTask;
+            mTask.reset();
         }
-        ret = EEBFResInvalidState;
-    } else {
-        ret = mTimerMgr->StartTimer(aName, aTimeoutMs, aRepeat);
+        if (mState != EATStateFailed) {
+            mState = EATStateExited;
+        }
     }
 
-    return ret;
-}
-
-EEBFResult CEBFramework::RestartTimer(const char* aName, uint32_t aTimeoutMs,
-                                      int32_t aRepeat) {
-    EEBFResult ret = EEBFResOk;
-
-    if (EFWStateNotInitialized == mState || EFWStateIniting == mState) {
-        if (mLogger) {
-            EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
-        }
-        ret = EEBFResInvalidState;
-    } else {
-        ret = mTimerMgr->RestartTimer(aName, aTimeoutMs, aRepeat);
+    if (cancelledTask) {
+        mEBF.NotifyAsyncTaskCompleted(
+            cancelledTask->Name(),
+            CEBFAsyncTaskCompletedEvent(cancelledTask->Name(),
+                                        EEBFResInvalidState));
+        mProcessor.OnTaskCompleted();
     }
 
-    return ret;
-}
-
-bool CEBFramework::IsTimerActive(const char* aName) const {
-    bool ret = false;
-
-    if (EFWStateNotInitialized == mState || EFWStateIniting == mState) {
-        if (mLogger) {
-            EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
-        }
-    } else {
-        ret = mTimerMgr->IsTimerActive(aName);
+    {
+        lock_guard<mutex> lock(mExitMtx);
+        mThreadExited = true;
+        mExitCnd.notify_all();
     }
-
-    return ret;
 }
 
-EEBFResult CEBFramework::StopTimer(const char* aName) {
-    EEBFResult ret = EEBFResOk;
-
-    if (EFWStateNotInitialized == mState || EFWStateIniting == mState) {
-        if (mLogger) {
-            EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
-        }
-        ret = EEBFResInvalidState;
-    } else {
-        ret = mTimerMgr->StopTimer(aName);
-    }
-
-    return ret;
+bool CEBFAsyncTaskThread::operator==(const IEBFAsyncTask& aInstance) const {
+    return operator==(aInstance.Name());
 }
 
-EEBFResult CEBFramework::ExecAsyncTask(const IEBFAsyncTask& aTask) {
-    return ExecAsyncTask(aTask.Clone());
-}
-
-EEBFResult CEBFramework::ExecAsyncTask(
+EEBFResult CEBFAsyncTaskThread::Exec(
     const std::shared_ptr<IEBFAsyncTask>& aTask) {
     EEBFResult ret = EEBFResOk;
 
-    if (EFWStateNotInitialized == mState || EFWStateIniting == mState) {
-        if (mLogger) {
-            EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
-        }
+    if (mState != EATStateEmpty) {
+        EBF_LOG_ERROR("Task state is %s, cannot set new task %s!",
+                      StrEATState[(int)mState], aTask->Name().c_str());
         ret = EEBFResInvalidState;
-    } else if (!aTask) {
-        ret = EEBFResInvalidArgument;
     } else {
-        ret = mAsyncTaskProcessor->ExecAsyncTask(aTask);
-    }
 
-    return ret;
-}
-
-void CEBFramework::NotifyTimerStarted(
-    const string& aName, const steady_clock::time_point& aEndTime) {
-    if (EFWStateNotInitialized == mState) {
-        if (mLogger) {
-            EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
-        }
-    } else {
-        auto systemEnd =
-            system_clock::now() + duration_cast<system_clock::duration>(
-                                      aEndTime - steady_clock::now());
-
-        SendEvent(CEBFTimerStartedEvent(aName, systemEnd));
-    }
-}
-
-void CEBFramework::NotifyTimerExpired(
-    const string& aName, const steady_clock::time_point& aEndTime) {
-    if (EFWStateNotInitialized == mState) {
-        if (mLogger) {
-            EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
-        }
-    } else {
-        auto systemEnd =
-            system_clock::now() + duration_cast<system_clock::duration>(
-                                      aEndTime - steady_clock::now());
-
-#ifdef EBF_CALL_WATCHDOG_DIRECTLY
-        NotifyWatchdogTimerExpired(aName);
-#else
-        SendEvent(CEBFWDTimerExpiredEvent(aName, systemEnd));
-#endif
-        SendEvent(CEBFTimerExpiredEvent(aName, systemEnd));
-    }
-}
-
-void CEBFramework::NotifyAsyncTaskPending(const std::string& aName,
-                                          EEBFResult aResult) {
-    if (EFWStateNotInitialized == mState) {
-        if (mLogger) {
-            EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
-        }
-    } else {
-        SendEvent(CEBFAsyncTaskPendingEvent(aName, aResult));
-    }
-}
-
-void CEBFramework::NotifyAsyncTaskStarted(const std::string& aName,
-                                          EEBFResult aResult) {
-    if (EFWStateNotInitialized == mState) {
-        if (mLogger) {
-            EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
-        }
-    } else {
-        SendEvent(CEBFAsyncTaskStartedEvent(aName, aResult));
-    }
-}
-
-void CEBFramework::NotifyAsyncTaskCompleted(
-    const std::string&, const IEBFAsyncTaskEvent& aCompletedEvent) {
-    if (EFWStateNotInitialized == mState) {
-        if (mLogger) {
-            EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
-        }
-    } else {
-        SendEvent(aCompletedEvent);
-    }
-}
-
-void CEBFramework::NotifyThreadRun() {
-    if (EFWStateNotInitialized == mState) {
-        if (mLogger) {
-            EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
-        }
-    } else {
-        SendEvent(EEBFServiceEventThreadRun);
-    }
-}
-
-void CEBFramework::NotifyThreadFree() {
-    if (EFWStateNotInitialized == mState) {
-        if (mLogger) {
-            EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
-        }
-    } else {
-        SendEvent(EEBFServiceEventThreadFree);
-    }
-}
-
-/*
- * Internal watchdog facade. Keep the concrete watchdog private to the
- * framework and route all component requests through this interface.
- */
-EEBFResult CEBFramework::Watch(const std::string& aName, uint32_t aTimeoutMs) {
-    return mWatchdog->Watch(aName, aTimeoutMs);
-}
-
-EEBFResult CEBFramework::CoolDown(NativeThreadHandle aThread) {
-    return mWatchdog->CoolDown(aThread);
-}
-
-EEBFResult CEBFramework::CoolDown(const std::string& aName) {
-    return mWatchdog->CoolDown(aName);
-}
-
-void CEBFramework::NotifyWatchdogTimerExpired(const std::string& aName) {
-    mWatchdog->NotifyWatchdogTimerExpired(aName);
-}
-
-void CEBFramework::NotifyWatchdogDone(const std::string& aName) {
-    mWatchdog->NotifyWatchdogDone(aName);
-}
-
-EEBFResult CEBFramework::RegisterShutdownParticipant(
-    IEBFShutdownParticipant* aParticipant) {
-    return mServiceProcessor
-               ? mServiceProcessor->RegisterShutdownParticipant(aParticipant)
-               : EEBFResInvalidState;
-}
-
-EEBFResult CEBFramework::RegisterShutdownThread(NativeThreadHandle& aThread) {
-    return mServiceProcessor
-               ? mServiceProcessor->RegisterShutdownThread(aThread)
-               : EEBFResInvalidState;
-}
-
-void CEBFramework::UnregisterShutdownThread(NativeThreadHandle aThread) {
-    if (mServiceProcessor) {
-        mServiceProcessor->UnregisterShutdownThread(aThread);
-    } else {
-        closeNativeThreadHandle(aThread);
-    }
-}
-
-bool CEBFramework::IsCurrentThreadRegistered() const {
-    return mServiceProcessor && mServiceProcessor->IsCurrentThreadRegistered();
-}
-
-bool CEBFramework::HasShutdownParticipants() const {
-    return mServiceProcessor && mServiceProcessor->HasShutdownParticipants();
-}
-
-EEBFResult CEBFramework::Shutdown(uint32_t aPolicy) {
-    return mServiceProcessor ? mServiceProcessor->Shutdown(aPolicy)
-                             : EEBFResInvalidState;
-}
-
-EEBFShutdownState CEBFramework::ShutdownState() const {
-    return mServiceProcessor ? mServiceProcessor->ShutdownState()
-                             : EEBFShutdownStateNone;
-}
-
-uint32_t CEBFramework::ShutdownPolicy() const {
-    return mServiceProcessor ? mServiceProcessor->ShutdownPolicy()
-                             : EBF_SF_NONE;
-}
-
-void CEBFramework::EnterUserCallback() {
-    lock_guard<mutex> lock(mUserCallbacksMtx);
-    (void)lock;
-
-    ++mActiveUserCallbacks;
-}
-
-void CEBFramework::LeaveUserCallback() {
-    lock_guard<mutex> lock(mUserCallbacksMtx);
-    (void)lock;
-
-    if (mActiveUserCallbacks > 0) {
-        --mActiveUserCallbacks;
-    }
-    if (mActiveUserCallbacks == 0) {
-        mUserCallbacksCnd.notify_all();
-    }
-}
-
-void CEBFramework::WaitForUserCallbacks() {
-    unique_lock<mutex> lock(mUserCallbacksMtx);
-
-    mUserCallbacksCnd.wait(lock,
-                           [this]() { return mActiveUserCallbacks == 0; });
-}
-
-EEBFResult CEBFramework::init() {
-    EEBFResult ret = EEBFResOk;
-
-    do {
-
-        if (mState != EFWStateNotInitialized) {
-            if (mLogger) {
-                EBF_LOG_ERROR("Wrong state: %s!", StrEFWState[(int)mState]);
-            }
-            ret = EEBFResInvalidState;
-            break;
-        }
-
-        mState = EFWStateIniting;
-        mLogger.reset(IEBFLogger::Create(mDefaultSeverity));
-        if (!mLogger) {
-            ret = EEBFResNoMemory;
-            break;
-        }
-
-        EBF_LOG_DEBUG_NA("Initing...");
-        mEventProcessor.reset(IEBFEventProcessor::Create(*this));
-        if (!mEventProcessor) {
-            ret = EEBFResNoMemory;
-            EBF_LOG_ERROR("Cannot create CEBFEventProcessor, error: %s!",
-                          StrEEBFResult[(int)ret]);
-            break;
-        }
-
-        mTimerMgr.reset(IEBFTimerMgr::Create(*this));
-        if (!mTimerMgr) {
-            ret = EEBFResNoMemory;
-            EBF_LOG_ERROR("Cannot init CEBFTimerMgr, error: %s!",
-                          StrEEBFResult[(int)ret]);
-            break;
-        }
-
-        mWatchdog.reset(IEBFWatchdog::Create(*this));
-        if (!mWatchdog) {
-            ret = EEBFResNoMemory;
-            EBF_LOG_ERROR("Cannot init CEBFWatchdog, error: %s!",
-                          StrEEBFResult[(int)ret]);
-            break;
-        }
-
-        mAsyncTaskProcessor.reset(IEBFAsyncTaskProcessor::Create(*this));
-        if (!mAsyncTaskProcessor) {
-            ret = EEBFResNoMemory;
-            EBF_LOG_ERROR("Cannot create CEBFAsyncTaskProcessor, error: %s!",
-                          StrEEBFResult[(int)ret]);
-            break;
-        }
-
-        mServiceProcessor.reset(IEBFServiceProcessor::Create(*this));
-        if (!mServiceProcessor) {
-            ret = EEBFResNoMemory;
-            EBF_LOG_ERROR("Cannot init CServiceProcessor, error: %s!",
-                          StrEEBFResult[(int)ret]);
-            break;
-        }
-
-        /* Register background components for coordinated shutdown. */
-        ret = mServiceProcessor->RegisterShutdownParticipant(
-            dynamic_pointer_cast<IEBFShutdownParticipant>(mTimerMgr).get());
-        if (ret != EEBFResOk) {
-            EBF_LOG_ERROR(
-                "Cannot register CEBFTimerMgr for shutdown, error: %s!",
-                StrEEBFResult[(int)ret]);
-            break;
-        }
-
-        ret = mServiceProcessor->RegisterShutdownParticipant(
-            dynamic_pointer_cast<IEBFShutdownParticipant>(mWatchdog).get());
-        if (ret != EEBFResOk) {
-            EBF_LOG_ERROR(
-                "Cannot register CEBFWatchdog for shutdown, error: %s!",
-                StrEEBFResult[(int)ret]);
-            break;
-        }
-
-        ret = mServiceProcessor->RegisterShutdownParticipant(
-            dynamic_pointer_cast<IEBFShutdownParticipant>(mAsyncTaskProcessor)
-                .get());
-        if (ret != EEBFResOk) {
-            EBF_LOG_ERROR(
-                "Cannot register CEBFAsyncTaskProcessor for shutdown, error: %s!",
-                StrEEBFResult[(int)ret]);
-            break;
-        }
-
-        mState = EFWStateIdle;
-        EBF_LOG_DEBUG_NA("Successfully initied");
-
-    } while (0);
-
-    return ret;
-}
-
-void CEBFramework::notify() {
-    unique_lock<mutex> lock(mSleepMtx);
-    (void)lock;
-
-    mSleep = true;
-    mSleepCnd.notify_one();
-}
-
-void CEBFramework::callWatched(const function<void()>& aLambda) {
-    if (aLambda) {
-        if (mDefaultMainloopWatchdogTimeoutMs != EBF_NO_WATCHDOG) {
-            Watch(EBF_MAIN_THREAD_NAME, mDefaultMainloopWatchdogTimeoutMs);
-        }
-        aLambda();
-        if (mDefaultMainloopWatchdogTimeoutMs != EBF_NO_WATCHDOG) {
-            CoolDown(EBF_MAIN_THREAD_NAME);
-        }
-    }
-}
-
-uint32_t CEBFramework::getRemainingTime(
-    uint32_t aMainloopTimeoutMs,
-    const steady_clock::time_point& startTime) const {
-    auto now(steady_clock::now());
-    auto elapsed = duration_cast<milliseconds>(now - startTime).count();
-    uint32_t ret =
-        (aMainloopTimeoutMs - elapsed < 0) ? 0 : aMainloopTimeoutMs - elapsed;
-
-    /* Exit if we have no more time to process one more event */
-    if (ret < MIN_TIME_TO_PROCESS_EVENT) {
-        EBF_LOG_TRACE(
-            "Elapsed: %d ms, remaining: "
-            "%d ms, required: %d "
-            "ms; no enough time to process event, exit",
-            elapsed, ret, MIN_TIME_TO_PROCESS_EVENT);
-    } else {
-        EBF_LOG_TRACE(
-            "Elapsed: %d ms, remaining: "
-            "%d ms, required: %d ms; process next event",
-            elapsed, ret, MIN_TIME_TO_PROCESS_EVENT);
-    }
-
-    return ret;
-}
-
-bool CEBFramework::sleepThenExit(uint32_t aMainloopTimeoutMs,
-                                 const steady_clock::time_point& aStartTime) {
-    bool ret = false;
-    bool sleep = NothingToDo();
-
-    if (sleep && EBF_MAINLOOP_TIMEOUT_INFINITE == aMainloopTimeoutMs) {
-        unique_lock<mutex> lock(mSleepMtx);
-
-        EBF_LOG_TRACE_NA("No more events to process, waiting for condvar");
-        mSleepCnd.wait(lock, [this]() { return mSleep; });
-        mSleep = false;
-        EBF_LOG_TRACE_NA("Condvar notified");
-
-    } else if (EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN == aMainloopTimeoutMs) {
-        ret = sleep;
-        EBF_LOG_TRACE_NA("No sleep required");
-
-    } else if (EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN == aMainloopTimeoutMs) {
-        ret = !mEventProcessor->IsEventProcessingInProgress();
-        EBF_LOG_TRACE_NA("No sleep required");
-
-    } else if (sleep) {
-        auto now(steady_clock::now());
-        auto elapsed = duration_cast<milliseconds>(now - aStartTime);
-
-        if (elapsed < milliseconds(aMainloopTimeoutMs)) {
-            cv_status status = cv_status::no_timeout;
-            unique_lock<mutex> lock(mSleepMtx);
+        {
+            lock_guard<mutex> lock(mTaskMtx);
             (void)lock;
 
-            if (!mSleep) {
-                EBF_LOG_TRACE("No more events to process, waiting for %d ms",
-                              milliseconds(aMainloopTimeoutMs) - elapsed);
-                status = mSleepCnd.wait_for(
-                    lock, milliseconds(aMainloopTimeoutMs) - elapsed);
-
-                if (cv_status::no_timeout == status) {
-                    EBF_LOG_TRACE_NA("Condvar notified");
-                } else {
-                    ret = true;
-                    EBF_LOG_TRACE_NA("mSleepVar.wait_for() completed: timeout");
-                }
-            } else {
-                EBF_LOG_TRACE_NA("No sleep required");
+            if (mTask) {
+                EBF_LOG_ERROR(
+                    "Task state is %s but the task is not empty, cannot set "
+                    "it!",
+                    StrEATState[(int)mState], aTask->Name().c_str());
             }
-            mSleep = false;
 
-        } else {
-            ret = true;
-            EBF_LOG_TRACE(
-                "No more time: elapsed time: %d ms, main "
-                "loop timeout: %d, exit",
-                elapsed, aMainloopTimeoutMs);
+            mTask = aTask;
+            mState = EATStateRunning;
+            EBF_LOG_DEBUG("Run new task %s", aTask->Name().c_str());
         }
+        notify();
     }
 
     return ret;
+}
+const std::string CEBFAsyncTaskThread::Name() const {
+    std::lock_guard<std::mutex> lock(mTaskMtx);
+    (void)lock;
+
+    return (mTask) ? mTask->Name() : "";
+}
+
+void CEBFAsyncTaskThread::exec() {
+    /*
+     * Keep watchdog activation and user-callback accounting
+     * exception-safe. Local guards are sufficient because this
+     * lifecycle is specific to the AsyncTask worker.
+     */
+    class CWatchdogCooldownGuard {
+    public:
+        CWatchdogCooldownGuard(IEBFrameworkInternal& aEBF,
+                               const std::string& aName, uint32_t aTimeoutMs)
+            : mEBF(aEBF), mName(aName), mActive(false) {
+            if (aTimeoutMs != EBF_NO_WATCHDOG) {
+                mActive = (mEBF.Watch(mName, aTimeoutMs) == EEBFResOk);
+            }
+        }
+
+        ~CWatchdogCooldownGuard() noexcept {
+            if (mActive) {
+                (void)mEBF.CoolDown(mName);
+            }
+        }
+
+    private:
+        IEBFrameworkInternal& mEBF;
+        const std::string mName;
+        bool mActive;
+    };
+
+    class CUserCallbackGuard {
+    public:
+        explicit CUserCallbackGuard(CEBFAsyncTaskThread& aThread)
+            : mThread(aThread) {
+            lock_guard<mutex> lock(mThread.mCallbackMtx);
+            mThread.mEBF.EnterUserCallback();
+            mThread.mCallbackActive = true;
+        }
+
+        ~CUserCallbackGuard() noexcept {
+            lock_guard<mutex> lock(mThread.mCallbackMtx);
+            if (mThread.mCallbackActive) {
+                mThread.mCallbackActive = false;
+                mThread.mEBF.LeaveUserCallback();
+            }
+        }
+
+    private:
+        CEBFAsyncTaskThread& mThread;
+    };
+
+    class CThreadExitGuard {
+    public:
+        explicit CThreadExitGuard(CEBFAsyncTaskThread& aThread)
+            : mThread(aThread) {}
+        ~CThreadExitGuard() { mThread.notifyThreadExited(); }
+    private:
+        CEBFAsyncTaskThread& mThread;
+    };
+
+    CThreadExitGuard exitGuard(*this);
+    (void)exitGuard;
+
+    CEBFShutdownThreadRegistrator threadRegistration(mEBF);
+
+    if (threadRegistration.Result() != EEBFResOk) {
+        mState = EATStateFailed;
+        EBF_LOG_ERROR_NA(
+            "Cannot register AsyncTask worker thread for shutdown tracking");
+    } else {
+        for (;;) {
+            std::shared_ptr<IEBFAsyncTask> task;
+
+            {
+                unique_lock<mutex> lock(mTaskMtx);
+
+                // Waiting for either exit or new task
+                EBF_LOG_TRACE_NA("Waiting for either exit or new task...");
+                mTaskCnd.wait(lock, [this] { return mExit || mTaskReady; });
+                mTaskReady = false;
+                task = mTask;
+                if (task && mState == EATStateRunning) {
+                    mState = EATStateActive;
+                }
+            }
+
+            // Exit upon appropriate flag
+            if (mExit && !task) {
+                EBF_LOG_TRACE_NA("Exit received, complete thread");
+                break;
+            }
+
+            // Run task outside of the mutex
+            if (task && EATStateActive == mState) {
+                EEBFResult res = EEBFResOk;
+                shared_ptr<IEBFAsyncTaskEvent> resEvent;
+
+                assert(task);
+                EBF_LOG_INFO("Run task %s...", task->Name().c_str());
+                mEBF.NotifyAsyncTaskStarted(task->Name(), EEBFResOk);
+                mEBF.NotifyThreadRun();
+
+                CWatchdogCooldownGuard watchdogGuard(mEBF, task->Name(),
+                                                     task->Timeout());
+                (void)watchdogGuard;
+
+                /*
+                 * Exec() and GetResult() are one logical user-code scope.
+                 * The guard also releases the callback counter when POSIX
+                 * deferred cancellation unwinds through this function.
+                 */
+                CUserCallbackGuard callbackGuard(*this);
+                (void)callbackGuard;
+
+                try {
+                    res = task->Exec(mEBF);
+                    resEvent = task->GetResult(res);
+                } catch (abi::__forced_unwind&) {
+                    // Forward this special exception for pthread_cancel
+                    // support.
+                    throw;
+                } catch (...) {
+                    res = EEBFResUnknown;
+                }
+
+                EBF_LOG_INFO("Task %s completed, result: %s",
+                             task->Name().c_str(), StrEEBFResult[(int)res]);
+                if (!resEvent) {
+                    resEvent = make_shared<CEBFAsyncTaskCompletedEvent>(
+                        task->Name(), res);
+                }
+
+                {
+                    lock_guard<mutex> lock(mTaskMtx);
+                    (void)lock;
+
+                    mTask.reset();
+                }
+                mState = EATStateEmpty;
+
+                mEBF.NotifyAsyncTaskCompleted(task->Name(), *resEvent);
+                mEBF.NotifyThreadFree();
+                mProcessor.OnTaskCompleted();
+            } else {
+                if (task) {
+                    EBF_LOG_ERROR("Cannot run task %s, wrong state: %s!",
+                                  task->Name().c_str(),
+                                  StrEATState[(int)mState]);
+                } else {
+                    EBF_LOG_ERROR("Cannot run task, wrong state: %s!",
+                                  StrEATState[(int)mState]);
+                }
+            }
+        }
+    }
+}
+
+void CEBFAsyncTaskThread::notify() {
+    lock_guard<mutex> lock(mTaskMtx);
+    (void)lock;
+
+    mTaskReady = true;
+    mTaskCnd.notify_one();
+}
+
+void CEBFAsyncTaskThread::exit() {
+    mExit = true;
+    notify();
 }
 
 }  // namespace ebf

@@ -710,6 +710,16 @@ EEBFResult CEBFramework::init() {
             break;
         }
 
+        ret = mServiceProcessor->RegisterShutdownParticipant(
+            dynamic_pointer_cast<IEBFShutdownParticipant>(mAsyncTaskProcessor)
+                .get());
+        if (ret != EEBFResOk) {
+            EBF_LOG_ERROR(
+                "Cannot register CEBFAsyncTaskProcessor for shutdown, error: %s!",
+                StrEEBFResult[(int)ret]);
+            break;
+        }
+
         mState = EFWStateIdle;
         EBF_LOG_DEBUG_NA("Successfully initied");
 
