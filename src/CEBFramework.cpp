@@ -257,27 +257,6 @@ EEBFResult CEBFramework::Run(uint32_t aMainloopTimeoutMs) {
         }
     }
 
-    /*
-     * Shutdown runs only after the event loop has left its event handler.
-     * This preserves the existing Abort semantics and avoids starting the
-     * coordinated shutdown from inside the service-event callback.
-     */
-    /*
-     * Do not complete an empty coordinator: a later destructor-triggered
-     * shutdown must still be able to escalate the active policy once its
-     * participants have been registered.
-     */
-    if (mState == EFWStateClosed && mServiceProcessor &&
-        mServiceProcessor->HasShutdownParticipants() &&
-        ShutdownState() != EEBFShutdownStateCompleted) {
-        // Preserve a policy that may already have been requested externally.
-        EEBFResult shutdownResult = Shutdown(ShutdownPolicy());
-
-        if (ret == EEBFResOk) {
-            ret = shutdownResult;
-        }
-    }
-
     return ret;
 }
 
