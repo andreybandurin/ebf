@@ -256,6 +256,7 @@ void CEBFAsyncTaskThread::Join() {
 
 void CEBFAsyncTaskThread::notifyThreadExited() {
     shared_ptr<IEBFAsyncTask> cancelledTask;
+    bool notifyProcessor = true;
     {
         lock_guard<mutex> lock(mTaskMtx);
         (void)lock;
@@ -263,7 +264,12 @@ void CEBFAsyncTaskThread::notifyThreadExited() {
             cancelledTask = mTask;
             mTask.reset();
         }
-        if (mState != EATStateFailed) {
+        if (mState == EATStateFailed) {
+            // A worker that failed during startup is removed by the creator.
+            // Avoid calling back into the processor while it may still hold
+            // the pool mutex around worker construction.
+            notifyProcessor = false;
+        } else {
             mState = EATStateExited;
         }
     }
@@ -284,7 +290,9 @@ void CEBFAsyncTaskThread::notifyThreadExited() {
 
     // Notify the processor after publishing the exited state. It may now
     // complete the shared context that the shutdown coordinator is waiting on.
-    mProcessor.OnWorkerExited();
+    if (notifyProcessor) {
+        mProcessor.OnWorkerExited();
+    }
 }
 
 bool CEBFAsyncTaskThread::operator==(const IEBFAsyncTask& aInstance) const {
