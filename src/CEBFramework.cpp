@@ -189,15 +189,24 @@ EEBFResult CEBFramework::Run(uint32_t aMainloopTimeoutMs) {
 
             while (!exit) {
 
-                /* The state can be changed outside */
-                if (EFWStateClosed == mState || EFWStatePaused == mState) {
-                    EBF_LOG_INFO("State is %s, exit", StrEFWState[(int)mState]);
-                    break;
+                /*
+                 * Atomically enter the running state only while the framework
+                 * is still idle. A concurrent Abort()/Pause() must not be
+                 * overwritten by an unconditional assignment to Runnng.
+                 */
+                EFWState expectedState = EFWStateIdle;
+                if (!mState.compare_exchange_strong(expectedState,
+                                                    EFWStateRunnng)) {
+                    if (expectedState == EFWStateClosed ||
+                        expectedState == EFWStatePaused) {
+                        EBF_LOG_INFO("State is %s, exit",
+                                     StrEFWState[(int)expectedState]);
+                        break;
+                    }
                 }
 
                 // Process the queued events (if any) either within the time
                 // slot or for the special main-loop timeout values.
-                mState = EFWStateRunnng;
                 if (EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN == aMainloopTimeoutMs ||
                     EBF_MAINLOOP_TIMEOUT_INFINITE == aMainloopTimeoutMs ||
                     EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN == aMainloopTimeoutMs ||
@@ -217,9 +226,9 @@ EEBFResult CEBFramework::Run(uint32_t aMainloopTimeoutMs) {
                     exit = sleepThenExit(aMainloopTimeoutMs, startTime);
                 }
 
-                if (EFWStateRunnng == mState) {
-                    mState = EFWStateIdle;
-                }
+                // Do not overwrite a concurrent Pause() or Abort() transition.
+                expectedState = EFWStateRunnng;
+                mState.compare_exchange_strong(expectedState, EFWStateIdle);
             }
         } else {
             EBF_LOG_ERROR("Cannot start Run() thread: %s",
