@@ -63,7 +63,7 @@ public:
     }
     const std::string& Name() const { return mName; }
 
-    void WatchMe();
+    EEBFResult WatchMe();
     bool IsWatched() const { return mIsWatched; }
     bool IsCurrentThread() const {
         return isCurrentNativeThread(mWatchedThread);
