@@ -104,7 +104,12 @@ EEBFResult CEBFAsyncTaskThread::CancelRunning() {
     lock_guard<mutex> nativeLock(mNativeThreadMtx);
     (void)nativeLock;
     EEBFResult ret = EEBFResNotSupported;
-    if (mState == EATStateActive) {
+
+    // Serialize the cancellation request with the worker's transition to
+    // Empty, so a completed task is not mistaken for a running one.
+    lock_guard<mutex> taskLock(mTaskMtx);
+    (void)taskLock;
+    if (mState == EATStateActive && mTask) {
 #if defined(__unix__)
         ret = (pthread_cancel(mNativeThreadHandle) == 0)
                   ? EEBFResOk
@@ -134,40 +139,52 @@ EEBFResult CEBFAsyncTaskThread::Kill() {
     lock_guard<mutex> nativeLock(mNativeThreadMtx);
     (void)nativeLock;
     EEBFResult ret = EEBFResNotSupported;
+    std::string taskName;
+
 #if defined(__unix__)
-    struct sigaction actions;
-    memset(&actions, 0, sizeof(actions));
-    sigemptyset(&actions.sa_mask);
-    actions.sa_flags = 0;
-    actions.sa_handler = asyncTaskThreadExitHandler;
-    if (sigaction(SIGUSR1, &actions, NULL) == 0) {
-        ret = (pthread_kill(mNativeThreadHandle, SIGUSR1) == 0)
-                  ? EEBFResOk
-                  : EEBFResIOError;
-    } else {
-        ret = EEBFResIOError;
+    {
+        // Keep task state stable until the signal has been delivered.
+        lock_guard<mutex> taskLock(mTaskMtx);
+        (void)taskLock;
+        if ((mState == EATStateActive || mState == EATStateRunning) && mTask) {
+            struct sigaction actions;
+            memset(&actions, 0, sizeof(actions));
+            sigemptyset(&actions.sa_mask);
+            actions.sa_flags = 0;
+            actions.sa_handler = asyncTaskThreadExitHandler;
+            if (sigaction(SIGUSR1, &actions, NULL) == 0) {
+                ret = (pthread_kill(mNativeThreadHandle, SIGUSR1) == 0)
+                          ? EEBFResOk
+                          : EEBFResIOError;
+            } else {
+                ret = EEBFResIOError;
+            }
+        } else {
+            ret = EEBFResNoEntity;
+        }
     }
 #elif defined(_WIN32) || defined(_WIN64)
     if (isValidNativeThreadHandle(mNativeThreadHandle)) {
-        std::string taskName;
         {
             /*
              * Hold the task mutex while terminating. The worker may otherwise
-             * be interrupted while owning it, leaving the task object locked
-             * forever and preventing shutdown cleanup from reading its name.
+             * be interrupted while owning it, leaving the task object locked.
              */
             lock_guard<mutex> taskLock(mTaskMtx);
             (void)taskLock;
-            taskName = mTask ? mTask->Name() : std::string();
-
-            lock_guard<mutex> callbackLock(mCallbackMtx);
-            (void)callbackLock;
-            ret = ::TerminateThread(mNativeThreadHandle, 0)
-                      ? EEBFResOk
-                      : EEBFResIOError;
-            if (ret == EEBFResOk && mCallbackActive) {
-                mCallbackActive = false;
-                mEBF.LeaveUserCallback();
+            if ((mState == EATStateActive || mState == EATStateRunning) && mTask) {
+                taskName = mTask->Name();
+                lock_guard<mutex> callbackLock(mCallbackMtx);
+                (void)callbackLock;
+                ret = ::TerminateThread(mNativeThreadHandle, 0)
+                          ? EEBFResOk
+                          : EEBFResIOError;
+                if (ret == EEBFResOk && mCallbackActive) {
+                    mCallbackActive = false;
+                    mEBF.LeaveUserCallback();
+                }
+            } else {
+                ret = EEBFResNoEntity;
             }
         }
         if (ret == EEBFResOk) {
@@ -418,8 +435,8 @@ void CEBFAsyncTaskThread::exec() {
                     (void)lock;
 
                     mTask.reset();
+                    mState = EATStateEmpty;
                 }
-                mState = EATStateEmpty;
 
                 mEBF.NotifyAsyncTaskCompleted(task->Name(), *resEvent);
                 mEBF.NotifyThreadFree();
