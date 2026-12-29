@@ -464,7 +464,7 @@ void CEBFWatchdog::exec() {
              * Shutdown must not kill user threads through the watchdog path.
              * Timer notifications already queued are discarded in this case.
              */
-            if (!mShutdownRequested) {
+            if (!mShutdownPrepared) {
                 for (const auto& expired : expiredTimers) {
                     auto it = find_if(
                         mWatcherList.begin(), mWatcherList.end(),
