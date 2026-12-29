@@ -68,7 +68,6 @@ public:
     EEBFResult Detach();
     void RequestExit();
     void WaitForExit();
-    void WaitForExitOrDetached();
     bool IsExited() const { return mThreadExited; }
     bool IsDetached() const { return mDetached; }
     void Join();
