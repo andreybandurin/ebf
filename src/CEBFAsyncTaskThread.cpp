@@ -139,7 +139,6 @@ EEBFResult CEBFAsyncTaskThread::Kill() {
     lock_guard<mutex> nativeLock(mNativeThreadMtx);
     (void)nativeLock;
     EEBFResult ret = EEBFResNotSupported;
-    std::string taskName;
 
 #if defined(__unix__)
     {
@@ -164,6 +163,7 @@ EEBFResult CEBFAsyncTaskThread::Kill() {
         }
     }
 #elif defined(_WIN32) || defined(_WIN64)
+    std::string taskName;
     if (isValidNativeThreadHandle(mNativeThreadHandle)) {
         {
             /*
