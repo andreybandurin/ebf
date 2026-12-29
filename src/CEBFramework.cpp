@@ -701,6 +701,15 @@ EEBFResult CEBFramework::init() {
             break;
         }
 
+        ret = mServiceProcessor->RegisterShutdownParticipant(
+            dynamic_pointer_cast<IEBFShutdownParticipant>(mWatchdog).get());
+        if (ret != EEBFResOk) {
+            EBF_LOG_ERROR(
+                "Cannot register CEBFWatchdog for shutdown, error: %s!",
+                StrEEBFResult[(int)ret]);
+            break;
+        }
+
         mState = EFWStateIdle;
         EBF_LOG_DEBUG_NA("Successfully initied");
 
