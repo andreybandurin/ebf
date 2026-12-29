@@ -1,0 +1,31 @@
+Интеграция CEBFEventProcessor с координированным Shutdown
+
+Изменения:
+- CEBFEventProcessor реализует IEBFShutdownParticipant и регистрируется в CEBFShutdown первым, до TimerMgr, Watchdog и AsyncTaskProcessor.
+- PrepareShutdown запрещает новые Run() calls, новые подписки потребителей и новые события. События, которые ещё не были доставлены, удаляются из очереди.
+- Admission пользовательских HandleEvent callbacks синхронизирован с PrepareShutdown через mShutdownMtx. Если callback был допущен до начала подготовки, он может завершиться; после подготовки новые callbacks не запускаются.
+- StartShutdown вызывает IEBFrameworkInternal::Abort(), чтобы разбудить Run(), если тот ожидает события, и перевести основной цикл в закрытое состояние. EEBFResInvalidState от Abort считается нормальным случаем, когда Exit()/Abort() уже закрыл фреймворк.
+- CEBFEventProcessor не создаёт дополнительных потоков.
+- IEBFEventProcessor получил внутренние уведомления NotifyRunThreadStarted()/NotifyRunThreadExited(). CEBFramework вызывает их вокруг Run() и использует RAII guard, который уведомляет EventProcessor после уничтожения CEBFShutdownThreadRegistrator.
+- WaitForShutdownComplete сохраняет переданный координатором CEBFShutdownWaitContext. Если Run() ещё активен, контекст завершается только после выхода Run() и освобождения его shutdown-thread registration. Если Run() не выполняется, контекст завершается сразу.
+- Run() после Tick() проверяет EFWStateClosed до вызова sleepThenExit()/NothingToDo(). Это исключает дополнительные обращения к EventProcessor после того, как его wait context разрешил координатору продолжить FinalizeShutdown.
+- FinalizeShutdown освобождает сохранённый wait context. UnsubscribeConsumer остаётся разрешённым во время shutdown, чтобы компоненты могли снять регистрации при завершении.
+
+Порядок участников:
+1. CEBFEventProcessor
+2. CEBFTimerMgr
+3. CEBFWatchdog
+4. CEBFAsyncTaskProcessor
+
+Порядок важен: EventProcessor сначала закрывает приём/доставку событий; последующие компоненты затем останавливают producers, и их финальные уведомления не попадают в очередь, которая уже не будет обработана.
+
+Проверки:
+- Изменения отправлены в ветку 20261220_shutdown_chatgpt.
+- Сборка и тесты после интеграции CEBFEventProcessor не запускались.
+- Требуется проверить Ubuntu и Windows, включая:
+  * Shutdown() при активном Run() с бесконечным ожиданием;
+  * Shutdown() из HandleEvent callback;
+  * Shutdown() при отсутствии активного Run();
+  * Run(0), Run(1), Pause()/Resume(), Exit() и Abort();
+  * события и подписки, отправленные после PrepareShutdown;
+  * завершение Run() и уничтожение CEBFramework без гонок.
