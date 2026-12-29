@@ -95,6 +95,7 @@ protected:
     std::mutex mExitMtx;
     std::condition_variable mExitCnd;
     std::atomic_bool mThreadExited{false};
+    std::atomic_bool mThreadFinished{false};
     std::atomic_bool mDetached{false};
     std::atomic<EATState> mState;
 
