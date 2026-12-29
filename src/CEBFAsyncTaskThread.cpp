@@ -66,14 +66,16 @@ CEBFAsyncTaskThread::CEBFAsyncTaskThread(IEBFrameworkInternal& aEBF,
 
     if (!mThread.joinable()) {
         mState = EATStateFailed;
+    } else {
+        mNativeThreadHandle = getNativeThreadHandle(mThread);
     }
 }
 
 CEBFAsyncTaskThread::~CEBFAsyncTaskThread() {
     exit();
-    if (mThread.joinable()) {
-        mThread.join();
-    }
+    Join();
+    closeNativeThreadHandle(mNativeThreadHandle);
+    mNativeThreadHandle = NativeThreadHandle();
 }
 
 EEBFResult CEBFAsyncTaskThread::CancelPending() {
@@ -99,23 +101,23 @@ EEBFResult CEBFAsyncTaskThread::CancelPending() {
 }
 
 EEBFResult CEBFAsyncTaskThread::CancelRunning() {
+    lock_guard<mutex> nativeLock(mNativeThreadMtx);
+    (void)nativeLock;
     EEBFResult ret = EEBFResNotSupported;
     if (mState == EATStateActive) {
 #if defined(__unix__)
-        ret = (pthread_cancel(mThread.native_handle()) == 0)
+        ret = (pthread_cancel(mNativeThreadHandle) == 0)
                   ? EEBFResOk
                   : EEBFResIOError;
 #elif defined(_WIN32) || defined(_WIN64)
-        NativeThreadHandle handle = getNativeThreadHandle(mThread);
-        if (isValidNativeThreadHandle(handle)) {
-            if (::CancelSynchronousIo(handle)) {
+        if (isValidNativeThreadHandle(mNativeThreadHandle)) {
+            if (::CancelSynchronousIo(mNativeThreadHandle)) {
                 ret = EEBFResOk;
             } else if (::GetLastError() == ERROR_NOT_FOUND) {
                 ret = EEBFResNotSupported;
             } else {
                 ret = EEBFResIOError;
             }
-            closeNativeThreadHandle(handle);
         } else {
             ret = EEBFResIOError;
         }
@@ -129,6 +131,8 @@ static void asyncTaskThreadExitHandler(int) { pthread_exit(0); }
 #endif
 
 EEBFResult CEBFAsyncTaskThread::Kill() {
+    lock_guard<mutex> nativeLock(mNativeThreadMtx);
+    (void)nativeLock;
     EEBFResult ret = EEBFResNotSupported;
 #if defined(__unix__)
     struct sigaction actions;
@@ -137,30 +141,29 @@ EEBFResult CEBFAsyncTaskThread::Kill() {
     actions.sa_flags = 0;
     actions.sa_handler = asyncTaskThreadExitHandler;
     if (sigaction(SIGUSR1, &actions, NULL) == 0) {
-        ret = (pthread_kill(mThread.native_handle(), SIGUSR1) == 0)
+        ret = (pthread_kill(mNativeThreadHandle, SIGUSR1) == 0)
                   ? EEBFResOk
                   : EEBFResIOError;
     } else {
         ret = EEBFResIOError;
     }
 #elif defined(_WIN32) || defined(_WIN64)
-    NativeThreadHandle handle = getNativeThreadHandle(mThread);
-    if (isValidNativeThreadHandle(handle)) {
+    if (isValidNativeThreadHandle(mNativeThreadHandle)) {
         {
             lock_guard<mutex> lock(mCallbackMtx);
-            ret = ::TerminateThread(handle, 0) ? EEBFResOk : EEBFResIOError;
+            ret = ::TerminateThread(mNativeThreadHandle, 0)
+                      ? EEBFResOk
+                      : EEBFResIOError;
             if (ret == EEBFResOk && mCallbackActive) {
                 mCallbackActive = false;
                 mEBF.LeaveUserCallback();
             }
         }
-        closeNativeThreadHandle(handle);
         if (ret == EEBFResOk) {
             mEBF.NotifyWatchdogDone(Name());
-            NativeThreadHandle registeredHandle = getNativeThreadHandle(mThread);
-            if (isValidNativeThreadHandle(registeredHandle)) {
-                mEBF.UnregisterShutdownThread(registeredHandle);
-            }
+            mEBF.UnregisterShutdownThread(mNativeThreadHandle);
+            closeNativeThreadHandle(mNativeThreadHandle);
+            mNativeThreadHandle = NativeThreadHandle();
             notifyThreadExited();
         }
     } else {
@@ -171,6 +174,8 @@ EEBFResult CEBFAsyncTaskThread::Kill() {
 }
 
 EEBFResult CEBFAsyncTaskThread::Detach() {
+    lock_guard<mutex> nativeLock(mNativeThreadMtx);
+    (void)nativeLock;
     EEBFResult ret = EEBFResOk;
     if (mThread.joinable()) {
         try {
@@ -190,6 +195,8 @@ void CEBFAsyncTaskThread::WaitForExit() {
 }
 
 void CEBFAsyncTaskThread::Join() {
+    lock_guard<mutex> nativeLock(mNativeThreadMtx);
+    (void)nativeLock;
     if (mThread.joinable() && mThread.get_id() != this_thread::get_id()) {
         mThread.join();
     }

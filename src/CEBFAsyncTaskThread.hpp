@@ -37,7 +37,8 @@ class CEBFAsyncTaskProcessor;
 
 class CEBFAsyncTaskThread {
 public:
-    CEBFAsyncTaskThread(IEBFrameworkInternal& aEBF);
+    CEBFAsyncTaskThread(IEBFrameworkInternal& aEBF,
+                        CEBFAsyncTaskProcessor& aProcessor);
     virtual ~CEBFAsyncTaskThread();
 
     CEBFAsyncTaskThread(const CEBFAsyncTaskThread&) = delete;
@@ -101,6 +102,8 @@ protected:
     bool mTaskReady = false;
 
     std::atomic_bool mExit;
+    std::mutex mNativeThreadMtx;
+    NativeThreadHandle mNativeThreadHandle = NativeThreadHandle();
     std::thread mThread;
 };
 
