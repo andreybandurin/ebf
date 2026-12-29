@@ -22,11 +22,13 @@
 #include <atomic>
 #include <memory>
 
+#include "IEBFAsyncTask.hpp"
 #include "IEBFramework.hpp"
 #include "TEBFEvent.hpp"
 
 namespace {
 
+using namespace std;
 using namespace ebf;
 
 EBF_DECLARE_EVENT(CFrameworkTestEvent, IFrameworkTestEventConsumer)
@@ -35,14 +37,12 @@ class FrameworkTestEventConsumer : public IFrameworkTestEventConsumer {
 public:
     FrameworkTestEventConsumer() : mEventCount(0) {}
 
-    void HandleEvent(const CFrameworkTestEvent&) override {
-        ++mEventCount;
-    }
+    void HandleEvent(const CFrameworkTestEvent&) override { ++mEventCount; }
 
     int EventCount() const { return mEventCount.load(); }
 
 private:
-    std::atomic<int> mEventCount;
+    atomic<int> mEventCount;
 };
 
 class FrameworkTestAsyncTask : public IEBFAsyncTask {
@@ -50,33 +50,33 @@ public:
     FrameworkTestAsyncTask()
         : IEBFAsyncTask("framework-ut-async-task", EEBFTaskPriNormal,
                         EBF_NO_WATCHDOG)
-        , mExecuted(std::make_shared<std::atomic<bool>>(false)) {}
+        , mExecuted(make_shared<atomic_bool>(false)) {}
 
     EEBFResult Exec(IEBFramework&) override {
         mExecuted->store(true);
         return EEBFResOk;
     }
 
-    std::shared_ptr<IEBFAsyncTask> Clone() const override {
-        return std::make_shared<FrameworkTestAsyncTask>(*this);
+    shared_ptr<IEBFAsyncTask> Clone() const override {
+        return make_shared<FrameworkTestAsyncTask>(*this);
     }
 
     bool Executed() const { return mExecuted->load(); }
 
 private:
-    std::shared_ptr<std::atomic<bool>> mExecuted;
+    shared_ptr<atomic_bool> mExecuted;
 };
 
 class CEBFrameworkTest : public ::testing::Test {
 protected:
     void SetUp() override {
-        mFramework.reset(IEBFramework::Create(
-            EBF_MAINLOOP_TIMEOUT_INFINITE, EBF_NO_WATCHDOG,
-            EEBFLogSeverityMax));
+        mFramework.reset(IEBFramework::Create(EBF_MAINLOOP_TIMEOUT_INFINITE,
+                                              EBF_NO_WATCHDOG,
+                                              EEBFLogSeverityMax));
         ASSERT_NE(nullptr, mFramework.get());
     }
 
-    std::unique_ptr<IEBFramework> mFramework;
+    unique_ptr<IEBFramework> mFramework;
 };
 
 TEST_F(CEBFrameworkTest, CreateInitializesFramework) {
@@ -116,8 +116,7 @@ TEST_F(CEBFrameworkTest, RunAllProcessesEveryQueuedEvent) {
     mFramework->SendEvent(CFrameworkTestEvent());
     EXPECT_FALSE(mFramework->NothingToDo());
 
-    EXPECT_EQ(EEBFResOk,
-              mFramework->Run(EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN));
+    EXPECT_EQ(EEBFResOk, mFramework->Run(EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN));
 
     EXPECT_EQ(2, consumer.EventCount());
     EXPECT_TRUE(mFramework->NothingToDo());
@@ -130,14 +129,12 @@ TEST_F(CEBFrameworkTest, RunOneProcessesOnlyOneQueuedEvent) {
     mFramework->SendEvent(CFrameworkTestEvent());
     mFramework->SendEvent(CFrameworkTestEvent());
 
-    EXPECT_EQ(EEBFResOk,
-              mFramework->Run(EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN));
+    EXPECT_EQ(EEBFResOk, mFramework->Run(EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN));
 
     EXPECT_EQ(1, consumer.EventCount());
     EXPECT_FALSE(mFramework->NothingToDo());
 
-    EXPECT_EQ(EEBFResOk,
-              mFramework->Run(EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN));
+    EXPECT_EQ(EEBFResOk, mFramework->Run(EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN));
 
     EXPECT_EQ(2, consumer.EventCount());
     EXPECT_TRUE(mFramework->NothingToDo());
@@ -151,8 +148,7 @@ TEST_F(CEBFrameworkTest, EventCanBeDeliveredToSpecificConsumer) {
     ASSERT_EQ(EEBFResOk, mFramework->SubscribeConsumer(&secondConsumer));
 
     mFramework->SendEvent(CFrameworkTestEvent(&secondConsumer));
-    EXPECT_EQ(EEBFResOk,
-              mFramework->Run(EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN));
+    EXPECT_EQ(EEBFResOk, mFramework->Run(EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN));
 
     EXPECT_EQ(0, firstConsumer.EventCount());
     EXPECT_EQ(1, secondConsumer.EventCount());
