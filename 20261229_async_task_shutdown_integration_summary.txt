@@ -27,3 +27,8 @@
 - Ожидание контекста и переход к FinalizeShutdown выполняет единственный coordinator thread класса CEBFShutdown. Участник не создаёт потоков.
 - FinalizeShutdown выполняет join обычных worker после завершения агрегатного ожидания; detached worker остаются под контролем процедуры ожидания в деструкторе фреймворка.
 - Сборка и тесты после этого рефакторинга не запускались. Требуется проверить Ubuntu и Windows, включая graceful drain, CANCEL_PENDING, CANCEL_RUNNING, KILL и DETACH.
+
+Уточнение по времени жизни detached worker:
+- mThreadExited означает, что worker опубликовал логическое состояние выхода, используемое для агрегатного условия Shutdown.
+- mThreadFinished устанавливается только после возврата из последнего callback в CEBFAsyncTaskProcessor. WaitForExit() ожидает именно mThreadFinished.
+- FinalizeShutdown не удаляет detached worker из списка даже при mThreadExited=true. Они сохраняются до WaitForDetachedTasks(), чтобы деструктор фреймворка дождался завершения последнего обращения worker к процессору.
