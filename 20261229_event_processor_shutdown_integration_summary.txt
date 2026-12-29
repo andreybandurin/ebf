@@ -9,6 +9,7 @@
 - IEBFEventProcessor получил внутренние уведомления NotifyRunThreadStarted()/NotifyRunThreadExited(). CEBFramework вызывает их вокруг Run() и использует RAII guard, который уведомляет EventProcessor после уничтожения CEBFShutdownThreadRegistrator.
 - WaitForShutdownComplete сохраняет переданный координатором CEBFShutdownWaitContext. Если Run() ещё активен, контекст завершается только после выхода Run() и освобождения его shutdown-thread registration. Если Run() не выполняется, контекст завершается сразу.
 - Run() после Tick() проверяет EFWStateClosed до вызова sleepThenExit()/NothingToDo(). Это исключает дополнительные обращения к EventProcessor после того, как его wait context разрешил координатору продолжить FinalizeShutdown.
+- Переходы состояния Run() в Running/Idle выполняются через compare_exchange_strong. Это не позволяет конкурентному Abort()/Pause() быть перезаписанным обычным присваиванием из потока Run().
 - FinalizeShutdown освобождает сохранённый wait context. UnsubscribeConsumer остаётся разрешённым во время shutdown, чтобы компоненты могли снять регистрации при завершении.
 
 Порядок участников:
