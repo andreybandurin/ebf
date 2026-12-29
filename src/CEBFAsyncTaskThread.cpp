@@ -149,8 +149,19 @@ EEBFResult CEBFAsyncTaskThread::Kill() {
     }
 #elif defined(_WIN32) || defined(_WIN64)
     if (isValidNativeThreadHandle(mNativeThreadHandle)) {
+        std::string taskName;
         {
-            lock_guard<mutex> lock(mCallbackMtx);
+            /*
+             * Hold the task mutex while terminating. The worker may otherwise
+             * be interrupted while owning it, leaving the task object locked
+             * forever and preventing shutdown cleanup from reading its name.
+             */
+            lock_guard<mutex> taskLock(mTaskMtx);
+            (void)taskLock;
+            taskName = mTask ? mTask->Name() : std::string();
+
+            lock_guard<mutex> callbackLock(mCallbackMtx);
+            (void)callbackLock;
             ret = ::TerminateThread(mNativeThreadHandle, 0)
                       ? EEBFResOk
                       : EEBFResIOError;
@@ -160,7 +171,7 @@ EEBFResult CEBFAsyncTaskThread::Kill() {
             }
         }
         if (ret == EEBFResOk) {
-            mEBF.NotifyWatchdogDone(Name());
+            mEBF.NotifyWatchdogDone(taskName);
             mEBF.UnregisterShutdownThread(mNativeThreadHandle);
             closeNativeThreadHandle(mNativeThreadHandle);
             mNativeThreadHandle = NativeThreadHandle();
