@@ -140,13 +140,15 @@ EEBFResult CEBFEventProcessor::PrepareShutdown(uint32_t) {
         lock_guard<mutex> lock(mEventMtx);
         (void)lock;
 
+        // Synchronize the state reset with Tick()'s event-queue access. This
+        // also prevents an empty-queue assertion if Tick() was already active.
+        mState = EEPStateIdle;
+
         // Events not delivered before shutdown are no longer processable.
         while (!mEventQueue.empty()) {
             mEventQueue.pop();
         }
     }
-
-    mState = EEPStateIdle;
 
     return EEBFResOk;
 }
