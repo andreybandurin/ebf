@@ -106,12 +106,12 @@ TEST_F(CEBFrameworkTest, PausedRunHonorsFiniteMainloopTimeout) {
     EXPECT_EQ(0, consumer.EventCount());
 
     EXPECT_EQ(EEBFResOk, mFramework->Resume());
-    EXPECT_EQ(EEBFResOk,
-              mFramework->Run(EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN));
+    EXPECT_EQ(EEBFResOk, mFramework->Run(EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN));
     EXPECT_EQ(1, consumer.EventCount());
 }
 
-TEST_F(CEBFrameworkTest, RunDoesNotProcessEventsWhilePausedAndResumesAfterResume) {
+TEST_F(CEBFrameworkTest,
+       RunDoesNotProcessEventsWhilePausedAndResumesAfterResume) {
     FrameworkTestEventConsumer consumer;
     ASSERT_EQ(EEBFResOk, mFramework->SubscribeConsumer(&consumer));
 
@@ -121,9 +121,8 @@ TEST_F(CEBFrameworkTest, RunDoesNotProcessEventsWhilePausedAndResumesAfterResume
     ASSERT_EQ(EEBFResOk, mFramework->Pause());
 
     EEBFResult runResult = EEBFResUnknown;
-    thread runThread([&]() {
-        runResult = mFramework->Run(EBF_MAINLOOP_TIMEOUT_INFINITE);
-    });
+    thread runThread(
+        [&]() { runResult = mFramework->Run(EBF_MAINLOOP_TIMEOUT_INFINITE); });
 
     this_thread::sleep_for(chrono::milliseconds(30));
     EXPECT_EQ(0, consumer.EventCount());

@@ -225,10 +225,9 @@ static void runThreadScenario() {
         thread runThread([&ebf]() {
             LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Run thread: entering Run()");
             const EEBFResult runResult = ebf->Run();
-            LOG_INFO(
-                *ebf, EXM_PROJECT_NAME,
-                "Run thread: Run() returned %s, (expected: EEBFResOk)",
-                StrEEBFResult[static_cast<int>(runResult)]);
+            LOG_INFO(*ebf, EXM_PROJECT_NAME,
+                     "Run thread: Run() returned %s, (expected: EEBFResOk)",
+                     StrEEBFResult[static_cast<int>(runResult)]);
 
             /*
              * Run() has returned, so its scoped thread registration has

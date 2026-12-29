@@ -205,7 +205,7 @@ EEBFResult CEBFramework::Run(uint32_t aMainloopTimeoutMs) {
                 if (state == EFWStateIdle) {
                     EFWState expectedState = EFWStateIdle;
                     if (mState.compare_exchange_strong(expectedState,
-                                                        EFWStateRunnng)) {
+                                                       EFWStateRunnng)) {
                         state = EFWStateRunnng;
                     } else {
                         state = expectedState;
@@ -213,8 +213,7 @@ EEBFResult CEBFramework::Run(uint32_t aMainloopTimeoutMs) {
                 }
 
                 if (state == EFWStateClosed) {
-                    EBF_LOG_INFO("State is %s, exit",
-                                 StrEFWState[(int)state]);
+                    EBF_LOG_INFO("State is %s, exit", StrEFWState[(int)state]);
                     break;
                 }
 
@@ -242,7 +241,8 @@ EEBFResult CEBFramework::Run(uint32_t aMainloopTimeoutMs) {
                 if (state == EFWStateClosed) {
                     exit = true;
                 } else {
-                    // Paused mode must wait for Resume(), even with queued events.
+                    // Paused mode must wait for Resume(), even with queued
+                    // events.
                     exit = sleepThenExit(aMainloopTimeoutMs, startTime,
                                          state == EFWStatePaused);
                 }
