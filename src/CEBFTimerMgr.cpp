@@ -313,11 +313,13 @@ void CEBFTimerMgr::exec() {
             cv_status status = cv_status::no_timeout;
             unique_lock<mutex> lockSleep(mSleepMtx);
 
-            if (!mSleep || until > now) {
+            if (!mSleep && until > now) {
                 EBF_LOG_TRACE("Waiting for %d ms",
                               duration_cast<milliseconds>(until - now));
-                status = mSleepCnd.wait_for(
-                    lockSleep, duration_cast<milliseconds>(until - now));
+                const bool notified = mSleepCnd.wait_for(
+                    lockSleep, duration_cast<milliseconds>(until - now),
+                    [this]() { return mSleep || mQuit.load(); });
+                status = notified ? cv_status::no_timeout : cv_status::timeout;
                 EBF_LOG_TRACE(
                     "mSleepCnd.wait_for() completed, reason: %s",
                     (cv_status::no_timeout == status) ? "notified" : "timeout");
