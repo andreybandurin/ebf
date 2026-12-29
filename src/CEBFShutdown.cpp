@@ -68,6 +68,7 @@ CEBFShutdown::~CEBFShutdown() {
     {
         lock_guard<mutex> lock(mCoordinatorMtx);
         (void)lock;
+
         mCoordinatorExit = true;
         mCoordinatorCnd.notify_all();
     }
@@ -117,6 +118,7 @@ EEBFResult CEBFShutdown::RegisterShutdownThread(NativeThreadHandle& aThread) {
         try {
             lock_guard<mutex> lock(mThreadRegistryMtx);
             (void)lock;
+
             mThreadRegistry.push_back(aThread);
         } catch (...) {
             closeNativeThreadHandle(aThread);
@@ -175,6 +177,7 @@ EEBFResult CEBFShutdown::Shutdown(uint32_t aPolicy) {
         {
             lock_guard<mutex> lock(mPolicyMtx);
             (void)lock;
+
             policyWasAlreadyActive = mState != EEBFShutdownStateNone;
             oldPolicy = mPolicy;
             if (mState == EEBFShutdownStateCompleted) {
@@ -196,9 +199,11 @@ EEBFResult CEBFShutdown::Shutdown(uint32_t aPolicy) {
         if (policyChanged && policyWasAlreadyActive && oldPolicy != aPolicy) {
             notifyPolicyChange(aPolicy);
         }
+
         {
             lock_guard<mutex> lock(mCoordinatorMtx);
             (void)lock;
+
             if (!mCoordinatorStarted) {
                 try {
                     mCoordinatorThread =
@@ -219,6 +224,7 @@ EEBFResult CEBFShutdown::Shutdown(uint32_t aPolicy) {
         ret = EEBFResPending;
     } else if (ret == EEBFResOk) {
         unique_lock<mutex> lock(mCoordinatorMtx);
+
         mCompletionCnd.wait(
             lock, [this]() { return mState == EEBFShutdownStateCompleted; });
         ret = mShutdownResult.load();
@@ -229,6 +235,7 @@ EEBFResult CEBFShutdown::Shutdown(uint32_t aPolicy) {
 void CEBFShutdown::coordinatorLoop() {
     {
         unique_lock<mutex> lock(mCoordinatorMtx);
+
         mCoordinatorCnd.wait(
             lock, [this]() { return mRequestPending || mCoordinatorExit; });
         if (mCoordinatorExit) {
@@ -246,6 +253,8 @@ void CEBFShutdown::coordinatorLoop() {
 
     {
         lock_guard<mutex> lock(mCoordinatorMtx);
+        (void)lock;
+
         mShutdownResult = result;
         mState = EEBFShutdownStateCompleted;
         mCompletionCnd.notify_all();
@@ -300,6 +309,7 @@ EEBFResult CEBFShutdown::executeShutdown() {
     if (continueShutdown && mState == EEBFShutdownStateWaitForCompletion) {
         EEBFResult phaseResult =
             runSynchronousPhase(EEBFShutdownStateCompleted);
+
         ret = mergeResult(ret, phaseResult);
         if (phaseResult == EEBFResOk || shouldContinueAfterError(phaseResult)) {
             mState = EEBFShutdownStateCompleted;
@@ -341,8 +351,8 @@ EEBFResult CEBFShutdown::validatePolicy(uint32_t aPolicy) const {
     }
 
     const uint32_t asyncTerminal =
-        aPolicy & (EBF_SF_DETACH_CANCELLED_ASYNC_TASK |
-                   EBF_SF_KILL_CANCELLED_ASYNC_TASK);
+        aPolicy &
+        (EBF_SF_DETACH_CANCELLED_ASYNC_TASK | EBF_SF_KILL_CANCELLED_ASYNC_TASK);
     const uint32_t runTerminal =
         aPolicy & (EBF_SF_DETACH_CANCELLED_RUN | EBF_SF_KILL_CANCELLED_RUN);
 
@@ -364,7 +374,6 @@ EEBFResult CEBFShutdown::validatePolicy(uint32_t aPolicy) const {
 bool CEBFShutdown::isPolicyEscalationAllowed(uint32_t aCurrentPolicy,
                                              uint32_t aNewPolicy) const {
     bool ret = true;
-
     const uint32_t pendingMask = EBF_SF_CANCEL_PENDING_ASYNC_TASK;
     const uint32_t runningMask =
         EBF_SF_CANCEL_RUNNING_ASYNC_TASK | EBF_SF_CANCEL_RUN_THREAD;
@@ -382,11 +391,10 @@ bool CEBFShutdown::isPolicyEscalationAllowed(uint32_t aCurrentPolicy,
         ret = false;
     }
 
-    if (ret &&
-        terminalLevel(aNewPolicy, EBF_SF_DETACH_CANCELLED_RUN,
-                      EBF_SF_KILL_CANCELLED_RUN) <
-            terminalLevel(aCurrentPolicy, EBF_SF_DETACH_CANCELLED_RUN,
-                          EBF_SF_KILL_CANCELLED_RUN)) {
+    if (ret && terminalLevel(aNewPolicy, EBF_SF_DETACH_CANCELLED_RUN,
+                             EBF_SF_KILL_CANCELLED_RUN) <
+                   terminalLevel(aCurrentPolicy, EBF_SF_DETACH_CANCELLED_RUN,
+                                 EBF_SF_KILL_CANCELLED_RUN)) {
         ret = false;
     }
 
@@ -564,8 +572,8 @@ EEBFResult CEBFShutdown::runWaitPhase() {
 
         {
             lock_guard<mutex> lock(mRegistryMtx);
-            (void)lock;
             TParticipantMap::iterator it = mParticipants.find(participants[i]);
+            (void)lock;
 
             if (it != mParticipants.end()) {
                 participant = it->second.mParticipant;
@@ -742,6 +750,7 @@ void CEBFShutdown::notifyPolicyChange(uint32_t aPolicy) {
     {
         lock_guard<mutex> lock(mRegistryMtx);
         (void)lock;
+
         participants = mParticipantOrder;
     }
 

@@ -100,7 +100,8 @@ public:
                     "Consumer: request Exit() from the Run() thread");
 
         const EEBFResult exitResult = mEBF.Exit();
-        LOG_INFO(mEBF, EXM_PROJECT_NAME, "Consumer: Exit() returned %s",
+        LOG_INFO(mEBF, EXM_PROJECT_NAME,
+                 "Consumer: Exit() returned %s, (expected: EEBFResOk)",
                  StrEEBFResult[static_cast<int>(exitResult)]);
 
         if (mShutdownFromCallback) {
@@ -133,7 +134,8 @@ public:
                     "AsyncTask: request Exit() from the worker thread");
 
         const EEBFResult exitResult = aEBF.Exit();
-        LOG_INFO(aEBF, EXM_PROJECT_NAME, "AsyncTask: Exit() returned %s",
+        LOG_INFO(aEBF, EXM_PROJECT_NAME,
+                 "AsyncTask: Exit() returned %s, (expected: EEBFResOk)",
                  StrEEBFResult[static_cast<int>(exitResult)]);
 
         LOG_INFO_NA(aEBF, EXM_PROJECT_NAME,
@@ -171,11 +173,13 @@ static void runConsumerScenario() {
         shared_ptr<EEBFResult> consumerShutdownResult =
             make_shared<EEBFResult>(EEBFResUnknown);
         CShutdownConsumer consumer(*ebf, true, consumerShutdownResult);
+        (void)consumer;
 
         thread runThread([&ebf]() {
             LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Run thread: entering Run()");
             const EEBFResult runResult = ebf->Run();
-            LOG_INFO(*ebf, EXM_PROJECT_NAME, "Run thread: Run() returned %s",
+            LOG_INFO(*ebf, EXM_PROJECT_NAME,
+                     "Run thread: Run() returned %s, (expected: EEBFResOk)",
                      StrEEBFResult[static_cast<int>(runResult)]);
         });
 
@@ -183,14 +187,17 @@ static void runConsumerScenario() {
         runThread.join();
 
         LOG_INFO(*ebf, EXM_PROJECT_NAME,
-                 "Consumer: its Shutdown() call returned %s",
+                 "Consumer: its Shutdown() call returned %s, (expected: "
+                 "EEBFResPending)",
                  StrEEBFResult[static_cast<int>(*consumerShutdownResult)]);
 
         // The callback's call is asynchronous (Pending). Wait from main so
         // this example also demonstrates how an external caller observes the
         // final coordinator result before the framework is destroyed.
         const EEBFResult shutdownResult = ebf->Shutdown(EBF_SF_NONE);
-        LOG_INFO(*ebf, EXM_PROJECT_NAME, "main: final Shutdown() returned %s",
+        LOG_INFO(*ebf, EXM_PROJECT_NAME,
+                 "main: final Shutdown() returned %s (expected: "
+                 "EEBFResOk)",
                  StrEEBFResult[static_cast<int>(shutdownResult)]);
     }
 }
@@ -212,12 +219,15 @@ static void runThreadScenario() {
         shared_ptr<EEBFResult> consumerShutdownResult =
             make_shared<EEBFResult>(EEBFResUnknown);
         CShutdownConsumer consumer(*ebf, false, consumerShutdownResult);
+        (void)consumer;
 
         thread runThread([&ebf]() {
             LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Run thread: entering Run()");
             const EEBFResult runResult = ebf->Run();
-            LOG_INFO(*ebf, EXM_PROJECT_NAME, "Run thread: Run() returned %s",
-                     StrEEBFResult[static_cast<int>(runResult)]);
+            LOG_INFO(
+                *ebf, EXM_PROJECT_NAME,
+                "Run thread: Run() returned %s, (expected: EEBFResPending)",
+                StrEEBFResult[static_cast<int>(runResult)]);
 
             /*
              * Run() has returned, so its scoped thread registration has
@@ -227,9 +237,10 @@ static void runThreadScenario() {
             LOG_INFO_NA(*ebf, EXM_PROJECT_NAME,
                         "Run thread: call Shutdown() after Run()");
             const EEBFResult shutdownResult = ebf->Shutdown(EBF_SF_NONE);
-            LOG_INFO(*ebf, EXM_PROJECT_NAME,
-                     "Run thread: Shutdown() returned %s",
-                     StrEEBFResult[static_cast<int>(shutdownResult)]);
+            LOG_INFO(
+                *ebf, EXM_PROJECT_NAME,
+                "Run thread: Shutdown() returned %s, (expected: EEBFResOk)",
+                StrEEBFResult[static_cast<int>(shutdownResult)]);
         });
 
         ebf->SendEvent(CShutdownRequestEvent());
@@ -251,13 +262,15 @@ static void runAsyncTaskScenario() {
         thread runThread([&ebf]() {
             LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Run thread: entering Run()");
             const EEBFResult runResult = ebf->Run();
-            LOG_INFO(*ebf, EXM_PROJECT_NAME, "Run thread: Run() returned %s",
+            LOG_INFO(*ebf, EXM_PROJECT_NAME,
+                     "Run thread: Run() returned %s, (expected: EEBFResOk)",
                      StrEEBFResult[static_cast<int>(runResult)]);
         });
 
         CShutdownAsyncTask task(taskShutdownResult);
         const EEBFResult taskResult = ebf->ExecAsyncTask(task);
-        LOG_INFO(*ebf, EXM_PROJECT_NAME, "ExecAsyncTask() returned %s",
+        LOG_INFO(*ebf, EXM_PROJECT_NAME,
+                 "ExecAsyncTask() returned %s, (expected: EEBFResOk)",
                  StrEEBFResult[static_cast<int>(taskResult)]);
 
         runThread.join();
@@ -268,10 +281,12 @@ static void runAsyncTaskScenario() {
          */
         const EEBFResult shutdownResult = ebf->Shutdown(EBF_SF_NONE);
         LOG_INFO(*ebf, EXM_PROJECT_NAME,
-                 "main: Shutdown() after AsyncTask returned %s",
+                 "main: Shutdown() after AsyncTask returned %s, (expected: "
+                 "EEBFResOk)",
                  StrEEBFResult[static_cast<int>(shutdownResult)]);
         LOG_INFO(*ebf, EXM_PROJECT_NAME,
-                 "AsyncTask: its Shutdown() call returned %s",
+                 "AsyncTask: its Shutdown() call returned %s, (expected: "
+                 "EEBFResPending)",
                  StrEEBFResult[static_cast<int>(*taskShutdownResult)]);
     }
 }
@@ -294,7 +309,8 @@ static void runMainScenario() {
         thread runThread([&ebf]() {
             LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Run thread: entering Run()");
             const EEBFResult runResult = ebf->Run();
-            LOG_INFO(*ebf, EXM_PROJECT_NAME, "Run thread: Run() returned %s",
+            LOG_INFO(*ebf, EXM_PROJECT_NAME,
+                     "Run thread: Run() returned %s, (expected: EEBFResOk)",
                      StrEEBFResult[static_cast<int>(runResult)]);
         });
 
@@ -308,13 +324,15 @@ static void runMainScenario() {
 
         LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "main: request Exit()");
         const EEBFResult exitResult = ebf->Exit();
-        LOG_INFO(*ebf, EXM_PROJECT_NAME, "main: Exit() returned %s",
+        LOG_INFO(*ebf, EXM_PROJECT_NAME,
+                 "main: Exit() returned %s, (expected: EEBFResOk)",
                  StrEEBFResult[static_cast<int>(exitResult)]);
 
         LOG_INFO_NA(*ebf, EXM_PROJECT_NAME,
                     "main: request Shutdown() and wait for completion");
         const EEBFResult shutdownResult = ebf->Shutdown(EBF_SF_NONE);
-        LOG_INFO(*ebf, EXM_PROJECT_NAME, "main: Shutdown() returned %s",
+        LOG_INFO(*ebf, EXM_PROJECT_NAME,
+                 "main: Shutdown() returned %s, (expected: EEBFResOk)",
                  StrEEBFResult[static_cast<int>(shutdownResult)]);
 
         runThread.join();
@@ -333,7 +351,8 @@ static void runDirectShutdownScenario() {
         LOG_INFO_NA(*ebf, EXM_PROJECT_NAME,
                     "main: call Shutdown() immediately after Create()");
         const EEBFResult shutdownResult = ebf->Shutdown(EBF_SF_NONE);
-        LOG_INFO(*ebf, EXM_PROJECT_NAME, "main: Shutdown() returned %s",
+        LOG_INFO(*ebf, EXM_PROJECT_NAME,
+                 "main: Shutdown() returned %s, (expected: EEBFResOk)",
                  StrEEBFResult[static_cast<int>(shutdownResult)]);
     }
 }

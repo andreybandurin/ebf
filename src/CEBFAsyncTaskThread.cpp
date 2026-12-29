@@ -104,6 +104,45 @@ const std::string CEBFAsyncTaskThread::Name() const {
 }
 
 void CEBFAsyncTaskThread::exec() {
+    /*
+     * Keep watchdog activation and user-callback accounting
+     * exception-safe. Local guards are sufficient because this
+     * lifecycle is specific to the AsyncTask worker.
+     */
+    class CWatchdogCooldownGuard {
+    public:
+        CWatchdogCooldownGuard(IEBFrameworkInternal& aEBF,
+                               const std::string& aName, uint32_t aTimeoutMs)
+            : mEBF(aEBF), mName(aName), mActive(false) {
+            if (aTimeoutMs != EBF_NO_WATCHDOG) {
+                mActive = (mEBF.Watch(mName, aTimeoutMs) == EEBFResOk);
+            }
+        }
+
+        ~CWatchdogCooldownGuard() noexcept {
+            if (mActive) {
+                (void)mEBF.CoolDown(mName);
+            }
+        }
+
+    private:
+        IEBFrameworkInternal& mEBF;
+        const std::string mName;
+        bool mActive;
+    };
+
+    class CUserCallbackGuard {
+    public:
+        explicit CUserCallbackGuard(IEBFrameworkInternal& aEBF) : mEBF(aEBF) {
+            mEBF.EnterUserCallback();
+        }
+
+        ~CUserCallbackGuard() noexcept { mEBF.LeaveUserCallback(); }
+
+    private:
+        IEBFrameworkInternal& mEBF;
+    };
+
     CEBFShutdownThreadRegistrator threadRegistration(mEBF);
 
     if (threadRegistration.Result() != EEBFResOk) {
@@ -141,52 +180,9 @@ void CEBFAsyncTaskThread::exec() {
                 mEBF.NotifyAsyncTaskStarted(task->Name(), EEBFResOk);
                 mEBF.NotifyThreadRun();
 
-                /*
-                 * Keep watchdog activation and user-callback accounting
-                 * exception-safe. Local guards are sufficient because this
-                 * lifecycle is specific to the AsyncTask worker.
-                 */
-                class CWatchdogCooldownGuard {
-                public:
-                    CWatchdogCooldownGuard(IEBFrameworkInternal& aEBF,
-                                           const std::string& aName,
-                                           uint32_t aTimeoutMs)
-                        : mEBF(aEBF), mName(aName), mActive(false) {
-                        if (aTimeoutMs != EBF_NO_WATCHDOG) {
-                            mActive = (mEBF.Watch(mName, aTimeoutMs) ==
-                                       EEBFResOk);
-                        }
-                    }
-
-                    ~CWatchdogCooldownGuard() noexcept {
-                        if (mActive) {
-                            (void)mEBF.CoolDown(mName);
-                        }
-                    }
-
-                private:
-                    IEBFrameworkInternal& mEBF;
-                    const std::string mName;
-                    bool mActive;
-                };
-
-                class CUserCallbackGuard {
-                public:
-                    explicit CUserCallbackGuard(IEBFrameworkInternal& aEBF)
-                        : mEBF(aEBF) {
-                        mEBF.EnterUserCallback();
-                    }
-
-                    ~CUserCallbackGuard() noexcept {
-                        mEBF.LeaveUserCallback();
-                    }
-
-                private:
-                    IEBFrameworkInternal& mEBF;
-                };
-
-                CWatchdogCooldownGuard watchdogGuard(
-                    mEBF, task->Name(), task->Timeout());
+                CWatchdogCooldownGuard watchdogGuard(mEBF, task->Name(),
+                                                     task->Timeout());
+                (void)watchdogGuard;
 
                 /*
                  * Exec() and GetResult() are one logical user-code scope.
@@ -194,11 +190,14 @@ void CEBFAsyncTaskThread::exec() {
                  * deferred cancellation unwinds through this function.
                  */
                 CUserCallbackGuard callbackGuard(mEBF);
+                (void)callbackGuard;
+
                 try {
                     res = task->Exec(mEBF);
                     resEvent = task->GetResult(res);
                 } catch (abi::__forced_unwind&) {
-                    // Forward this special exception for pthread_cancel support.
+                    // Forward this special exception for pthread_cancel
+                    // support.
                     throw;
                 } catch (...) {
                     res = EEBFResUnknown;

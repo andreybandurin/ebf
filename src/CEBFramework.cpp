@@ -43,22 +43,14 @@ using namespace chrono;
 
 const char* EBF_COMPONENT_NAME = "EBF";
 
-const char* StrEEBFResult[] = {"EEBFResOk",
-                               "EEBFResNotSupported",
-                               "EEBFResIOError",
-                               "EEBFResNetError",
-                               "EEBFResBusy",
-                               "EEBFResTimeout",
-                               "EEBFResInvalidState",
-                               "EEBFResInvalidArgument",
-                               "EEBFResNoMemory",
-                               "EEBFResAccess",
-                               "EEBFResNoEntity",
-                               "EEBFResPending",
-                               "EEBFResAlreadyExists",
-                               "EEBFResFatal",
-                               "EEBFResLowPriority",
-                               "EEBFResUnknown",
+const char* StrEEBFResult[] = {"EEBFResOk",           "EEBFResNotSupported",
+                               "EEBFResIOError",      "EEBFResNetError",
+                               "EEBFResBusy",         "EEBFResTimeout",
+                               "EEBFResInvalidState", "EEBFResInvalidArgument",
+                               "EEBFResNoMemory",     "EEBFResAccess",
+                               "EEBFResNoEntity",     "EEBFResAlreadyExists",
+                               "EEBFResPending",      "EEBFResFatal",
+                               "EEBFResLowPriority",  "EEBFResUnknown",
                                "EEBFResMax"};
 const char* StrEEBFTaskPriority[] = {
     "EEBFTaskPriImmediately", "EEBFTaskPriHigh",       "EEBFTaskPriNormal",
@@ -209,6 +201,7 @@ EEBFResult CEBFramework::Run(uint32_t aMainloopTimeoutMs) {
         mServiceProcessor->HasShutdownParticipants() &&
         ShutdownState() != EEBFShutdownStateCompleted) {
         EEBFResult shutdownResult = Shutdown(EBF_SF_NONE);
+
         if (ret == EEBFResOk) {
             ret = shutdownResult;
         }
