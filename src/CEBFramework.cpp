@@ -731,6 +731,16 @@ EEBFResult CEBFramework::init() {
             break;
         }
 
+        /* Register event processing before background event producers. */
+        ret = mServiceProcessor->RegisterShutdownParticipant(
+            dynamic_pointer_cast<IEBFShutdownParticipant>(mEventProcessor).get());
+        if (ret != EEBFResOk) {
+            EBF_LOG_ERROR(
+                "Cannot register CEBFEventProcessor for shutdown, error: %s!",
+                StrEEBFResult[(int)ret]);
+            break;
+        }
+
         /* Register background components for coordinated shutdown. */
         ret = mServiceProcessor->RegisterShutdownParticipant(
             dynamic_pointer_cast<IEBFShutdownParticipant>(mTimerMgr).get());
