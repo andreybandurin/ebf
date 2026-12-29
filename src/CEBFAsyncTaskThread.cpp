@@ -246,13 +246,6 @@ void CEBFAsyncTaskThread::WaitForExit() {
     mExitCnd.wait(lock, [this]() { return mThreadExited.load(); });
 }
 
-void CEBFAsyncTaskThread::WaitForExitOrDetached() {
-    unique_lock<mutex> lock(mExitMtx);
-    mExitCnd.wait(lock, [this]() {
-        return mThreadExited.load() || mDetached.load();
-    });
-}
-
 void CEBFAsyncTaskThread::Join() {
     lock_guard<mutex> nativeLock(mNativeThreadMtx);
     (void)nativeLock;
@@ -288,6 +281,10 @@ void CEBFAsyncTaskThread::notifyThreadExited() {
         mThreadExited = true;
         mExitCnd.notify_all();
     }
+
+    // Notify the processor after publishing the exited state. It may now
+    // complete the shared context that the shutdown coordinator is waiting on.
+    mProcessor.OnWorkerExited();
 }
 
 bool CEBFAsyncTaskThread::operator==(const IEBFAsyncTask& aInstance) const {
