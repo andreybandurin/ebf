@@ -61,7 +61,9 @@ CEBFWatcher::~CEBFWatcher() {
     EBF_LOG_TRACE("Watcher %s destroyed", mName.c_str());
 }
 
-void CEBFWatcher::WatchMe() {
+EEBFResult CEBFWatcher::WatchMe() {
+    EEBFResult ret = EEBFResOk;
+
     if (!mIsWatched) {
         /*
          * On Windows GetCurrentThread() is only a pseudo-handle. The platform
@@ -72,16 +74,26 @@ void CEBFWatcher::WatchMe() {
         if (threadHandle == NativeThreadHandle()) {
             EBF_LOG_ERROR("Cannot obtain native handle for watcher %s",
                           mName.c_str());
+            ret = EEBFResIOError;
         } else {
-            mWatchedThread = threadHandle;
-            mIsWatched = true;
 #ifndef EBF_CALL_WATCHDOG_DIRECTLY
-            mEBF.SubscribeConsumer(this);
+            ret = mEBF.SubscribeConsumer(this);
 #endif
-            EBF_LOG_TRACE("Watchdog %s activated, thread: %s", mName.c_str(),
-                          nativeThreadHandleToString(mWatchedThread).c_str());
+            if (ret == EEBFResOk) {
+                mWatchedThread = threadHandle;
+                mIsWatched = true;
+                EBF_LOG_TRACE(
+                    "Watchdog %s activated, thread: %s", mName.c_str(),
+                    nativeThreadHandleToString(mWatchedThread).c_str());
+            } else {
+                closeNativeThreadHandle(threadHandle);
+            }
         }
+    } else {
+        ret = EEBFResAlreadyExists;
     }
+
+    return ret;
 }
 
 void CEBFWatcher::CoolDown() {
@@ -120,7 +132,13 @@ void CEBFWatcher::HandleEvent(const CEBFTimerExpiredEvent& aEvent) {
 #endif
         mName == aEvent.Name() && IsWatched()) {
         EBF_LOG_INFO("Watchdog %s timer expired", mName.c_str());
-        AbortWatchedThread();
+
+        /*
+         * Defer the timeout action to the watchdog thread. It serializes
+         * expiration handling with StartShutdown(), so a queued timeout
+         * cannot kill a user thread after shutdown has been requested.
+         */
+        mEBF.NotifyWatchdogTimerExpired(mName);
     }
 }
 
@@ -213,11 +231,16 @@ EEBFResult CEBFWatchdog::PrepareShutdown(uint32_t) {
 
 EEBFResult CEBFWatchdog::StartShutdown() {
     /*
-     * Do not terminate watched threads here. Their owners must be allowed to
-     * execute CoolDown() (including during deferred cancellation unwinding).
-     * The watchdog worker exits after the final active watcher is released.
+     * Serialize the transition with timeout processing. After this point the
+     * watchdog must not terminate any thread; owners release their watchers
+     * through CoolDown().
      */
-    mShutdownRequested = true;
+    {
+        lock_guard<mutex> lockWatcher(mWatcherListMtx);
+        (void)lockWatcher;
+        mShutdownRequested = true;
+    }
+
     notify();
 
     return EEBFResOk;
@@ -283,16 +306,17 @@ EEBFResult CEBFWatchdog::Watch(const std::string& aName, uint32_t aTimeoutMs) {
                               [&](CEBFWatcher& item) { return item == aName; });
 
             if (it == mWatcherList.cend()) {
-            EBF_LOG_TRACE("No watcher %s found, create", aName.c_str());
-            mWatcherList.emplace_back(mEBF, aName, aTimeoutMs);
-            mWatcherList.back().WatchMe();
-        } else if (it->IsWatched()) {
-            EBF_LOG_WARNING("Watcher %s already exists & active!",
-                            aName.c_str());
-            ret = EEBFResAlreadyExists;
-        } else {
-            EBF_LOG_TRACE("Watcher %s already exists, activate", aName.c_str());
-                it->WatchMe();
+                EBF_LOG_TRACE("No watcher %s found, create", aName.c_str());
+                mWatcherList.emplace_back(mEBF, aName, aTimeoutMs);
+                ret = mWatcherList.back().WatchMe();
+            } else if (it->IsWatched()) {
+                EBF_LOG_WARNING("Watcher %s already exists & active!",
+                                aName.c_str());
+                ret = EEBFResAlreadyExists;
+            } else {
+                EBF_LOG_TRACE("Watcher %s already exists, activate",
+                              aName.c_str());
+                ret = it->WatchMe();
             }
         }
     }
