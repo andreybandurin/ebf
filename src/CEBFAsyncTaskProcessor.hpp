@@ -48,6 +48,7 @@ public:
     void ReduceThreadPool();
     void EnqueueNextTask();
     void OnTaskCompleted();
+    void OnWorkerExited();
 
     /* IEBFShutdownParticipant */
     EEBFResult PrepareShutdown(uint32_t aPolicy) override;
@@ -63,6 +64,7 @@ protected:
     void enqueueNextTask();
     EEBFResult applyShutdownPolicy(uint32_t aPolicy);
     void requestWorkerExit();
+    void notifyShutdownCompletion();
 
 protected:
     const uint32_t mHWCoreCount;
@@ -85,7 +87,7 @@ protected:
     bool mShutdownStarted = false;
     uint32_t mShutdownPolicy = EBF_SF_NONE;
     std::mutex mShutdownMtx;
-    std::thread mShutdownWaitThread;
+    std::shared_ptr<CEBFShutdownWaitContext> mShutdownWaitContext;
 };
 
 }  // namespace ebf
