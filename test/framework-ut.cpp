@@ -45,6 +45,28 @@ private:
     std::atomic<int> mEventCount;
 };
 
+class FrameworkTestAsyncTask : public IEBFAsyncTask {
+public:
+    FrameworkTestAsyncTask()
+        : IEBFAsyncTask("framework-ut-async-task", EEBFTaskPriNormal,
+                        EBF_NO_WATCHDOG)
+        , mExecuted(std::make_shared<std::atomic<bool>>(false)) {}
+
+    EEBFResult Exec(IEBFramework&) override {
+        mExecuted->store(true);
+        return EEBFResOk;
+    }
+
+    std::shared_ptr<IEBFAsyncTask> Clone() const override {
+        return std::make_shared<FrameworkTestAsyncTask>(*this);
+    }
+
+    bool Executed() const { return mExecuted->load(); }
+
+private:
+    std::shared_ptr<std::atomic<bool>> mExecuted;
+};
+
 class CEBFrameworkTest : public ::testing::Test {
 protected:
     void SetUp() override {
@@ -147,6 +169,14 @@ TEST_F(CEBFrameworkTest, TimerLifecycleReportsActiveAndMissingTimers) {
     EXPECT_EQ(EEBFResOk, mFramework->StopTimer("framework-ut"));
     EXPECT_FALSE(mFramework->IsTimerActive("framework-ut"));
     EXPECT_EQ(EEBFResNoEntity, mFramework->StopTimer("framework-ut"));
+}
+
+TEST_F(CEBFrameworkTest, AsyncTaskIsExecutedAndDrainedDuringShutdown) {
+    FrameworkTestAsyncTask task;
+
+    EXPECT_EQ(EEBFResOk, mFramework->ExecAsyncTask(task));
+    EXPECT_EQ(EEBFResOk, mFramework->Shutdown());
+    EXPECT_TRUE(task.Executed());
 }
 
 TEST_F(CEBFrameworkTest, ShutdownIsIdempotentAndRejectsNewWork) {
