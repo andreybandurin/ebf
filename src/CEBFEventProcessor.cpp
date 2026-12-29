@@ -95,58 +95,180 @@ CEBFEventProcessor::~CEBFEventProcessor() {
     EBF_TRACE_FUNC();
 }
 
+EEBFResult CEBFEventProcessor::NotifyRunThreadStarted() {
+    EEBFResult ret = EEBFResOk;
+    lock_guard<mutex> lock(mShutdownMtx);
+    (void)lock;
+
+    if (mShutdownPrepared) {
+        ret = EEBFResInvalidState;
+    } else if (mRunThreadActive) {
+        ret = EEBFResAlreadyExists;
+    } else {
+        mRunThreadActive = true;
+    }
+
+    return ret;
+}
+
+void CEBFEventProcessor::NotifyRunThreadExited() {
+    shared_ptr<CEBFShutdownWaitContext> waitContext;
+
+    {
+        lock_guard<mutex> lock(mShutdownMtx);
+        (void)lock;
+
+        mRunThreadActive = false;
+        waitContext = mShutdownWaitContext;
+    }
+
+    if (waitContext) {
+        (void)waitContext->SetResult(EEBFResOk);
+    }
+}
+
+EEBFResult CEBFEventProcessor::PrepareShutdown(uint32_t) {
+    lock_guard<mutex> lock(mShutdownMtx);
+    (void)lock;
+
+    // Prevent new Run() calls and callback admission before draining the loop.
+    mShutdownPrepared = true;
+
+    return EEBFResOk;
+}
+
+EEBFResult CEBFEventProcessor::StartShutdown() {
+    {
+        lock_guard<mutex> lock(mEventMtx);
+        (void)lock;
+
+        // Events not delivered before shutdown are no longer processable.
+        while (!mEventQueue.empty()) {
+            mEventQueue.pop();
+        }
+    }
+
+    mState = EEPStateIdle;
+
+    // Wake a Run() call that may be sleeping and make it leave its loop.
+    EEBFResult ret = mEBF.Abort();
+    if (ret == EEBFResInvalidState) {
+        // Exit()/Abort() may already have closed the framework.
+        ret = EEBFResOk;
+    }
+
+    return ret;
+}
+
+EEBFResult CEBFEventProcessor::WaitForShutdownComplete(
+    shared_ptr<CEBFShutdownWaitContext> aContext) {
+    EEBFResult ret = EEBFResOk;
+    bool runThreadActive = false;
+
+    if (!aContext) {
+        ret = EEBFResInvalidArgument;
+    } else {
+        {
+            lock_guard<mutex> lock(mShutdownMtx);
+            (void)lock;
+
+            if (mShutdownWaitContext) {
+                ret = EEBFResAlreadyExists;
+            } else {
+                mShutdownWaitContext = aContext;
+                runThreadActive = mRunThreadActive;
+            }
+        }
+
+        if (ret == EEBFResOk && !runThreadActive) {
+            (void)aContext->SetResult(EEBFResOk);
+        }
+    }
+
+    return ret;
+}
+
+EEBFResult CEBFEventProcessor::FinalizeShutdown() {
+    lock_guard<mutex> lock(mShutdownMtx);
+    (void)lock;
+
+    mShutdownWaitContext.reset();
+
+    return EEBFResOk;
+}
+
+void CEBFEventProcessor::NotifyOnPolicyChange(uint32_t) {
+    // Event processing has no policy-dependent shutdown actions.
+}
+
 void CEBFEventProcessor::Tick() {
     EEPState old_state(mState);
+    bool canProcess = !mShutdownPrepared;
 
-    do {
-        IEBFEventConsumer* consumer = nullptr;
-        shared_ptr<IEBFEvent> event;
+    if (canProcess) {
+        do {
+            IEBFEventConsumer* consumer = nullptr;
+            shared_ptr<IEBFEvent> event;
 
-        /* Get consumer */
-        {
-            lock_guard<mutex> lockCon(mConsumerMtx);
-            (void)lockCon;
+            /* Get consumer */
+            {
+                lock_guard<mutex> lockCon(mConsumerMtx);
+                (void)lockCon;
 
-            if (EEPStateIdle == mState) {
-                /* Cleanup consumers list */
-                mConsumerList.remove_if(
-                    [](CEBFEventRemovableConsumer& consumer) {
-                        return consumer.IsRemoved();
-                    });
-                consumer = resetFirstConsumer();
-            } else if (EEPStateEventProcessing == mState) {
-                consumer = getNextConsumer();
-            } else {
-                break;
+                if (EEPStateIdle == mState) {
+                    /* Cleanup consumers list */
+                    mConsumerList.remove_if(
+                        [](CEBFEventRemovableConsumer& consumer) {
+                            return consumer.IsRemoved();
+                        });
+                    consumer = resetFirstConsumer();
+                } else if (EEPStateEventProcessing == mState) {
+                    consumer = getNextConsumer();
+                } else {
+                    break;
+                }
             }
-        }
 
-        /* Get the event to process or destroy already processed
-         * one if no more consumers */
-        event = getProcessingEvent(consumer);
+            /* Get the event to process or destroy already processed
+             * one if no more consumers */
+            event = getProcessingEvent(consumer);
 
-        if (consumer && event &&
-            (!event->Consumer() || event->Consumer() == consumer)) {
-            /*
-             * Keep active-callback accounting independent from thread
-             * identification. The coordinator waits for this call to finish.
-             */
-            mEBF.EnterUserCallback();
+            if (consumer && event &&
+                (!event->Consumer() || event->Consumer() == consumer)) {
+                bool callbackAdmitted = false;
 
-            EBF_LOG_TRACE("Processing of event %s by consumer %s",
-                          event->LogType().c_str(),
-                          consumer->LogType().c_str());
+                /*
+                 * Serialize callback admission with PrepareShutdown().
+                 * Once preparation has completed, no new user callback can
+                 * begin, even if Tick() had already selected its event.
+                 */
+                {
+                    lock_guard<mutex> lock(mShutdownMtx);
+                    (void)lock;
 
-            try {
-                consumer->HandleEvent(*event);
-            } catch (...) {
-                mEBF.LeaveUserCallback();
-                throw;
+                    if (!mShutdownPrepared) {
+                        mEBF.EnterUserCallback();
+                        callbackAdmitted = true;
+                    }
+                }
+
+                if (callbackAdmitted) {
+                    EBF_LOG_TRACE("Processing of event %s by consumer %s",
+                                  event->LogType().c_str(),
+                                  consumer->LogType().c_str());
+
+                    try {
+                        consumer->HandleEvent(*event);
+                    } catch (...) {
+                        mEBF.LeaveUserCallback();
+                        throw;
+                    }
+                    mEBF.LeaveUserCallback();
+                }
             }
-            mEBF.LeaveUserCallback();
-        }
 
-    } while (0);
+        } while (0);
+    }
 
     if (old_state != mState) {
         EBF_LOG_DEBUG("State %s => %s", StrEEPState[(int)old_state],
@@ -172,25 +294,33 @@ EEBFResult CEBFEventProcessor::SubscribeConsumer(IEBFEventConsumer* aConsumer) {
         EBF_LOG_ERROR_NA("Unable to subscribe an ampty consumer!");
         ret = EEBFResInvalidArgument;
     } else {
-        lock_guard<mutex> lock(mConsumerMtx);
-        auto it = find_if(mConsumerList.begin(), mConsumerList.end(),
-                          [&](CEBFEventRemovableConsumer& consumerKeeper) {
-                              return consumerKeeper == aConsumer;
-                          });
-        (void)lock;
+        lock_guard<mutex> shutdownLock(mShutdownMtx);
+        (void)shutdownLock;
 
-        if (it == mConsumerList.end()) {
-            mConsumerList.emplace_back(std::move(aConsumer));
-            EBF_LOG_INFO("Consumer %s subscribed",
-                         aConsumer->LogType().c_str());
-        } else if (it->IsRemoved()) {
-            EBF_LOG_INFO("Consumer %s had been previously removed, restore it",
-                         aConsumer->LogType().c_str());
-            it->Restore();
+        if (mShutdownPrepared) {
+            ret = EEBFResInvalidState;
         } else {
-            EBF_LOG_ERROR("Consumer %s already subscribed",
-                          aConsumer->LogType().c_str());
-            ret = EEBFResAlreadyExists;
+            lock_guard<mutex> lock(mConsumerMtx);
+            auto it = find_if(mConsumerList.begin(), mConsumerList.end(),
+                              [&](CEBFEventRemovableConsumer& consumerKeeper) {
+                                  return consumerKeeper == aConsumer;
+                              });
+            (void)lock;
+
+            if (it == mConsumerList.end()) {
+                mConsumerList.emplace_back(std::move(aConsumer));
+                EBF_LOG_INFO("Consumer %s subscribed",
+                             aConsumer->LogType().c_str());
+            } else if (it->IsRemoved()) {
+                EBF_LOG_INFO(
+                    "Consumer %s had been previously removed, restore it",
+                    aConsumer->LogType().c_str());
+                it->Restore();
+            } else {
+                EBF_LOG_ERROR("Consumer %s already subscribed",
+                              aConsumer->LogType().c_str());
+                ret = EEBFResAlreadyExists;
+            }
         }
     }
 
@@ -253,9 +383,14 @@ void CEBFEventProcessor::sendEvent(shared_ptr<IEBFEvent> aEvent) {
     lock_guard<mutex> lock(mEventMtx);
     (void)lock;
 
-    EBF_LOG_DEBUG("Event %s received, enqueue. Total events: %u",
-                  aEvent->LogType().c_str(), mEventQueue.size() + 1);
-    mEventQueue.push(aEvent);
+    if (mShutdownPrepared) {
+        EBF_LOG_TRACE("Discard event %s: shutdown is in progress",
+                      aEvent->LogType().c_str());
+    } else {
+        EBF_LOG_DEBUG("Event %s received, enqueue. Total events: %u",
+                      aEvent->LogType().c_str(), mEventQueue.size() + 1);
+        mEventQueue.push(aEvent);
+    }
 }
 
 IEBFEventConsumer* CEBFEventProcessor::resetFirstConsumer() {
