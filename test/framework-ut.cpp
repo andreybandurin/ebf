@@ -112,7 +112,7 @@ TEST_F(CEBFrameworkTest, RunDoesNotProcessEventsWhilePausedAndResumesAfterResume
     this_thread::sleep_for(chrono::milliseconds(30));
     EXPECT_EQ(0, consumer.EventCount());
 
-    ASSERT_EQ(EEBFResOk, mFramework->Resume());
+    EXPECT_EQ(EEBFResOk, mFramework->Resume());
 
     const auto deadline = chrono::steady_clock::now() + chrono::seconds(2);
     while (consumer.EventCount() == 0 &&
