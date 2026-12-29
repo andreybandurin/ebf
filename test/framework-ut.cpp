@@ -20,7 +20,9 @@
 #include <gtest/gtest.h>
 
 #include <atomic>
+#include <chrono>
 #include <memory>
+#include <thread>
 
 #include "IEBFAsyncTask.hpp"
 #include "IEBFramework.hpp"
@@ -91,6 +93,37 @@ TEST_F(CEBFrameworkTest, PauseAndResumeValidateStateTransitions) {
 
     EXPECT_EQ(EEBFResOk, mFramework->Resume());
     EXPECT_EQ(EEBFResInvalidState, mFramework->Resume());
+}
+
+TEST_F(CEBFrameworkTest, RunDoesNotProcessEventsWhilePausedAndResumesAfterResume) {
+    FrameworkTestEventConsumer consumer;
+    ASSERT_EQ(EEBFResOk, mFramework->SubscribeConsumer(&consumer));
+
+    // Queue work before Run() starts. Paused Run() must wait rather than
+    // repeatedly processing the queue or spinning while work is pending.
+    mFramework->SendEvent(CFrameworkTestEvent());
+    ASSERT_EQ(EEBFResOk, mFramework->Pause());
+
+    EEBFResult runResult = EEBFResUnknown;
+    thread runThread([&]() {
+        runResult = mFramework->Run(EBF_MAINLOOP_TIMEOUT_INFINITE);
+    });
+
+    this_thread::sleep_for(chrono::milliseconds(30));
+    EXPECT_EQ(0, consumer.EventCount());
+
+    ASSERT_EQ(EEBFResOk, mFramework->Resume());
+
+    const auto deadline = chrono::steady_clock::now() + chrono::seconds(2);
+    while (consumer.EventCount() == 0 &&
+           chrono::steady_clock::now() < deadline) {
+        this_thread::sleep_for(chrono::milliseconds(1));
+    }
+
+    EXPECT_EQ(1, consumer.EventCount());
+    EXPECT_EQ(EEBFResOk, mFramework->Abort());
+    runThread.join();
+    EXPECT_EQ(EEBFResOk, runResult);
 }
 
 TEST_F(CEBFrameworkTest, ConsumerSubscriptionValidatesArgumentsAndDuplicates) {
