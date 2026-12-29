@@ -95,6 +95,22 @@ TEST_F(CEBFrameworkTest, PauseAndResumeValidateStateTransitions) {
     EXPECT_EQ(EEBFResInvalidState, mFramework->Resume());
 }
 
+TEST_F(CEBFrameworkTest, PausedRunHonorsFiniteMainloopTimeout) {
+    FrameworkTestEventConsumer consumer;
+    ASSERT_EQ(EEBFResOk, mFramework->SubscribeConsumer(&consumer));
+
+    mFramework->SendEvent(CFrameworkTestEvent());
+    ASSERT_EQ(EEBFResOk, mFramework->Pause());
+
+    EXPECT_EQ(EEBFResOk, mFramework->Run(60));
+    EXPECT_EQ(0, consumer.EventCount());
+
+    EXPECT_EQ(EEBFResOk, mFramework->Resume());
+    EXPECT_EQ(EEBFResOk,
+              mFramework->Run(EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN));
+    EXPECT_EQ(1, consumer.EventCount());
+}
+
 TEST_F(CEBFrameworkTest, RunDoesNotProcessEventsWhilePausedAndResumesAfterResume) {
     FrameworkTestEventConsumer consumer;
     ASSERT_EQ(EEBFResOk, mFramework->SubscribeConsumer(&consumer));
