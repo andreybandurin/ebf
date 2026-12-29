@@ -699,6 +699,9 @@ EEBFResult CEBFramework::init() {
             ret = EEBFResNoMemory;
             break;
         }
+#ifdef EBF_ADD_LOG_CONSOLE_CHANNEL
+        mLogger->AddLogChannel(EEBFLogChannelConsole);
+#endif
 
         EBF_LOG_DEBUG_NA("Initing...");
         mEventProcessor.reset(IEBFEventProcessor::Create(*this));
