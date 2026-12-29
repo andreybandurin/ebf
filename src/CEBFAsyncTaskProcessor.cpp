@@ -438,7 +438,7 @@ EEBFResult CEBFAsyncTaskProcessor::FinalizeShutdown() {
         mPendingAsyncTask.clear();
         mActiveAsyncTask.remove_if(
             [](const shared_ptr<CEBFAsyncTaskThread>& worker) {
-                return !worker->IsDetached() || worker->IsExited();
+                return !worker->IsDetached();
             });
         mShutdownWaitContext.reset();
     }
