@@ -249,7 +249,8 @@ EEBFResult CEBFramework::Run(uint32_t aMainloopTimeoutMs) {
     if (mState == EFWStateClosed && mServiceProcessor &&
         mServiceProcessor->HasShutdownParticipants() &&
         ShutdownState() != EEBFShutdownStateCompleted) {
-        EEBFResult shutdownResult = Shutdown(EBF_SF_NONE);
+        // Preserve a policy that may already have been requested externally.
+        EEBFResult shutdownResult = Shutdown(ShutdownPolicy());
 
         if (ret == EEBFResOk) {
             ret = shutdownResult;
