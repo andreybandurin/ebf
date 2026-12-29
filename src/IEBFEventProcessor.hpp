@@ -43,6 +43,13 @@ public:
     IEBFEventProcessor& operator=(const IEBFEventProcessor&) = delete;
     IEBFEventProcessor& operator=(IEBFEventProcessor&&) = delete;
 
+    /*
+     * Run() lifecycle notifications let the processor keep its lifetime
+     * synchronized with the shutdown coordinator without owning a thread.
+     */
+    virtual EEBFResult NotifyRunThreadStarted() = 0;
+    virtual void NotifyRunThreadExited() = 0;
+
     virtual void Tick() = 0;
     virtual bool IsEventProcessingInProgress() const = 0;
     virtual bool NothingToDo() const = 0;
