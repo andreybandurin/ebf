@@ -25,17 +25,30 @@
 #include <queue>
 
 #include "IEBFEventProcessor.hpp"
+#include "IEBFShutdownParticipant.hpp"
 
 namespace ebf {
 
 class CEBFEventRemovableConsumer;
 
-class CEBFEventProcessor : public IEBFEventProcessor {
+class CEBFEventProcessor : public IEBFEventProcessor,
+                             public IEBFShutdownParticipant {
 public:
     CEBFEventProcessor(IEBFrameworkInternal& aParent);
     virtual ~CEBFEventProcessor();
 
+    /* IEBFEventProcessor */
+    EEBFResult NotifyRunThreadStarted() override;
+    void NotifyRunThreadExited() override;
     void Tick() override;
+
+    /* IEBFShutdownParticipant */
+    EEBFResult PrepareShutdown(uint32_t aPolicy) override;
+    EEBFResult StartShutdown() override;
+    EEBFResult WaitForShutdownComplete(
+        std::shared_ptr<CEBFShutdownWaitContext> aContext) override;
+    EEBFResult FinalizeShutdown() override;
+    void NotifyOnPolicyChange(uint32_t aNewPolicy) override;
     bool IsEventProcessingInProgress() const override;
     bool NothingToDo() const override;
 
@@ -71,6 +84,12 @@ protected:
 
     std::queue<std::shared_ptr<IEBFEvent>> mEventQueue;
     mutable std::mutex mEventMtx;
+
+    // Run() owns event processing; shutdown waits for that call to return.
+    std::atomic_bool mShutdownPrepared{false};
+    std::mutex mShutdownMtx;
+    bool mRunThreadActive = false;
+    std::shared_ptr<CEBFShutdownWaitContext> mShutdownWaitContext;
 };
 
 }  // namespace ebf
