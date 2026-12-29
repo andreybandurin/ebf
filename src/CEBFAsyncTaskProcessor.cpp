@@ -250,18 +250,21 @@ void CEBFAsyncTaskProcessor::ReduceThreadPool() {
     (void)lock;
 
     if (!mShutdownPrepared) {
-    EBF_LOG_DEBUG("Try to reduce pool thread from %d to %d",
-                  mActiveAsyncTask.size(), normThreadPoolSize);
-    for (auto it = mActiveAsyncTask.begin();
-         mActiveAsyncTask.size() > normThreadPoolSize &&
-         it != mActiveAsyncTask.end();) {
-        if ((*it)->State() == CEBFAsyncTaskThread::EATStateEmpty) {
-            EBF_LOG_DEBUG_NA("Erase thread");
-            it = mActiveAsyncTask.erase(it);
-        } else {
-            ++it;
+        EBF_LOG_DEBUG("Try to reduce pool thread from %d to %d",
+                      mActiveAsyncTask.size(), normThreadPoolSize);
+        for (auto it = mActiveAsyncTask.begin();
+             mActiveAsyncTask.size() > normThreadPoolSize &&
+             it != mActiveAsyncTask.end();) {
+            const CEBFAsyncTaskThread::EATState state = (*it)->State();
+            if (state == CEBFAsyncTaskThread::EATStateEmpty ||
+                state == CEBFAsyncTaskThread::EATStateFailed ||
+                state == CEBFAsyncTaskThread::EATStateExited) {
+                EBF_LOG_DEBUG_NA("Erase thread");
+                it = mActiveAsyncTask.erase(it);
+            } else {
+                ++it;
+            }
         }
-    }
     }
 }
 
