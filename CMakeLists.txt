@@ -8,6 +8,13 @@ set(CMAKE_BUILD_TYPE "DEBUG")
 set(THREADS_PREFER_PTHREAD_FLAG ON)
 find_package(Threads REQUIRED)
 
+option(EBF_ENABLE_COVERAGE "Enable coverage reporting" OFF)
+add_library(ebf_coverage_config INTERFACE)
+if(EBF_ENABLE_COVERAGE AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+  target_compile_options(ebf_coverage_config INTERFACE --coverage -O0 -g)
+  target_link_options(ebf_coverage_config INTERFACE --coverage)
+endif()
+
 set(EBF_LOG_LEVEL "NONE"
     CACHE
       STRING
@@ -66,7 +73,7 @@ if(ENABLE_EBF_CALL_WATCHDOG_DIRECTLY)
 endif()
 
 set(EBF_INCLUDES ${CMAKE_SOURCE_DIR}/inc ${CMAKE_SOURCE_DIR}/src)
-set(EBF_LIBRARIES Threads::Threads stdc++)
+set(EBF_LIBRARIES Threads::Threads stdc++ ebf_coverage_config)
 file(GLOB EBF_INCLUDE_FILES "inc/*.h*" "src/*.h*" "inc/sm/*.h*")
 set(EBF_SOURCE_FILES
     src/CEBFAsyncTaskProcessor.cpp
@@ -139,7 +146,7 @@ if(EBF_BUILD_TESTS)
   set(TEST_APP_NAMES logger-ut framework-ut eventprocessor-ut)
 
   set(TEST_INCLUDES ${CMAKE_CURRENT_SOURCE_DIR})
-  set(TEST_LIBRARIES ebf GTest::gmock_main)
+  set(TEST_LIBRARIES ebf GTest::gmock_main ebf_coverage_config)
   message(STATUS "Test includes: ${TEST_INCLUDES}")
   message(STATUS "Test libraries: ${TEST_LIBRARIES}")
 
