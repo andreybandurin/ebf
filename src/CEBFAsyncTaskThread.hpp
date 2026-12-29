@@ -68,7 +68,9 @@ public:
     EEBFResult Detach();
     void RequestExit();
     void WaitForExit();
+    void WaitForExitOrDetached();
     bool IsExited() const { return mThreadExited; }
+    bool IsDetached() const { return mDetached; }
     void Join();
 
     EATState State() const { return mState; }
@@ -94,6 +96,7 @@ protected:
     std::mutex mExitMtx;
     std::condition_variable mExitCnd;
     std::atomic_bool mThreadExited{false};
+    std::atomic_bool mDetached{false};
     std::atomic<EATState> mState;
 
     std::shared_ptr<IEBFAsyncTask> mTask;

@@ -55,6 +55,7 @@ public:
     EEBFResult WaitForShutdownComplete(
         std::shared_ptr<CEBFShutdownWaitContext> aContext) override;
     EEBFResult FinalizeShutdown() override;
+    void WaitForDetachedTasks() override;
     void NotifyOnPolicyChange(uint32_t aNewPolicy) override;
 
 protected:

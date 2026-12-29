@@ -205,12 +205,36 @@ EEBFResult CEBFAsyncTaskThread::Detach() {
     lock_guard<mutex> nativeLock(mNativeThreadMtx);
     (void)nativeLock;
     EEBFResult ret = EEBFResOk;
-    if (mThread.joinable()) {
-        try {
-            mThread.detach();
-        } catch (...) {
-            ret = EEBFResIOError;
+    const std::string taskName = Name();
+
+    {
+        // Serialize with callback entry/exit. Once detached, the callback
+        // counter no longer blocks coordinated shutdown.
+        lock_guard<mutex> callbackLock(mCallbackMtx);
+        (void)callbackLock;
+        if (mThread.joinable()) {
+            try {
+                mThread.detach();
+            } catch (...) {
+                ret = EEBFResIOError;
+            }
         }
+
+        if (ret == EEBFResOk) {
+            mDetached = true;
+            if (mCallbackActive) {
+                mCallbackActive = false;
+                mEBF.LeaveUserCallback();
+            }
+        }
+    }
+
+    if (ret == EEBFResOk) {
+        // Stop watchdog tracking without terminating the detached worker.
+        mEBF.NotifyWatchdogDone(taskName);
+        lock_guard<mutex> lock(mExitMtx);
+        (void)lock;
+        mExitCnd.notify_all();
     }
     return ret;
 }
@@ -220,6 +244,13 @@ void CEBFAsyncTaskThread::RequestExit() { exit(); }
 void CEBFAsyncTaskThread::WaitForExit() {
     unique_lock<mutex> lock(mExitMtx);
     mExitCnd.wait(lock, [this]() { return mThreadExited.load(); });
+}
+
+void CEBFAsyncTaskThread::WaitForExitOrDetached() {
+    unique_lock<mutex> lock(mExitMtx);
+    mExitCnd.wait(lock, [this]() {
+        return mThreadExited.load() || mDetached.load();
+    });
 }
 
 void CEBFAsyncTaskThread::Join() {
@@ -333,8 +364,10 @@ void CEBFAsyncTaskThread::exec() {
         explicit CUserCallbackGuard(CEBFAsyncTaskThread& aThread)
             : mThread(aThread) {
             lock_guard<mutex> lock(mThread.mCallbackMtx);
-            mThread.mEBF.EnterUserCallback();
-            mThread.mCallbackActive = true;
+            if (!mThread.mDetached) {
+                mThread.mEBF.EnterUserCallback();
+                mThread.mCallbackActive = true;
+            }
         }
 
         ~CUserCallbackGuard() noexcept {

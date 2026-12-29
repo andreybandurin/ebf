@@ -69,6 +69,7 @@ public:
         return isCurrentNativeThread(mWatchedThread);
     }
     void CoolDown();
+    void Unwatch();
     void AbortWatchedThread();
 
 #ifdef EBF_CALL_WATCHDOG_DIRECTLY

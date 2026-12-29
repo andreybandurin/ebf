@@ -120,6 +120,12 @@ CEBFramework::~CEBFramework() {
         ShutdownState() != EEBFShutdownStateCompleted) {
         Shutdown(ShutdownPolicy());
     }
+
+    // Detached AsyncTask callbacks may outlive Shutdown(), but they must not
+    // outlive the framework object they reference.
+    if (mAsyncTaskProcessor) {
+        mAsyncTaskProcessor->WaitForDetachedTasks();
+    }
 }
 
 bool CEBFramework::NothingToDo() const {

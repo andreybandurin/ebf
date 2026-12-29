@@ -43,6 +43,7 @@ public:
 
     virtual EEBFResult ExecAsyncTask(
         const std::shared_ptr<IEBFAsyncTask>& aTask) = 0;
+    virtual void WaitForDetachedTasks() {}
 
 protected:
     virtual EEBFResult init() = 0;

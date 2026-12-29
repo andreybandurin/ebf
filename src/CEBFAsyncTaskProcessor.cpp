@@ -183,6 +183,7 @@ CEBFAsyncTaskProcessor::~CEBFAsyncTaskProcessor() {
     if (mShutdownWaitThread.joinable()) {
         mShutdownWaitThread.join();
     }
+    WaitForDetachedTasks();
 }
 
 EEBFResult CEBFAsyncTaskProcessor::ExecAsyncTask(
@@ -403,8 +404,10 @@ EEBFResult CEBFAsyncTaskProcessor::WaitForShutdownComplete(
 
                         // An exiting worker may have scheduled a replacement.
                         for (const auto& worker : workers) {
-                            worker->WaitForExit();
-                            worker->Join();
+                            worker->WaitForExitOrDetached();
+                            if (!worker->IsDetached()) {
+                                worker->Join();
+                            }
                         }
 
                         {
@@ -415,7 +418,8 @@ EEBFResult CEBFAsyncTaskProcessor::WaitForShutdownComplete(
                                         mActiveAsyncTask.end(),
                                         [](const shared_ptr<CEBFAsyncTaskThread>&
                                                worker) {
-                                            return !worker->IsExited();
+                                            return !worker->IsExited() &&
+                                                   !worker->IsDetached();
                                         }) == mActiveAsyncTask.end();
                         }
                     }
@@ -438,8 +442,33 @@ EEBFResult CEBFAsyncTaskProcessor::FinalizeShutdown() {
     lock_guard<mutex> lock(mAsyncTaskMtx);
     (void)lock;
     mPendingAsyncTask.clear();
-    mActiveAsyncTask.clear();
+    mActiveAsyncTask.remove_if(
+        [](const shared_ptr<CEBFAsyncTaskThread>& worker) {
+            return !worker->IsDetached() || worker->IsExited();
+        });
     return EEBFResOk;
+}
+
+void CEBFAsyncTaskProcessor::WaitForDetachedTasks() {
+    list<shared_ptr<CEBFAsyncTaskThread>> workers;
+    {
+        lock_guard<mutex> lock(mAsyncTaskMtx);
+        (void)lock;
+        workers = mActiveAsyncTask;
+    }
+
+    // Detached workers may continue while the framework object is alive.
+    // Wait here before the framework starts destroying its owned components.
+    for (const auto& worker : workers) {
+        worker->WaitForExit();
+        worker->Join();
+    }
+
+    {
+        lock_guard<mutex> lock(mAsyncTaskMtx);
+        (void)lock;
+        mActiveAsyncTask.clear();
+    }
 }
 
 void CEBFAsyncTaskProcessor::NotifyOnPolicyChange(uint32_t aNewPolicy) {

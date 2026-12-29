@@ -109,6 +109,19 @@ void CEBFWatcher::CoolDown() {
     }
 }
 
+void CEBFWatcher::Unwatch() {
+    if (mIsWatched) {
+        EBF_LOG_TRACE("Watcher %s detached from thread %s", mName.c_str(),
+                      nativeThreadHandleToString(mWatchedThread).c_str());
+#ifndef EBF_CALL_WATCHDOG_DIRECTLY
+        mEBF.UnsubscribeConsumer(this);
+#endif
+        mIsWatched = false;
+        closeNativeThreadHandle(mWatchedThread);
+        mWatchedThread = NativeThreadHandle();
+    }
+}
+
 void CEBFWatcher::AbortWatchedThread() {
     if (mIsWatched) {
         EBF_LOG_INFO("Kill %s thread: %s", mName.c_str(),
@@ -477,8 +490,16 @@ void CEBFWatchdog::exec() {
             }
 
             for (const auto& done : doneTimers) {
-                mWatcherList.remove_if(
-                    [&](CEBFWatcher& watcher) { return watcher == done; });
+                auto it = find_if(mWatcherList.begin(), mWatcherList.end(),
+                                  [&](CEBFWatcher& watcher) {
+                                      return watcher == done;
+                                  });
+                if (it != mWatcherList.end()) {
+                    // A done notification must release the watch without
+                    // aborting a thread that may have been detached.
+                    it->Unwatch();
+                    mWatcherList.erase(it);
+                }
             }
 
             if (mShutdownRequested) {
