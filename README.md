@@ -260,6 +260,12 @@ These methods intentionally have different shutdown semantics:
   a consumer callback, that callback is already in progress and is allowed to
   return; the event loop does not start processing another event.
 
+Neither `Exit()` nor `Abort()` starts coordinated framework shutdown.
+They only control the event loop. After `Run()` returns, the application may
+call `Shutdown()` explicitly when managed components should be stopped.
+Otherwise, coordinated shutdown is performed by the `IEBFramework` object's
+destructor before its owned components are destroyed.
+
 Both operations are subject to the framework's current-state rules and can
 return `EEBFResInvalidState` when the requested transition is not valid.
 
