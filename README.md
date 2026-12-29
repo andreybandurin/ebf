@@ -738,10 +738,13 @@ queue before its workers exit. Running tasks are allowed to finish by default.
 systems, which takes effect at cancellation points; a task that never reaches
 one may continue running. On Windows, the corresponding request uses
 `CancelSynchronousIo`, which can interrupt pending synchronous I/O but cannot
-stop arbitrary CPU-bound user code. The `KILL` policy uses platform-dependent
-forced termination and may bypass normal thread cleanup. Worker completion
-and joining are coordinated directly by the processor and do not depend on
-the event loop delivering completion events.
+stop arbitrary CPU-bound user code. The `DETACH` policy releases the callback
+and watchdog registrations so coordinated shutdown can complete while the
+worker continues; the framework object must remain alive, and its destructor
+waits for detached workers before destroying owned components. The `KILL`
+policy uses platform-dependent forced termination and may bypass normal thread
+cleanup. Worker completion and joining are coordinated directly by the
+processor and do not depend on the event loop delivering completion events.
 ## Logging API
 
 Header: `IEBFLogger.hpp`

@@ -13,3 +13,8 @@
 Проверка:
 - Изменения отправлены в ветку 20261220_shutdown_chatgpt.
 - Сборка и тесты после этих изменений не запускались. Требуется проверить Ubuntu и Windows, включая graceful drain, CANCEL_PENDING, CANCEL_RUNNING, KILL и DETACH.
+
+Дополнение по DETACH:
+- DETACH освобождает callback accounting и watchdog tracking, поэтому Shutdown может завершиться, пока задача ещё выполняется.
+- Объект CEBFramework при этом должен оставаться живым. Его деструктор дожидается выхода detached worker threads до уничтожения внутренних компонентов, чтобы worker не обращался к уничтоженному EBF.
+- NotifyWatchdogDone теперь снимает watcher без принудительного завершения потока; это необходимо для безопасного DETACH и уже завершённого Windows KILL.
