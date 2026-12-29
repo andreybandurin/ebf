@@ -7,7 +7,7 @@
 - Если CANCEL_PENDING не установлен, очередь ожидающих задач обрабатывается до завершения пула; выдача следующей задачи инициируется worker напрямую, а не через event loop.
 - EBF_SF_CANCEL_RUNNING_ASYNC_TASK использует pthread_cancel с deferred cancellation на POSIX. На Windows используется CancelSynchronousIo: оно может прервать ожидающие синхронные I/O операции, но не произвольный CPU-bound код.
 - KILL использует SIGUSR1/pthread_exit на POSIX и TerminateThread на Windows. Для Windows компенсируется callback accounting, удаляется watchdog-регистрация и снимается shutdown thread registration, так как TerminateThread пропускает RAII-деструкторы.
-- WaitForShutdownComplete повторно проверяет пул, если завершившийся worker успел запланировать замену. Detached workers дожидаются фактического выхода до уничтожения их объектов.
+- WaitForShutdownComplete сохраняет переданный координатором CEBFShutdownWaitContext и проверяет агрегатное условие завершения. Каждый worker сообщает процессору о выходе; последний необходимый worker публикует EEBFResOk в контекст. Собственный поток ожидания у CEBFAsyncTaskProcessor не создаётся.
 - README дополнен описанием shutdown-поведения и платформенных ограничений.
 
 Проверка:
@@ -18,3 +18,12 @@
 - DETACH освобождает callback accounting и watchdog tracking, поэтому Shutdown может завершиться, пока задача ещё выполняется.
 - Объект CEBFramework при этом должен оставаться живым. Его деструктор дожидается выхода detached worker threads до уничтожения внутренних компонентов, чтобы worker не обращался к уничтоженному EBF.
 - NotifyWatchdogDone теперь снимает watcher без принудительного завершения потока; это необходимо для безопасного DETACH и уже завершённого Windows KILL.
+
+
+Изменение архитектуры ожидания (29.12.2026):
+- Удалён mShutdownWaitThread из CEBFAsyncTaskProcessor.
+- WaitForShutdownComplete только регистрирует общий CEBFShutdownWaitContext, переданный координатором, и проверяет, не завершились ли все необходимые worker уже к этому моменту.
+- notifyThreadExited() публикует факт выхода worker и вызывает CEBFAsyncTaskProcessor::OnWorkerExited(). Процессор проверяет, что очередь pending пуста и все недетached worker завершились, после чего вызывает SetResult(EEBFResOk).
+- Ожидание контекста и переход к FinalizeShutdown выполняет единственный coordinator thread класса CEBFShutdown. Участник не создаёт потоков.
+- FinalizeShutdown выполняет join обычных worker после завершения агрегатного ожидания; detached worker остаются под контролем процедуры ожидания в деструкторе фреймворка.
+- Сборка и тесты после этого рефакторинга не запускались. Требуется проверить Ubuntu и Windows, включая graceful drain, CANCEL_PENDING, CANCEL_RUNNING, KILL и DETACH.
