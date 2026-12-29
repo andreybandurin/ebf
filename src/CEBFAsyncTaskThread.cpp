@@ -243,7 +243,7 @@ void CEBFAsyncTaskThread::RequestExit() { exit(); }
 
 void CEBFAsyncTaskThread::WaitForExit() {
     unique_lock<mutex> lock(mExitMtx);
-    mExitCnd.wait(lock, [this]() { return mThreadExited.load(); });
+    mExitCnd.wait(lock, [this]() { return mThreadFinished.load(); });
 }
 
 void CEBFAsyncTaskThread::Join() {
@@ -285,13 +285,20 @@ void CEBFAsyncTaskThread::notifyThreadExited() {
     {
         lock_guard<mutex> lock(mExitMtx);
         mThreadExited = true;
-        mExitCnd.notify_all();
     }
 
     // Notify the processor after publishing the exited state. It may now
     // complete the shared context that the shutdown coordinator is waiting on.
     if (notifyProcessor) {
         mProcessor.OnWorkerExited();
+    }
+
+    // Keep detached worker objects alive until their final processor callback
+    // has returned. The framework destructor waits for this stronger state.
+    {
+        lock_guard<mutex> lock(mExitMtx);
+        mThreadFinished = true;
+        mExitCnd.notify_all();
     }
 }
 
