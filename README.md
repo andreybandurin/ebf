@@ -275,10 +275,12 @@ EEBFResult Shutdown(uint32_t aPolicy = EBF_SF_NONE);
 ```
 
 `Shutdown()` starts the coordinated shutdown of framework-managed components.
-It runs the shutdown sequence on a dedicated coordinator thread and waits for
-active user callbacks to leave before invoking component shutdown operations.
-The sequence has four phases: prepare components, start their shutdown,
-wait for asynchronous completion, and finalize them. Completion means that
+It runs the shutdown sequence on a dedicated coordinator thread. The
+coordinator first asks components to prepare and start shutdown, allowing them
+to reject new work and request cancellation. It then waits for active user
+callbacks to leave, starts the asynchronous completion waits, and finalizes
+the components. The sequence has four phases: prepare, start, wait for
+completion, and finalize. Completion means that
 managed shutdown has finished; it does not destroy the `IEBFramework` object.
 The application must still release the framework object when it is no longer
 needed.
@@ -308,6 +310,12 @@ are also invalid.
 `Tick()` on the application's behalf. Event delivery remains governed by the
 main-loop mode and by `Exit()` / `Abort()`. In particular, events left queued
 when the main loop has ended are not dispatched by the shutdown coordinator.
+
+The watchdog participates in this sequence. During preparation it rejects
+new watchdog registrations and stops acting on pending timeout notifications.
+It does not terminate watched threads as part of shutdown; each watched thread
+must release its registration through `CoolDown()`. The watchdog worker exits
+after all active registrations have been released.
 
 #### Event consumer management
 
