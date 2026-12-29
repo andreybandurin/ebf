@@ -105,7 +105,7 @@ public:
     void NotifyThreadRun() override;
     void NotifyThreadFree() override;
 
-    /* Active user callbacks are drained before shutdown phases begin. */
+    /* Active user callbacks are drained after participants start shutdown. */
     void EnterUserCallback() override;
     void LeaveUserCallback() override;
     void WaitForUserCallbacks() override;
