@@ -743,8 +743,12 @@ and watchdog registrations so coordinated shutdown can complete while the
 worker continues; the framework object must remain alive, and its destructor
 waits for detached workers before destroying owned components. The `KILL`
 policy uses platform-dependent forced termination and may bypass normal thread
-cleanup. Worker completion and joining are coordinated directly by the
-processor and do not depend on the event loop delivering completion events.
+cleanup. The AsyncTask processor does not create a separate shutdown-wait
+thread: each worker reports its exit to the processor, which publishes the
+aggregate completion result through the wait context supplied by
+`CEBFShutdown`. The shutdown coordinator is the only thread that waits for
+that context. Worker completion and joining do not depend on the event loop
+delivering completion events.
 ## Logging API
 
 Header: `IEBFLogger.hpp`
