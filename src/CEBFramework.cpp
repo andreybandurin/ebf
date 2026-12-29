@@ -41,6 +41,28 @@ using namespace chrono;
 #define WAIT_INFINITY UINT32_MAX
 #define EBF_MAIN_THREAD_NAME "_EBF:RunThread"
 
+/*
+ * Notify EventProcessor only after the Run thread registration has been
+ * released. This is the final framework-component access made by Run().
+ */
+class CEBFRunThreadExitGuard {
+public:
+    explicit CEBFRunThreadExitGuard(IEBFEventProcessor* aProcessor)
+        : mProcessor(aProcessor), mActive(false) {}
+
+    ~CEBFRunThreadExitGuard() {
+        if (mActive && mProcessor) {
+            mProcessor->NotifyRunThreadExited();
+        }
+    }
+
+    void Activate() { mActive = true; }
+
+private:
+    IEBFEventProcessor* mProcessor;
+    bool mActive;
+};
+
 const char* EBF_COMPONENT_NAME = "EBF";
 
 const char* StrEEBFResult[] = {"EEBFResOk",           "EEBFResNotSupported",
@@ -143,6 +165,7 @@ EEBFResult CEBFramework::Run() {
 }
 
 EEBFResult CEBFramework::Run(uint32_t aMainloopTimeoutMs) {
+    CEBFRunThreadExitGuard runThreadExitGuard(mEventProcessor.get());
     CEBFShutdownThreadRegistrator threadRegistration(*this);
     auto startTime = steady_clock::now();
     EEBFResult ret = threadRegistration.Result();
@@ -159,37 +182,48 @@ EEBFResult CEBFramework::Run(uint32_t aMainloopTimeoutMs) {
         }
         ret = EEBFResInvalidState;
     } else {
+        ret = mEventProcessor->NotifyRunThreadStarted();
 
-        while (!exit) {
+        if (ret == EEBFResOk) {
+            runThreadExitGuard.Activate();
 
-            /* The state can be changed outside */
-            if (EFWStateClosed == mState || EFWStatePaused == mState) {
-                EBF_LOG_INFO("State is %s, exit", StrEFWState[(int)mState]);
-                break;
+            while (!exit) {
+
+                /* The state can be changed outside */
+                if (EFWStateClosed == mState || EFWStatePaused == mState) {
+                    EBF_LOG_INFO("State is %s, exit", StrEFWState[(int)mState]);
+                    break;
+                }
+
+                // Process the queued events (if any) either within the time
+                // slot or for the special main-loop timeout values.
+                mState = EFWStateRunnng;
+                if (EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN == aMainloopTimeoutMs ||
+                    EBF_MAINLOOP_TIMEOUT_INFINITE == aMainloopTimeoutMs ||
+                    EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN == aMainloopTimeoutMs ||
+                    getRemainingTime(aMainloopTimeoutMs, startTime) > 0) {
+                    callWatched([this]() { mEventProcessor->Tick(); });
+                }
+
+                /*
+                 * StartShutdown() closes the framework and wakes a sleeping
+                 * Run() call. Check this before querying EventProcessor again:
+                 * its shutdown wait may complete as soon as this Run() exits.
+                 */
+                if (EFWStateClosed == mState) {
+                    exit = true;
+                } else {
+                    // Return after one/all events, or sleep until new work.
+                    exit = sleepThenExit(aMainloopTimeoutMs, startTime);
+                }
+
+                if (EFWStateRunnng == mState) {
+                    mState = EFWStateIdle;
+                }
             }
-
-            // Process the queued events (if any)
-            // either within mMainloopTimeoutMs time slot or
-            // anyway for special timout values
-            mState = EFWStateRunnng;
-            if (EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN == aMainloopTimeoutMs ||
-                EBF_MAINLOOP_TIMEOUT_INFINITE == aMainloopTimeoutMs ||
-                EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN == aMainloopTimeoutMs ||
-                getRemainingTime(aMainloopTimeoutMs, startTime) > 0)
-                /* Process the queued event */
-                callWatched([this]() { mEventProcessor->Tick(); });
-
-            // Return-and-exit if an event procvessing is completed for
-            // EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN
-            //   or all the events processing is completed for
-            //   EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN
-            // or sleep if nothing to do for
-            // EBF_MAINLOOP_TIMEOUT_INFINITE/remaining timeout
-            exit = sleepThenExit(aMainloopTimeoutMs, startTime);
-
-            if (EFWStateRunnng == mState) {
-                mState = EFWStateIdle;
-            }
+        } else {
+            EBF_LOG_ERROR("Cannot start Run() thread: %s",
+                          StrEEBFResult[(int)ret]);
         }
     }
 
