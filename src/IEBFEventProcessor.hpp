@@ -27,6 +27,7 @@ namespace ebf {
 
 class IEBFEvent;
 class IEBFEventConsumer;
+class CEBFShutdownWaitContext;
 class IEBFTimerEventConsumer;
 class IEBFrameworkInternal;
 
@@ -48,7 +49,8 @@ public:
      * synchronized with the shutdown coordinator without owning a thread.
      */
     virtual EEBFResult NotifyRunThreadStarted() = 0;
-    virtual void NotifyRunThreadExited() = 0;
+    virtual std::shared_ptr<CEBFShutdownWaitContext>
+    NotifyRunThreadExited() = 0;
 
     virtual void Tick() = 0;
     virtual bool IsEventProcessingInProgress() const = 0;
