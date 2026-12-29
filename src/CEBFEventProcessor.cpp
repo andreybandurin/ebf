@@ -111,20 +111,19 @@ EEBFResult CEBFEventProcessor::NotifyRunThreadStarted() {
     return ret;
 }
 
-void CEBFEventProcessor::NotifyRunThreadExited() {
-    shared_ptr<CEBFShutdownWaitContext> waitContext;
+shared_ptr<CEBFShutdownWaitContext>
+CEBFEventProcessor::NotifyRunThreadExited() {
+    shared_ptr<CEBFShutdownWaitContext> ret;
 
     {
         lock_guard<mutex> lock(mShutdownMtx);
         (void)lock;
 
         mRunThreadActive = false;
-        waitContext = mShutdownWaitContext;
+        ret = mShutdownWaitContext;
     }
 
-    if (waitContext) {
-        (void)waitContext->SetResult(EEBFResOk);
-    }
+    return ret;
 }
 
 EEBFResult CEBFEventProcessor::PrepareShutdown(uint32_t) {
