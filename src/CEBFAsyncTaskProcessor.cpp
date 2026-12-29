@@ -180,9 +180,6 @@ CEBFAsyncTaskProcessor::CEBFAsyncTaskProcessor(IEBFrameworkInternal& aEBF)
 
 CEBFAsyncTaskProcessor::~CEBFAsyncTaskProcessor() {
     EBF_TRACE_FUNC();
-    if (mShutdownWaitThread.joinable()) {
-        mShutdownWaitThread.join();
-    }
     WaitForDetachedTasks();
 }
 
@@ -276,26 +273,35 @@ void CEBFAsyncTaskProcessor::EnqueueNextTask() {
 }
 
 void CEBFAsyncTaskProcessor::OnTaskCompleted() {
-    lock_guard<mutex> lock(mAsyncTaskMtx);
-    (void)lock;
+    {
+        lock_guard<mutex> lock(mAsyncTaskMtx);
+        (void)lock;
 
-    // Schedule pending work directly; shutdown cannot depend on event delivery.
-    enqueueNextTask();
+        // Schedule pending work directly; shutdown cannot depend on event delivery.
+        enqueueNextTask();
 
-    if (mShutdownStarted && mPendingAsyncTask.empty()) {
-        bool allWorkersIdle = true;
-        for (const auto& worker : mActiveAsyncTask) {
-            const CEBFAsyncTaskThread::EATState state = worker->State();
-            if (state == CEBFAsyncTaskThread::EATStateRunning ||
-                state == CEBFAsyncTaskThread::EATStateActive) {
-                allWorkersIdle = false;
-                break;
+        if (mShutdownStarted && mPendingAsyncTask.empty()) {
+            bool allWorkersIdle = true;
+            for (const auto& worker : mActiveAsyncTask) {
+                const CEBFAsyncTaskThread::EATState state = worker->State();
+                if (state == CEBFAsyncTaskThread::EATStateRunning ||
+                    state == CEBFAsyncTaskThread::EATStateActive) {
+                    allWorkersIdle = false;
+                    break;
+                }
+            }
+            if (allWorkersIdle) {
+                requestWorkerExit();
             }
         }
-        if (allWorkersIdle) {
-            requestWorkerExit();
-        }
     }
+
+    // The coordinator owns the wait; workers only publish aggregate completion.
+    notifyShutdownCompletion();
+}
+
+void CEBFAsyncTaskProcessor::OnWorkerExited() {
+    notifyShutdownCompletion();
 }
 
 EEBFResult CEBFAsyncTaskProcessor::PrepareShutdown(uint32_t aPolicy) {
@@ -383,70 +389,61 @@ EEBFResult CEBFAsyncTaskProcessor::applyShutdownPolicy(uint32_t aPolicy) {
 EEBFResult CEBFAsyncTaskProcessor::WaitForShutdownComplete(
     shared_ptr<CEBFShutdownWaitContext> aContext) {
     EEBFResult ret = EEBFResOk;
+
     if (!aContext) {
         ret = EEBFResInvalidArgument;
     } else {
-        lock_guard<mutex> lock(mShutdownMtx);
-        (void)lock;
-        if (mShutdownWaitThread.joinable()) {
-            ret = EEBFResAlreadyExists;
-        } else {
-            try {
-                mShutdownWaitThread = thread([this, aContext]() {
-                    bool completed = false;
-                    while (!completed) {
-                        list<shared_ptr<CEBFAsyncTaskThread>> workers;
-                        {
-                            lock_guard<mutex> taskLock(mAsyncTaskMtx);
-                            (void)taskLock;
-                            workers = mActiveAsyncTask;
-                        }
+        {
+            lock_guard<mutex> lock(mAsyncTaskMtx);
+            (void)lock;
 
-                        // An exiting worker may have scheduled a replacement.
-                        for (const auto& worker : workers) {
-                            worker->WaitForExitOrDetached();
-                            if (!worker->IsDetached()) {
-                                worker->Join();
-                            }
-                        }
-
-                        {
-                            lock_guard<mutex> taskLock(mAsyncTaskMtx);
-                            (void)taskLock;
-                            completed = mPendingAsyncTask.empty() &&
-                                find_if(mActiveAsyncTask.begin(),
-                                        mActiveAsyncTask.end(),
-                                        [](const shared_ptr<CEBFAsyncTaskThread>&
-                                               worker) {
-                                            return !worker->IsExited() &&
-                                                   !worker->IsDetached();
-                                        }) == mActiveAsyncTask.end();
-                        }
-                    }
-                    aContext->SetResult(EEBFResOk);
-                });
-            } catch (...) {
-                ret = EEBFResNoMemory;
+            if (mShutdownWaitContext) {
+                ret = EEBFResAlreadyExists;
+            } else {
+                // Register the coordinator's context before checking workers.
+                // A worker that exits concurrently will observe this context.
+                mShutdownWaitContext = aContext;
             }
         }
+
+        if (ret == EEBFResOk) {
+            notifyShutdownCompletion();
+        }
     }
+
     return ret;
 }
 
 EEBFResult CEBFAsyncTaskProcessor::FinalizeShutdown() {
-    if (mShutdownWaitThread.joinable()) {
-        mShutdownWaitThread.join();
+    EEBFResult ret = EEBFResOk;
+    list<shared_ptr<CEBFAsyncTaskThread>> workers;
+
+    {
+        lock_guard<mutex> lock(mAsyncTaskMtx);
+        (void)lock;
+        workers = mActiveAsyncTask;
     }
-    lock_guard<mutex> shutdownLock(mShutdownMtx);
-    (void)shutdownLock;
-    lock_guard<mutex> lock(mAsyncTaskMtx);
-    (void)lock;
-    mPendingAsyncTask.clear();
-    mActiveAsyncTask.remove_if(
-        [](const shared_ptr<CEBFAsyncTaskThread>& worker) {
-            return !worker->IsDetached() || worker->IsExited();
-        });
-    return EEBFResOk;
+
+    // The coordinator reaches Finalize only after the aggregate context has
+    // completed. Join normal workers here; detached workers remain independent.
+    for (const auto& worker : workers) {
+        if (!worker->IsDetached()) {
+            worker->Join();
+        }
+    }
+
+    {
+        lock_guard<mutex> lock(mAsyncTaskMtx);
+        (void)lock;
+        mPendingAsyncTask.clear();
+        mActiveAsyncTask.remove_if(
+            [](const shared_ptr<CEBFAsyncTaskThread>& worker) {
+                return !worker->IsDetached() || worker->IsExited();
+            });
+        mShutdownWaitContext.reset();
+    }
+
+    return ret;
 }
 
 void CEBFAsyncTaskProcessor::WaitForDetachedTasks() {
@@ -478,6 +475,37 @@ void CEBFAsyncTaskProcessor::NotifyOnPolicyChange(uint32_t aNewPolicy) {
 void CEBFAsyncTaskProcessor::requestWorkerExit() {
     for (const auto& worker : mActiveAsyncTask) {
         worker->RequestExit();
+    }
+}
+
+/*
+ * Called by the coordinator-facing registration path and by worker threads.
+ * No participant-owned thread is needed: the final worker publishes the
+ * completion result directly into the coordinator's shared wait context.
+ */
+void CEBFAsyncTaskProcessor::notifyShutdownCompletion() {
+    shared_ptr<CEBFShutdownWaitContext> context;
+    bool completed = false;
+
+    {
+        lock_guard<mutex> lock(mAsyncTaskMtx);
+        (void)lock;
+
+        if (mShutdownWaitContext && mPendingAsyncTask.empty()) {
+            completed = find_if(
+                mActiveAsyncTask.begin(), mActiveAsyncTask.end(),
+                [](const shared_ptr<CEBFAsyncTaskThread>& worker) {
+                    return !worker->IsExited() && !worker->IsDetached();
+                }) == mActiveAsyncTask.end();
+
+            if (completed) {
+                context = mShutdownWaitContext;
+            }
+        }
+    }
+
+    if (context) {
+        (void)context->SetResult(EEBFResOk);
     }
 }
 
