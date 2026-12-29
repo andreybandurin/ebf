@@ -180,6 +180,9 @@ CEBFAsyncTaskProcessor::CEBFAsyncTaskProcessor(IEBFrameworkInternal& aEBF)
 
 CEBFAsyncTaskProcessor::~CEBFAsyncTaskProcessor() {
     EBF_TRACE_FUNC();
+    if (mShutdownWaitThread.joinable()) {
+        mShutdownWaitThread.join();
+    }
 }
 
 EEBFResult CEBFAsyncTaskProcessor::ExecAsyncTask(
@@ -188,7 +191,9 @@ EEBFResult CEBFAsyncTaskProcessor::ExecAsyncTask(
     lock_guard<mutex> lock(mAsyncTaskMtx);
     (void)lock;
 
-    if (find_if(mPendingAsyncTask.cbegin(), mPendingAsyncTask.cend(),
+    if (mShutdownPrepared) {
+        ret = EEBFResInvalidState;
+    } else if (find_if(mPendingAsyncTask.cbegin(), mPendingAsyncTask.cend(),
                 [&](const std::shared_ptr<IEBFAsyncTask>& aItem) {
                     return *aItem == *aTask;
                 }) != mPendingAsyncTask.cend() ||
@@ -244,6 +249,7 @@ void CEBFAsyncTaskProcessor::ReduceThreadPool() {
     lock_guard<mutex> lock(mAsyncTaskMtx);
     (void)lock;
 
+    if (!mShutdownPrepared) {
     EBF_LOG_DEBUG("Try to reduce pool thread from %d to %d",
                   mActiveAsyncTask.size(), normThreadPoolSize);
     for (auto it = mActiveAsyncTask.begin();
@@ -256,13 +262,191 @@ void CEBFAsyncTaskProcessor::ReduceThreadPool() {
             ++it;
         }
     }
+    }
 }
 
 void CEBFAsyncTaskProcessor::EnqueueNextTask() {
     lock_guard<mutex> lock(mAsyncTaskMtx);
     (void)lock;
-
     enqueueNextTask();
+}
+
+void CEBFAsyncTaskProcessor::OnTaskCompleted() {
+    lock_guard<mutex> lock(mAsyncTaskMtx);
+    (void)lock;
+
+    // Schedule pending work directly; shutdown cannot depend on event delivery.
+    enqueueNextTask();
+
+    if (mShutdownStarted && mPendingAsyncTask.empty()) {
+        bool allWorkersIdle = true;
+        for (const auto& worker : mActiveAsyncTask) {
+            const CEBFAsyncTaskThread::EATState state = worker->State();
+            if (state == CEBFAsyncTaskThread::EATStateRunning ||
+                state == CEBFAsyncTaskThread::EATStateActive) {
+                allWorkersIdle = false;
+                break;
+            }
+        }
+        if (allWorkersIdle) {
+            requestWorkerExit();
+        }
+    }
+}
+
+EEBFResult CEBFAsyncTaskProcessor::PrepareShutdown(uint32_t aPolicy) {
+    lock_guard<mutex> lock(mAsyncTaskMtx);
+    (void)lock;
+    mShutdownPrepared = true;
+    mShutdownPolicy = aPolicy;
+    return EEBFResOk;
+}
+
+EEBFResult CEBFAsyncTaskProcessor::StartShutdown() {
+    uint32_t policy = EBF_SF_NONE;
+    {
+        lock_guard<mutex> lock(mAsyncTaskMtx);
+        (void)lock;
+        policy = mShutdownPolicy;
+    }
+    return applyShutdownPolicy(policy);
+}
+
+EEBFResult CEBFAsyncTaskProcessor::applyShutdownPolicy(uint32_t aPolicy) {
+    lock_guard<mutex> shutdownLock(mShutdownMtx);
+    (void)shutdownLock;
+
+    EEBFResult ret = EEBFResOk;
+    list<shared_ptr<IEBFAsyncTask>> cancelledTasks;
+    list<shared_ptr<CEBFAsyncTaskThread>> workers;
+
+    {
+        lock_guard<mutex> lock(mAsyncTaskMtx);
+        (void)lock;
+        mShutdownStarted = true;
+        mShutdownPolicy = aPolicy;
+        workers = mActiveAsyncTask;
+        if (aPolicy & EBF_SF_CANCEL_PENDING_ASYNC_TASK) {
+            cancelledTasks.swap(mPendingAsyncTask);
+        }
+    }
+
+    // Publish terminal notifications without holding the processor mutex.
+    for (const auto& task : cancelledTasks) {
+        mEBF.NotifyAsyncTaskCompleted(
+            task->Name(),
+            CEBFAsyncTaskCompletedEvent(task->Name(), EEBFResInvalidState));
+    }
+
+    for (const auto& worker : workers) {
+        if (aPolicy & EBF_SF_CANCEL_PENDING_ASYNC_TASK) {
+            (void)worker->CancelPending();
+        }
+
+        if (worker->State() == CEBFAsyncTaskThread::EATStateActive) {
+            EEBFResult workerResult = EEBFResOk;
+            if (aPolicy & EBF_SF_KILL_CANCELLED_ASYNC_TASK) {
+                workerResult = worker->Kill();
+            } else if (aPolicy & EBF_SF_CANCEL_RUNNING_ASYNC_TASK) {
+                workerResult = worker->CancelRunning();
+            }
+            if (workerResult != EEBFResOk &&
+                workerResult != EEBFResNotSupported && ret == EEBFResOk) {
+                ret = workerResult;
+            }
+            if (aPolicy & EBF_SF_DETACH_CANCELLED_ASYNC_TASK) {
+                EEBFResult detachResult = worker->Detach();
+                if (detachResult != EEBFResOk && ret == EEBFResOk) {
+                    ret = detachResult;
+                }
+            }
+        }
+    }
+
+    {
+        lock_guard<mutex> lock(mAsyncTaskMtx);
+        (void)lock;
+        if (mPendingAsyncTask.empty()) {
+            requestWorkerExit();
+        } else {
+            // Without CANCEL_PENDING, pending work is drained before exit.
+            enqueueNextTask();
+        }
+    }
+    return ret;
+}
+
+EEBFResult CEBFAsyncTaskProcessor::WaitForShutdownComplete(
+    shared_ptr<CEBFShutdownWaitContext> aContext) {
+    EEBFResult ret = EEBFResOk;
+    if (!aContext) {
+        ret = EEBFResInvalidArgument;
+    } else {
+        lock_guard<mutex> lock(mShutdownMtx);
+        (void)lock;
+        if (mShutdownWaitThread.joinable()) {
+            ret = EEBFResAlreadyExists;
+        } else {
+            try {
+                mShutdownWaitThread = thread([this, aContext]() {
+                    bool completed = false;
+                    while (!completed) {
+                        list<shared_ptr<CEBFAsyncTaskThread>> workers;
+                        {
+                            lock_guard<mutex> taskLock(mAsyncTaskMtx);
+                            (void)taskLock;
+                            workers = mActiveAsyncTask;
+                        }
+
+                        // An exiting worker may have scheduled a replacement.
+                        for (const auto& worker : workers) {
+                            worker->WaitForExit();
+                            worker->Join();
+                        }
+
+                        {
+                            lock_guard<mutex> taskLock(mAsyncTaskMtx);
+                            (void)taskLock;
+                            completed = mPendingAsyncTask.empty() &&
+                                find_if(mActiveAsyncTask.begin(),
+                                        mActiveAsyncTask.end(),
+                                        [](const shared_ptr<CEBFAsyncTaskThread>&
+                                               worker) {
+                                            return !worker->IsExited();
+                                        }) == mActiveAsyncTask.end();
+                        }
+                    }
+                    aContext->SetResult(EEBFResOk);
+                });
+            } catch (...) {
+                ret = EEBFResNoMemory;
+            }
+        }
+    }
+    return ret;
+}
+
+EEBFResult CEBFAsyncTaskProcessor::FinalizeShutdown() {
+    if (mShutdownWaitThread.joinable()) {
+        mShutdownWaitThread.join();
+    }
+    lock_guard<mutex> shutdownLock(mShutdownMtx);
+    (void)shutdownLock;
+    lock_guard<mutex> lock(mAsyncTaskMtx);
+    (void)lock;
+    mPendingAsyncTask.clear();
+    mActiveAsyncTask.clear();
+    return EEBFResOk;
+}
+
+void CEBFAsyncTaskProcessor::NotifyOnPolicyChange(uint32_t aNewPolicy) {
+    (void)applyShutdownPolicy(aNewPolicy);
+}
+
+void CEBFAsyncTaskProcessor::requestWorkerExit() {
+    for (const auto& worker : mActiveAsyncTask) {
+        worker->RequestExit();
+    }
 }
 
 EEBFResult CEBFAsyncTaskProcessor::init() {
@@ -274,6 +458,11 @@ EEBFResult CEBFAsyncTaskProcessor::init() {
 }
 
 void CEBFAsyncTaskProcessor::enqueueNextTask() {
+    // Do not schedule work between Prepare and Start; Start applies policy.
+    if (mShutdownPrepared && !mShutdownStarted) {
+        return;
+    }
+
     bool enqueued = false;
 
     if (!mPendingAsyncTask.empty()) {
@@ -296,12 +485,18 @@ void CEBFAsyncTaskProcessor::enqueueNextTask() {
 
             // Add Immediately priority task anyway
             // also add in case thread pool is extendable
+            const size_t workerCount = count_if(
+                mActiveAsyncTask.begin(), mActiveAsyncTask.end(),
+                [](const shared_ptr<CEBFAsyncTaskThread>& worker) {
+                    return worker->State() != CEBFAsyncTaskThread::EATStateFailed &&
+                           worker->State() != CEBFAsyncTaskThread::EATStateExited;
+                });
             if ((task->Priority() == EEBFTaskPriImmediately &&
-                 mActiveAsyncTask.size() < THREAD_POOL_ABSOLUTE_MAX_SIZE) ||
-                mActiveAsyncTask.size() < mMaxThreadsCount) {
+                 workerCount < THREAD_POOL_ABSOLUTE_MAX_SIZE) ||
+                workerCount < mMaxThreadsCount) {
                 EEBFResult res = EEBFResOk;
 
-                mActiveAsyncTask.emplace_back(new CEBFAsyncTaskThread(mEBF));
+                mActiveAsyncTask.emplace_back(new CEBFAsyncTaskThread(mEBF, *this));
                 if (CEBFAsyncTaskThread::EATStateFailed ==
                     mActiveAsyncTask.back()->State()) {
                     // Cannot create thread, remove failed one

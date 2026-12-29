@@ -53,6 +53,7 @@ public:
     virtual EEBFResult CoolDown(NativeThreadHandle aThread) = 0;
     virtual EEBFResult CoolDown(const std::string& aName) = 0;
     virtual void NotifyWatchdogTimerExpired(const std::string& aName) = 0;
+    virtual void NotifyWatchdogDone(const std::string& aName) = 0;
 
     /* Shutdown participants interface */
     virtual EEBFResult RegisterShutdownParticipant(

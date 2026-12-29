@@ -1,0 +1,15 @@
+Интеграция CEBFAsyncTaskProcessor с координированным Shutdown
+
+Изменения:
+- CEBFAsyncTaskProcessor стал IEBFShutdownParticipant и регистрируется в CEBFramework после TimerMgr и Watchdog.
+- В фазе PrepareShutdown процессор запрещает новые ExecAsyncTask и приостанавливает выдачу ожидающих задач до применения политики в StartShutdown.
+- StartShutdown отменяет ожидающие задачи при EBF_SF_CANCEL_PENDING_ASYNC_TASK, включая задачи, уже переданные worker, но ещё не начавшие Exec. Для них формируется completion event с EEBFResInvalidState.
+- Если CANCEL_PENDING не установлен, очередь ожидающих задач обрабатывается до завершения пула; выдача следующей задачи инициируется worker напрямую, а не через event loop.
+- EBF_SF_CANCEL_RUNNING_ASYNC_TASK использует pthread_cancel с deferred cancellation на POSIX. На Windows используется CancelSynchronousIo: оно может прервать ожидающие синхронные I/O операции, но не произвольный CPU-bound код.
+- KILL использует SIGUSR1/pthread_exit на POSIX и TerminateThread на Windows. Для Windows компенсируется callback accounting, удаляется watchdog-регистрация и снимается shutdown thread registration, так как TerminateThread пропускает RAII-деструкторы.
+- WaitForShutdownComplete повторно проверяет пул, если завершившийся worker успел запланировать замену. Detached workers дожидаются фактического выхода до уничтожения их объектов.
+- README дополнен описанием shutdown-поведения и платформенных ограничений.
+
+Проверка:
+- Изменения отправлены в ветку 20261220_shutdown_chatgpt.
+- Сборка и тесты после этих изменений не запускались. Требуется проверить Ubuntu и Windows, включая graceful drain, CANCEL_PENDING, CANCEL_RUNNING, KILL и DETACH.

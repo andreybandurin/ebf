@@ -728,6 +728,20 @@ Task bodies execute on worker threads. Lifecycle event consumers execute on
 the event-loop thread. Protect shared application state accessed by both.
 When the pool has been idle for the configured timeout, EBF can reduce it by
 retiring idle worker threads.
+
+The AsyncTask processor participates in coordinated framework shutdown. It
+rejects new submissions during the prepare phase. Pending tasks are cancelled
+when `EBF_SF_CANCEL_PENDING_ASYNC_TASK` is set, including tasks already assigned
+to a worker but not yet started; otherwise, the processor drains the pending
+queue before its workers exit. Running tasks are allowed to finish by default.
+`EBF_SF_CANCEL_RUNNING_ASYNC_TASK` requests deferred cancellation on POSIX
+systems, which takes effect at cancellation points; a task that never reaches
+one may continue running. On Windows, the corresponding request uses
+`CancelSynchronousIo`, which can interrupt pending synchronous I/O but cannot
+stop arbitrary CPU-bound user code. The `KILL` policy uses platform-dependent
+forced termination and may bypass normal thread cleanup. Worker completion
+and joining are coordinated directly by the processor and do not depend on
+the event loop delivering completion events.
 ## Logging API
 
 Header: `IEBFLogger.hpp`

@@ -26,6 +26,7 @@
 #include <thread>
 
 #include "IEBFAsyncTaskProcessor.hpp"
+#include "IEBFShutdownParticipant.hpp"
 
 namespace ebf {
 
@@ -35,7 +36,8 @@ class CEBFThreadPoolTimerExpiredEventConsumer;
 class CEBFThreadRunEventConsumer;
 class CEBFThreadFreeEventConsumer;
 
-class CEBFAsyncTaskProcessor : public IEBFAsyncTaskProcessor {
+class CEBFAsyncTaskProcessor : public IEBFAsyncTaskProcessor,
+                                public IEBFShutdownParticipant {
 public:
     CEBFAsyncTaskProcessor(IEBFrameworkInternal& aEBF);
     virtual ~CEBFAsyncTaskProcessor();
@@ -45,10 +47,21 @@ public:
 
     void ReduceThreadPool();
     void EnqueueNextTask();
+    void OnTaskCompleted();
+
+    /* IEBFShutdownParticipant */
+    EEBFResult PrepareShutdown(uint32_t aPolicy) override;
+    EEBFResult StartShutdown() override;
+    EEBFResult WaitForShutdownComplete(
+        std::shared_ptr<CEBFShutdownWaitContext> aContext) override;
+    EEBFResult FinalizeShutdown() override;
+    void NotifyOnPolicyChange(uint32_t aNewPolicy) override;
 
 protected:
     EEBFResult init() override;
     void enqueueNextTask();
+    EEBFResult applyShutdownPolicy(uint32_t aPolicy);
+    void requestWorkerExit();
 
 protected:
     const uint32_t mHWCoreCount;
@@ -66,6 +79,12 @@ protected:
     mutable std::mutex mAsyncTaskMtx;
     std::list<std::shared_ptr<IEBFAsyncTask>> mPendingAsyncTask;
     std::list<std::shared_ptr<CEBFAsyncTaskThread>> mActiveAsyncTask;
+
+    bool mShutdownPrepared = false;
+    bool mShutdownStarted = false;
+    uint32_t mShutdownPolicy = EBF_SF_NONE;
+    std::mutex mShutdownMtx;
+    std::thread mShutdownWaitThread;
 };
 
 }  // namespace ebf

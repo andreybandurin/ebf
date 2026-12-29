@@ -115,7 +115,7 @@ public:
     EEBFResult CoolDown(NativeThreadHandle aThread) override;
     EEBFResult CoolDown(const std::string& aName) override;
     void NotifyWatchdogTimerExpired(const std::string& aName) override;
-    void NotifyWatchdogDone(const std::string& aName);
+    void NotifyWatchdogDone(const std::string& aName) override;
 
 protected:
     enum EFWState {

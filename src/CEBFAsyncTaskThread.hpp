@@ -50,6 +50,7 @@ public:
         EATStateRunning,
         EATStateActive,
         EATStateFailed,
+        EATStateExited,
         EATStateMax
     };
 
@@ -60,11 +61,20 @@ public:
     bool operator==(const std::string& aName) const { return Name() == aName; }
 
     virtual EEBFResult Exec(const std::shared_ptr<IEBFAsyncTask>& aTask);
+    EEBFResult CancelPending();
+    EEBFResult CancelRunning();
+    EEBFResult Kill();
+    EEBFResult Detach();
+    void RequestExit();
+    void WaitForExit();
+    bool IsExited() const { return mThreadExited; }
+    void Join();
 
     EATState State() const { return mState; }
     const std::string Name() const;
 
 protected:
+    void notifyThreadExited();
     /* Thread function */
     void exec();
     /* Spurious wakeup safe notification */
@@ -77,6 +87,12 @@ public:
 
 protected:
     IEBFrameworkInternal& mEBF;
+    CEBFAsyncTaskProcessor& mProcessor;
+    std::mutex mCallbackMtx;
+    bool mCallbackActive = false;
+    std::mutex mExitMtx;
+    std::condition_variable mExitCnd;
+    std::atomic_bool mThreadExited{false};
     std::atomic<EATState> mState;
 
     std::shared_ptr<IEBFAsyncTask> mTask;
