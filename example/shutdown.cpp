@@ -206,8 +206,9 @@ static void runConsumerScenario() {
  * Scenario 2:
  *   - The consumer requests Exit().
  *   - Run() leaves its event loop and returns.
- *   - The same OS thread calls Shutdown() after Run()'s registration is gone.
- *     This call is therefore an external call and waits for completion.
+ *   - Run() returns without initiating coordinated shutdown.
+ *   - The same OS thread then calls Shutdown() as an external caller; it waits
+ *     for completion because Run()'s thread registration has been released.
  */
 static void runThreadScenario() {
     shared_ptr<IEBFramework> ebf(IEBFramework::Create());
@@ -226,7 +227,7 @@ static void runThreadScenario() {
             const EEBFResult runResult = ebf->Run();
             LOG_INFO(
                 *ebf, EXM_PROJECT_NAME,
-                "Run thread: Run() returned %s, (expected: EEBFResPending)",
+                "Run thread: Run() returned %s, (expected: EEBFResOk)",
                 StrEEBFResult[static_cast<int>(runResult)]);
 
             /*
