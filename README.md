@@ -306,10 +306,15 @@ escalate it to a stricter policy; weakening the active policy is rejected with
 category, or a terminal action without the corresponding cancellation flag,
 are also invalid.
 
-`Shutdown()` does not drain the event queue and does not call `Run()` or
-`Tick()` on the application's behalf. Event delivery remains governed by the
-main-loop mode and by `Exit()` / `Abort()`. In particular, events left queued
-when the main loop has ended are not dispatched by the shutdown coordinator.
+`Shutdown()` does not dispatch queued events and does not call `Run()` or
+`Tick()` on the application's behalf. The EventProcessor participates in
+coordinated shutdown: during preparation it rejects new event subscriptions
+and event submissions, prevents new consumer callbacks from starting, and
+discards events that have not yet been delivered. Its start phase calls
+`Abort()` to wake a sleeping `Run()` call and close the main loop. A callback
+that had already been admitted is allowed to finish. The coordinator waits
+for the `Run()` call to return before completing the EventProcessor's
+shutdown phase; the EventProcessor creates no additional thread.
 
 The watchdog participates in this sequence. During preparation it rejects
 new watchdog registrations and stops acting on pending timeout notifications.
