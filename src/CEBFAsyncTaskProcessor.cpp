@@ -217,8 +217,7 @@ EEBFResult CEBFAsyncTaskProcessor::ExecAsyncTask(
         // Try to run it. Track this task's admission explicitly because a
         // short task may finish and clear the worker's task pointer before
         // this method checks the worker and pending lists below.
-        bool taskAccepted = false;
-        enqueueNextTask(aTask, &taskAccepted);
+        const bool taskAccepted = enqueueNextTask(aTask);
 
         if (taskAccepted) {
             ret = EEBFResOk;
@@ -516,106 +515,100 @@ EEBFResult CEBFAsyncTaskProcessor::init() {
     return ret;
 }
 
-void CEBFAsyncTaskProcessor::enqueueNextTask(
-    const std::shared_ptr<IEBFAsyncTask>& aTrackedTask,
-    bool* aTrackedTaskAccepted) {
-    if (aTrackedTaskAccepted) {
-        *aTrackedTaskAccepted = false;
-    }
+bool CEBFAsyncTaskProcessor::enqueueNextTask(
+    const std::shared_ptr<IEBFAsyncTask>& aTrackedTask) {
+    bool trackedTaskAccepted = false;
+
     // Do not schedule work between Prepare and Start; Start applies policy.
-    if (mShutdownPrepared && !mShutdownStarted) {
-        return;
-    }
+    if (!(mShutdownPrepared && !mShutdownStarted)) {
+        bool enqueued = false;
 
-    bool enqueued = false;
-
-    if (!mPendingAsyncTask.empty()) {
-
-        // Check for free thread
-        for (auto& thread : mActiveAsyncTask) {
-            if (CEBFAsyncTaskThread::EATStateEmpty == thread->State()) {
-                const bool isTrackedTask =
-                    aTrackedTask && mPendingAsyncTask.front() == aTrackedTask;
-                enqueued = EEBFResOk == thread->Exec(mPendingAsyncTask.front());
-                if (enqueued) {
-                    if (isTrackedTask && aTrackedTaskAccepted) {
-                        *aTrackedTaskAccepted = true;
+        if (!mPendingAsyncTask.empty()) {
+            // Check for a free worker thread.
+            for (auto& thread : mActiveAsyncTask) {
+                if (CEBFAsyncTaskThread::EATStateEmpty == thread->State()) {
+                    const bool isTrackedTask =
+                        aTrackedTask && mPendingAsyncTask.front() == aTrackedTask;
+                    enqueued =
+                        EEBFResOk == thread->Exec(mPendingAsyncTask.front());
+                    if (enqueued) {
+                        trackedTaskAccepted = isTrackedTask;
+                        EBF_LOG_DEBUG("%s async task is now run",
+                                      thread->Name().c_str());
+                        mPendingAsyncTask.pop_front();
+                        break;
                     }
-                    EBF_LOG_DEBUG("%s async task is now run",
-                                  thread->Name().c_str());
-                    mPendingAsyncTask.pop_front();
-                    break;
                 }
             }
-        }
 
-        if (!enqueued) {
-            auto& task = mPendingAsyncTask.front();
+            if (!enqueued) {
+                auto& task = mPendingAsyncTask.front();
 
-            // Add Immediately priority task anyway
-            // also add in case thread pool is extendable
-            const size_t workerCount =
-                count_if(mActiveAsyncTask.begin(), mActiveAsyncTask.end(),
-                         [](const shared_ptr<CEBFAsyncTaskThread>& worker) {
-                             return worker->State() !=
-                                        CEBFAsyncTaskThread::EATStateFailed &&
-                                    worker->State() !=
-                                        CEBFAsyncTaskThread::EATStateExited;
-                         });
-            if ((task->Priority() == EEBFTaskPriImmediately &&
-                 workerCount < THREAD_POOL_ABSOLUTE_MAX_SIZE) ||
-                workerCount < mMaxThreadsCount) {
-                EEBFResult res = EEBFResOk;
-                const bool isTrackedTask =
-                    aTrackedTask && mPendingAsyncTask.front() == aTrackedTask;
+                // Add Immediately priority task anyway
+                // also add in case thread pool is extendable
+                const size_t workerCount =
+                    count_if(mActiveAsyncTask.begin(), mActiveAsyncTask.end(),
+                             [](const shared_ptr<CEBFAsyncTaskThread>& worker) {
+                                 return worker->State() !=
+                                            CEBFAsyncTaskThread::EATStateFailed &&
+                                        worker->State() !=
+                                            CEBFAsyncTaskThread::EATStateExited;
+                             });
+                if ((task->Priority() == EEBFTaskPriImmediately &&
+                     workerCount < THREAD_POOL_ABSOLUTE_MAX_SIZE) ||
+                    workerCount < mMaxThreadsCount) {
+                    EEBFResult res = EEBFResOk;
+                    const bool isTrackedTask =
+                        aTrackedTask && mPendingAsyncTask.front() == aTrackedTask;
 
-                mActiveAsyncTask.emplace_back(
-                    new CEBFAsyncTaskThread(mEBF, *this));
-                if (CEBFAsyncTaskThread::EATStateFailed ==
-                    mActiveAsyncTask.back()->State()) {
-                    // Cannot create thread, remove failed one
-                    mActiveAsyncTask.pop_back();
-                    mEBF.NotifyAsyncTaskCompleted(
-                        task->Name(), CEBFAsyncTaskCompletedEvent(
-                                          task->Name(), EEBFResUnknown));
-                } else {
-                    res = mActiveAsyncTask.back()->Exec(task);
-                    if (EEBFResOk == res) {
-                        if (isTrackedTask && aTrackedTaskAccepted) {
-                            *aTrackedTaskAccepted = true;
-                        }
-                        EBF_LOG_DEBUG("%s async task is now run",
-                                      task->Name().c_str());
-                    } else {
-                        EBF_LOG_DEBUG(
-                            "Cannot run %s async task, result: %s, remove it",
-                            task->Name().c_str(), StrEEBFResult[(int)res]);
+                    mActiveAsyncTask.emplace_back(
+                        new CEBFAsyncTaskThread(mEBF, *this));
+                    if (CEBFAsyncTaskThread::EATStateFailed ==
+                        mActiveAsyncTask.back()->State()) {
+                        // Cannot create thread, remove failed one.
                         mActiveAsyncTask.pop_back();
                         mEBF.NotifyAsyncTaskCompleted(
-                            task->Name(),
-                            CEBFAsyncTaskCompletedEvent(task->Name(), res));
+                            task->Name(), CEBFAsyncTaskCompletedEvent(
+                                              task->Name(), EEBFResUnknown));
+                    } else {
+                        res = mActiveAsyncTask.back()->Exec(task);
+                        if (EEBFResOk == res) {
+                            trackedTaskAccepted = isTrackedTask;
+                            EBF_LOG_DEBUG("%s async task is now run",
+                                          task->Name().c_str());
+                        } else {
+                            EBF_LOG_DEBUG(
+                                "Cannot run %s async task, result: %s, remove it",
+                                task->Name().c_str(), StrEEBFResult[(int)res]);
+                            mActiveAsyncTask.pop_back();
+                            mEBF.NotifyAsyncTaskCompleted(
+                                task->Name(),
+                                CEBFAsyncTaskCompletedEvent(task->Name(), res));
+                        }
+                    }
+                    mPendingAsyncTask.pop_front();
+                } else {
+                    if (task->Priority() == EEBFTaskPriIfPossible) {
+                        EBF_LOG_DEBUG(
+                            "Cannot run %s async task, remove it as lowest "
+                            "priority",
+                            task->Name().c_str());
+                        mPendingAsyncTask.pop_front();
+                        mEBF.NotifyAsyncTaskCompleted(
+                            task->Name(), CEBFAsyncTaskCompletedEvent(
+                                              task->Name(), EEBFResLowPriority));
+                    } else {
+                        EBF_LOG_DEBUG("Cannot run %s async task, still pending",
+                                      task->Name().c_str());
                     }
                 }
-                mPendingAsyncTask.pop_front();
-            } else {
-                if (task->Priority() == EEBFTaskPriIfPossible) {
-                    EBF_LOG_DEBUG(
-                        "Cannot run %s async task, remove it as lowest "
-                        "priority",
-                        task->Name().c_str());
-                    mPendingAsyncTask.pop_front();
-                    mEBF.NotifyAsyncTaskCompleted(
-                        task->Name(), CEBFAsyncTaskCompletedEvent(
-                                          task->Name(), EEBFResLowPriority));
-                } else {
-                    EBF_LOG_DEBUG("Cannot run %s async task, still pending",
-                                  task->Name().c_str());
-                }
             }
+        } else {
+            EBF_LOG_DEBUG_NA("No more async task to run");
         }
-    } else {
-        EBF_LOG_DEBUG_NA("No more async task to run");
     }
+
+    return trackedTaskAccepted;
 }
 
 }  // namespace ebf
