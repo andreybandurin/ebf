@@ -128,16 +128,14 @@ void CEBFEventProcessor::NotifyRunThreadExited() {
 }
 
 EEBFResult CEBFEventProcessor::PrepareShutdown(uint32_t) {
-    lock_guard<mutex> lock(mShutdownMtx);
-    (void)lock;
+    {
+        lock_guard<mutex> lock(mShutdownMtx);
+        (void)lock;
 
-    // Prevent new Run() calls and callback admission before draining the loop.
-    mShutdownPrepared = true;
+        // Prevent new Run() calls and callback admission before draining the loop.
+        mShutdownPrepared = true;
+    }
 
-    return EEBFResOk;
-}
-
-EEBFResult CEBFEventProcessor::StartShutdown() {
     {
         lock_guard<mutex> lock(mEventMtx);
         (void)lock;
@@ -150,6 +148,10 @@ EEBFResult CEBFEventProcessor::StartShutdown() {
 
     mState = EEPStateIdle;
 
+    return EEBFResOk;
+}
+
+EEBFResult CEBFEventProcessor::StartShutdown() {
     // Wake a Run() call that may be sleeping and make it leave its loop.
     EEBFResult ret = mEBF.Abort();
     if (ret == EEBFResInvalidState) {
