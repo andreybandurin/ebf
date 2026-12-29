@@ -27,6 +27,7 @@
 #include <thread>
 
 #include "EBFGeneral.hpp"
+#include "IEBFShutdownParticipant.hpp"
 #include "IEBFWatchdog.hpp"
 #include "TEBFTimerEvent.hpp"
 
@@ -94,7 +95,7 @@ protected:
     NativeThreadHandle mWatchedThread = NativeThreadHandle();
 };
 
-class CEBFWatchdog : public IEBFWatchdog {
+class CEBFWatchdog : public IEBFWatchdog, public IEBFShutdownParticipant {
 public:
     CEBFWatchdog(IEBFrameworkInternal& aEBF);
     virtual ~CEBFWatchdog();
@@ -112,6 +113,14 @@ public:
     void NotifyWatchdogTimerExpired(const std::string& aName) override;
     void NotifyWatchdogDone(const std::string& aName) override;
 
+    /* IEBFShutdownParticipant */
+    EEBFResult PrepareShutdown(uint32_t aPolicy) override;
+    EEBFResult StartShutdown() override;
+    EEBFResult WaitForShutdownComplete(
+        std::shared_ptr<CEBFShutdownWaitContext> aContext) override;
+    EEBFResult FinalizeShutdown() override;
+    void NotifyOnPolicyChange(uint32_t aNewPolicy) override;
+
 protected:
     EEBFResult init() override;
     /* Thread function */
@@ -121,6 +130,12 @@ protected:
 
 protected:
     std::atomic_bool mQuit;
+    std::atomic_bool mShutdownPrepared;
+    std::atomic_bool mShutdownRequested;
+
+    std::mutex mShutdownMtx;
+    std::shared_ptr<CEBFShutdownWaitContext> mShutdownWaitContext;
+    bool mThreadExited;
 
     std::shared_ptr<std::thread> mWatchThread;
 
