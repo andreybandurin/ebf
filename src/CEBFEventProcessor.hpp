@@ -32,7 +32,7 @@ namespace ebf {
 class CEBFEventRemovableConsumer;
 
 class CEBFEventProcessor : public IEBFEventProcessor,
-                          public IEBFShutdownParticipant {
+                           public IEBFShutdownParticipant {
 public:
     CEBFEventProcessor(IEBFrameworkInternal& aParent);
     virtual ~CEBFEventProcessor();

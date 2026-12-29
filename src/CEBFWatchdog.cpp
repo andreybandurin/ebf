@@ -45,7 +45,7 @@ static string nativeThreadHandleToString(NativeThreadHandle aHandle) {
 CEBFWatcher::CEBFWatcher(IEBFrameworkInternal& aEBF, const string& aName,
                          uint32_t aTimeoutMs)
 #ifndef EBF_CALL_WATCHDOG_DIRECTLY
-    : CEBFWDTimerExpiredEventConsumer(aName)
+    : IEBFTimerExpiredEventConsumer(aName)
     , mEBF(aEBF)
 #else
     : mEBF(aEBF)
@@ -353,7 +353,8 @@ EEBFResult CEBFWatchdog::CoolDown(NativeThreadHandle aThread) {
             });
 
         if (it == mWatcherList.cend()) {
-            EBF_LOG_ERROR("No watcher w/ thread %s is found!", threadStr.c_str());
+            EBF_LOG_ERROR("No watcher w/ thread %s is found!",
+                          threadStr.c_str());
             ret = EEBFResNoEntity;
         } else if (!it->IsWatched()) {
             EBF_LOG_ERROR("Watcher %s (thread %s) is not active!",
@@ -479,9 +480,10 @@ void CEBFWatchdog::exec() {
              */
             if (!mShutdownPrepared) {
                 for (const auto& expired : expiredTimers) {
-                    auto it = find_if(
-                        mWatcherList.begin(), mWatcherList.end(),
-                        [&](CEBFWatcher& watcher) { return watcher == expired; });
+                    auto it = find_if(mWatcherList.begin(), mWatcherList.end(),
+                                      [&](CEBFWatcher& watcher) {
+                                          return watcher == expired;
+                                      });
 
                     if (it != mWatcherList.end()) {
                         it->AbortWatchedThread();
@@ -490,10 +492,9 @@ void CEBFWatchdog::exec() {
             }
 
             for (const auto& done : doneTimers) {
-                auto it = find_if(mWatcherList.begin(), mWatcherList.end(),
-                                  [&](CEBFWatcher& watcher) {
-                                      return watcher == done;
-                                  });
+                auto it = find_if(
+                    mWatcherList.begin(), mWatcherList.end(),
+                    [&](CEBFWatcher& watcher) { return watcher == done; });
                 if (it != mWatcherList.end()) {
                     // A done notification must release the watch without
                     // aborting a thread that may have been detached.
@@ -503,11 +504,11 @@ void CEBFWatchdog::exec() {
             }
 
             if (mShutdownRequested) {
-                const bool activeWatcher = find_if(
-                    mWatcherList.begin(), mWatcherList.end(),
-                    [](const CEBFWatcher& watcher) {
-                        return watcher.IsWatched();
-                    }) != mWatcherList.end();
+                const bool activeWatcher =
+                    find_if(mWatcherList.begin(), mWatcherList.end(),
+                            [](const CEBFWatcher& watcher) {
+                                return watcher.IsWatched();
+                            }) != mWatcherList.end();
 
                 if (!activeWatcher) {
                     mQuit = true;
@@ -517,8 +518,7 @@ void CEBFWatchdog::exec() {
 
         if (!mQuit) {
             unique_lock<mutex> lockSleep(mSleepMtx);
-            mSleepCnd.wait(lockSleep,
-                           [this]() { return mSleep || mQuit; });
+            mSleepCnd.wait(lockSleep, [this]() { return mSleep || mQuit; });
             mSleep = false;
         }
     }

@@ -37,7 +37,7 @@ class CEBFThreadRunEventConsumer;
 class CEBFThreadFreeEventConsumer;
 
 class CEBFAsyncTaskProcessor : public IEBFAsyncTaskProcessor,
-                                public IEBFShutdownParticipant {
+                               public IEBFShutdownParticipant {
 public:
     CEBFAsyncTaskProcessor(IEBFrameworkInternal& aEBF);
     virtual ~CEBFAsyncTaskProcessor();

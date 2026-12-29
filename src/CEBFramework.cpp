@@ -216,9 +216,11 @@ EEBFResult CEBFramework::Run(uint32_t aMainloopTimeoutMs) {
 
                 // Process the queued events (if any) either within the time
                 // slot or for the special main-loop timeout values.
-                if (EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN == aMainloopTimeoutMs ||
+                if (EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN ==
+                        aMainloopTimeoutMs ||
                     EBF_MAINLOOP_TIMEOUT_INFINITE == aMainloopTimeoutMs ||
-                    EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN == aMainloopTimeoutMs ||
+                    EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN ==
+                        aMainloopTimeoutMs ||
                     getRemainingTime(aMainloopTimeoutMs, startTime) > 0) {
                     callWatched([this]() { mEventProcessor->Tick(); });
                 }
@@ -536,7 +538,7 @@ void CEBFramework::NotifyTimerExpired(
 #ifdef EBF_CALL_WATCHDOG_DIRECTLY
         NotifyWatchdogTimerExpired(aName);
 #else
-        SendEvent(CEBFWDTimerExpiredEvent(aName, systemEnd));
+        SendEvent(CEBFTimerExpiredEvent(aName, systemEnd));
 #endif
         SendEvent(CEBFTimerExpiredEvent(aName, systemEnd));
     }
@@ -752,7 +754,8 @@ EEBFResult CEBFramework::init() {
 
         /* Register event processing before background event producers. */
         ret = mServiceProcessor->RegisterShutdownParticipant(
-            dynamic_pointer_cast<IEBFShutdownParticipant>(mEventProcessor).get());
+            dynamic_pointer_cast<IEBFShutdownParticipant>(mEventProcessor)
+                .get());
         if (ret != EEBFResOk) {
             EBF_LOG_ERROR(
                 "Cannot register CEBFEventProcessor for shutdown, error: %s!",
@@ -784,7 +787,8 @@ EEBFResult CEBFramework::init() {
                 .get());
         if (ret != EEBFResOk) {
             EBF_LOG_ERROR(
-                "Cannot register CEBFAsyncTaskProcessor for shutdown, error: %s!",
+                "Cannot register CEBFAsyncTaskProcessor for shutdown, error: "
+                "%s!",
                 StrEEBFResult[(int)ret]);
             break;
         }

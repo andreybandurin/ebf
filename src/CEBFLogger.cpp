@@ -41,14 +41,30 @@ using namespace std;
 #define STR_(X) #X
 #define STR(X) STR_(X)
 
-char const* IEBFLogger::StrEEBFLogChannel[] = {
+char const* IEBFLogChannel::StrEEBFLogChannel[] = {
     "EEBFLogChannelDummy",        "EEBFLogChannelConsole", "EEBFLogChannelUART",
     "EEBFLogChannelFile",         "EEBFLogChannelCSVFile", "EEBFLogChannelMax",
     "EEEBFLogChannelCustomOffset"};
-static_assert(sizeof(IEBFLogger::StrEEBFLogChannel) /
-                      sizeof(IEBFLogger::StrEEBFLogChannel[0]) ==
-                  EEBFLogChannelMax + 2,
-              "IEBFLogger::StrEEBFLogChannel & EEBFLogChannel size mismatch");
+
+const char* IEBFLogChannel::StrType(EEBFLogChannel aType) {
+    const char* ret = nullptr;
+
+    static_assert(
+        sizeof(IEBFLogChannel::StrEEBFLogChannel) /
+                sizeof(IEBFLogChannel::StrEEBFLogChannel[0]) ==
+            EEBFLogChannelMax + 2,
+        "IEBFLogger::StrEEBFLogChannel & EEBFLogChannel size mismatch");
+
+    if (aType <= EEBFLogChannelMax) {
+        ret = StrEEBFLogChannel[static_cast<int>(aType)];
+    } else if (aType < 0) {
+        ret = "-";
+    } else {
+        ret = StrEEBFLogChannel[static_cast<int>(EEBFLogChannelMax) + 1];
+    }
+
+    return ret;
+}
 
 EEBFResult CEBFChannelBuffer::AddLogChannel(EEBFLogChannel aType) {
     EEBFResult ret = EEBFResNotSupported;
@@ -101,13 +117,12 @@ EEBFResult CEBFChannelBuffer::AddLogChannel(EEBFLogChannel aType) {
 
     if (EEBFResOk == ret) {
         mLogger.LogInfo(EBF_COMPONENT_NAME, "%s: Log channel %s created",
-                        PRETTY_FUNCTION,
-                        IEBFLogger::StrEEBFLogChannel[(int)aType]);
+                        PRETTY_FUNCTION, IEBFLogChannel::StrType(aType));
     } else {
-        mLogger.LogError(
-            EBF_COMPONENT_NAME, "%s: Cannot create log channel %s, error: %s!",
-            PRETTY_FUNCTION, IEBFLogger::StrEEBFLogChannel[(int)aType],
-            StrEEBFResult[(int)ret]);
+        mLogger.LogError(EBF_COMPONENT_NAME,
+                         "%s: Cannot create log channel %s, error: %s!",
+                         PRETTY_FUNCTION, IEBFLogChannel::StrType(aType),
+                         StrEEBFResult[(int)ret]);
     }
 
     return ret;
@@ -159,13 +174,12 @@ EEBFResult CEBFChannelBuffer::AddLogChannel(EEBFLogChannel aType,
 
     if (EEBFResOk == ret) {
         mLogger.LogInfo(EBF_COMPONENT_NAME, "%s: Log channel %s created",
-                        PRETTY_FUNCTION,
-                        IEBFLogger::StrEEBFLogChannel[(int)aType]);
+                        PRETTY_FUNCTION, IEBFLogChannel::StrType(aType));
     } else {
-        mLogger.LogError(
-            EBF_COMPONENT_NAME, "%s: Cannot create log channel %s, error: %s!",
-            PRETTY_FUNCTION, IEBFLogger::StrEEBFLogChannel[(int)aType],
-            StrEEBFResult[(int)ret]);
+        mLogger.LogError(EBF_COMPONENT_NAME,
+                         "%s: Cannot create log channel %s, error: %s!",
+                         PRETTY_FUNCTION, IEBFLogChannel::StrType(aType),
+                         StrEEBFResult[(int)ret]);
     }
 
     return ret;
@@ -219,14 +233,13 @@ EEBFResult CEBFChannelBuffer::AddLogChannel(EEBFLogChannel aType,
     if (EEBFResOk == ret) {
         mLogger.LogInfo(EBF_COMPONENT_NAME,
                         "%s: Log channel %s created, file: %s", PRETTY_FUNCTION,
-                        IEBFLogger::StrEEBFLogChannel[(int)aType],
-                        aFilePathname);
+                        IEBFLogChannel::StrType(aType), aFilePathname);
     } else {
         mLogger.LogError(
             EBF_COMPONENT_NAME,
             "%s: Cannot create log channel %s, file: %s, error: %s!",
-            PRETTY_FUNCTION, IEBFLogger::StrEEBFLogChannel[(int)aType],
-            aFilePathname, StrEEBFResult[(int)ret]);
+            PRETTY_FUNCTION, IEBFLogChannel::StrType(aType), aFilePathname,
+            StrEEBFResult[(int)ret]);
     }
 
     return ret;
@@ -281,13 +294,12 @@ EEBFResult CEBFChannelBuffer::AddLogChannel(EEBFLogChannel aType,
 
     if (EEBFResOk == ret) {
         mLogger.LogInfo(EBF_COMPONENT_NAME, "%s: Log channel %s created",
-                        PRETTY_FUNCTION,
-                        IEBFLogger::StrEEBFLogChannel[(int)aType]);
+                        PRETTY_FUNCTION, IEBFLogChannel::StrType(aType));
     } else {
-        mLogger.LogError(
-            EBF_COMPONENT_NAME, "%s: Cannot create log channel %s, error: %s!",
-            PRETTY_FUNCTION, IEBFLogger::StrEEBFLogChannel[(int)aType],
-            StrEEBFResult[(int)ret]);
+        mLogger.LogError(EBF_COMPONENT_NAME,
+                         "%s: Cannot create log channel %s, error: %s!",
+                         PRETTY_FUNCTION, IEBFLogChannel::StrType(aType),
+                         StrEEBFResult[(int)ret]);
     }
 
     return ret;
@@ -323,13 +335,12 @@ EEBFResult CEBFChannelBuffer::AddLogChannel(
     if (EEBFResOk == ret) {
         mLogger.LogInfo(EBF_COMPONENT_NAME, "%s: Log channel %s created",
                         PRETTY_FUNCTION,
-                        IEBFLogger::StrEEBFLogChannel[(int)aChannel->Type()]);
+                        IEBFLogChannel::StrType(aChannel->Type()));
     } else if (aChannel) {
-        mLogger.LogError(EBF_COMPONENT_NAME,
-                         "%s: Cannot create log channel %s, error: %s!",
-                         PRETTY_FUNCTION,
-                         IEBFLogger::StrEEBFLogChannel[(int)aChannel->Type()],
-                         StrEEBFResult[(int)ret]);
+        mLogger.LogError(
+            EBF_COMPONENT_NAME, "%s: Cannot create log channel %s, error: %s!",
+            PRETTY_FUNCTION, IEBFLogChannel::StrType(aChannel->Type()),
+            StrEEBFResult[(int)ret]);
     }
 
     return ret;
@@ -362,13 +373,12 @@ EEBFResult CEBFChannelBuffer::RemoveLogChannel(EEBFLogChannel aType) {
 
     if (EEBFResOk == ret) {
         mLogger.LogInfo(EBF_COMPONENT_NAME, "%s: Log channel %s removed",
-                        PRETTY_FUNCTION,
-                        IEBFLogger::StrEEBFLogChannel[(int)aType]);
+                        PRETTY_FUNCTION, IEBFLogChannel::StrType(aType));
     } else {
-        mLogger.LogError(
-            EBF_COMPONENT_NAME, "%s: Cannot remove log channel %s, error: %s!",
-            PRETTY_FUNCTION, IEBFLogger::StrEEBFLogChannel[(int)aType],
-            StrEEBFResult[(int)ret]);
+        mLogger.LogError(EBF_COMPONENT_NAME,
+                         "%s: Cannot remove log channel %s, error: %s!",
+                         PRETTY_FUNCTION, IEBFLogChannel::StrType(aType),
+                         StrEEBFResult[(int)ret]);
     }
 
     return ret;
@@ -417,13 +427,12 @@ EEBFResult CEBFChannelBuffer::RemoveLogChannel(
 
     if (EEBFResOk == ret) {
         mLogger.LogInfo(EBF_COMPONENT_NAME, "%s: Log channel %s removed",
-                        PRETTY_FUNCTION,
-                        IEBFLogger::StrEEBFLogChannel[(int)aType]);
+                        PRETTY_FUNCTION, IEBFLogChannel::StrType(aType));
     } else {
-        mLogger.LogError(
-            EBF_COMPONENT_NAME, "%s: Cannot remove log channel %s, error: %s!",
-            PRETTY_FUNCTION, IEBFLogger::StrEEBFLogChannel[(int)aType],
-            StrEEBFResult[(int)ret]);
+        mLogger.LogError(EBF_COMPONENT_NAME,
+                         "%s: Cannot remove log channel %s, error: %s!",
+                         PRETTY_FUNCTION, IEBFLogChannel::StrType(aType),
+                         StrEEBFResult[(int)ret]);
     }
 
     return ret;
@@ -905,6 +914,7 @@ string CEBFLogHelper::CleanupLogStr(const std::string& aStr) {
         {"std::__cxx11::list<IEBFEventConsumer*>::const_iterator ", ""},
         {"(const IEBFEventConsumer*)", "()"},
         {"(std::shared_ptr<IEBFEvent>", "()"},
+        {"(const std::chrono::_V2::steady_clock::time_point&) const", "()"},
         {"(const std::chrono::_V2::steady_clock::time_point&)", "()"},
         {"(uint32_t, const std::chrono::_V2::steady_clock::time_point&)", "()"},
         {"void ", ""},

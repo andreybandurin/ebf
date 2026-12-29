@@ -192,13 +192,13 @@ EEBFResult CEBFAsyncTaskProcessor::ExecAsyncTask(
     if (mShutdownPrepared) {
         ret = EEBFResInvalidState;
     } else if (find_if(mPendingAsyncTask.cbegin(), mPendingAsyncTask.cend(),
-                [&](const std::shared_ptr<IEBFAsyncTask>& aItem) {
-                    return *aItem == *aTask;
-                }) != mPendingAsyncTask.cend() ||
-        find_if(mActiveAsyncTask.cbegin(), mActiveAsyncTask.cend(),
-                [&](const std::shared_ptr<CEBFAsyncTaskThread>& aItem) {
-                    return *aItem == *aTask;
-                }) != mActiveAsyncTask.cend()) {
+                       [&](const std::shared_ptr<IEBFAsyncTask>& aItem) {
+                           return *aItem == *aTask;
+                       }) != mPendingAsyncTask.cend() ||
+               find_if(mActiveAsyncTask.cbegin(), mActiveAsyncTask.cend(),
+                       [&](const std::shared_ptr<CEBFAsyncTaskThread>& aItem) {
+                           return *aItem == *aTask;
+                       }) != mActiveAsyncTask.cend()) {
         ret = EEBFResAlreadyExists;
         EBF_LOG_WARNING("%s async task already exists!", aTask->Name().c_str());
     } else {
@@ -277,7 +277,8 @@ void CEBFAsyncTaskProcessor::OnTaskCompleted() {
         lock_guard<mutex> lock(mAsyncTaskMtx);
         (void)lock;
 
-        // Schedule pending work directly; shutdown cannot depend on event delivery.
+        // Schedule pending work directly; shutdown cannot depend on event
+        // delivery.
         enqueueNextTask();
 
         if (mShutdownStarted && mPendingAsyncTask.empty()) {
@@ -492,11 +493,11 @@ void CEBFAsyncTaskProcessor::notifyShutdownCompletion() {
         (void)lock;
 
         if (mShutdownWaitContext && mPendingAsyncTask.empty()) {
-            completed = find_if(
-                mActiveAsyncTask.begin(), mActiveAsyncTask.end(),
-                [](const shared_ptr<CEBFAsyncTaskThread>& worker) {
-                    return !worker->IsExited() && !worker->IsDetached();
-                }) == mActiveAsyncTask.end();
+            completed =
+                find_if(mActiveAsyncTask.begin(), mActiveAsyncTask.end(),
+                        [](const shared_ptr<CEBFAsyncTaskThread>& worker) {
+                            return !worker->IsExited() && !worker->IsDetached();
+                        }) == mActiveAsyncTask.end();
 
             if (completed) {
                 context = mShutdownWaitContext;
@@ -545,18 +546,21 @@ void CEBFAsyncTaskProcessor::enqueueNextTask() {
 
             // Add Immediately priority task anyway
             // also add in case thread pool is extendable
-            const size_t workerCount = count_if(
-                mActiveAsyncTask.begin(), mActiveAsyncTask.end(),
-                [](const shared_ptr<CEBFAsyncTaskThread>& worker) {
-                    return worker->State() != CEBFAsyncTaskThread::EATStateFailed &&
-                           worker->State() != CEBFAsyncTaskThread::EATStateExited;
-                });
+            const size_t workerCount =
+                count_if(mActiveAsyncTask.begin(), mActiveAsyncTask.end(),
+                         [](const shared_ptr<CEBFAsyncTaskThread>& worker) {
+                             return worker->State() !=
+                                        CEBFAsyncTaskThread::EATStateFailed &&
+                                    worker->State() !=
+                                        CEBFAsyncTaskThread::EATStateExited;
+                         });
             if ((task->Priority() == EEBFTaskPriImmediately &&
                  workerCount < THREAD_POOL_ABSOLUTE_MAX_SIZE) ||
                 workerCount < mMaxThreadsCount) {
                 EEBFResult res = EEBFResOk;
 
-                mActiveAsyncTask.emplace_back(new CEBFAsyncTaskThread(mEBF, *this));
+                mActiveAsyncTask.emplace_back(
+                    new CEBFAsyncTaskThread(mEBF, *this));
                 if (CEBFAsyncTaskThread::EATStateFailed ==
                     mActiveAsyncTask.back()->State()) {
                     // Cannot create thread, remove failed one

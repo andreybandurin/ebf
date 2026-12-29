@@ -50,6 +50,12 @@ public:
 protected:
     const EEBFLogChannel mType;
     bool mReady = false;
+
+public:
+    static const char* StrType(EEBFLogChannel aType);
+
+private:
+    static const char* StrEEBFLogChannel[];
 };
 
 class IEBFLogger : public std::ostream {
@@ -108,9 +114,6 @@ public:
 
 protected:
     virtual EEBFResult init() = 0;
-
-public:
-    static const char* StrEEBFLogChannel[];
 };
 
 #ifdef _MSC_VER

@@ -1,7 +1,8 @@
 cmake_minimum_required(VERSION 3.10)
 project(ebf LANGUAGES C CXX)
 
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++0x")
+set(CMAKE_CXX_STANDARD 11)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_BUILD_TYPE "DEBUG")
 
 set(THREADS_PREFER_PTHREAD_FLAG ON)
@@ -60,12 +61,13 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 
-message(STATUS "C compiler: ${CMAKE_C_COMPILER}")
-message(STATUS "C++ compiler: ${CMAKE_CXX_COMPILER}")
+if(ENABLE_EBF_CALL_WATCHDOG_DIRECTLY)
+  add_definitions(-DEBF_CALL_WATCHDOG_DIRECTLY)
+endif()
 
-set(EBF_INCLUDES inc src)
+set(EBF_INCLUDES ${CMAKE_SOURCE_DIR}/inc ${CMAKE_SOURCE_DIR}/src)
+set(EBF_LIBRARIES Threads::Threads stdc++)
 file(GLOB EBF_INCLUDE_FILES "inc/*.h*" "src/*.h*" "inc/sm/*.h*")
-
 set(EBF_SOURCE_FILES
     src/CEBFAsyncTaskProcessor.cpp
     src/CEBFAsyncTaskThread.cpp
@@ -79,14 +81,14 @@ set(EBF_SOURCE_FILES
     src/CEBFTimer.cpp
     src/CEBFTimerMgr.cpp
     src/CEBFWatchdog.cpp
+    src/CEBFTimer.cpp
     README.md)
 
-include_directories(${EBF_INCLUDES} ${DEFAULT_INLUDE_DIRS})
-list(APPEND EBF_LIBRARIES Threads::Threads stdc++)
 message(STATUS "EBF includes: ${EBF_INCLUDES}")
 message(STATUS "EBF libraries: ${EBF_LIBRARIES}")
 
 add_library(${PROJECT_NAME} SHARED ${EBF_INCLUDE_FILES} ${EBF_SOURCE_FILES})
+target_include_directories(${PROJECT_NAME} PRIVATE ${EBF_INCLUDES})
 if(EBF_LOG_LEVEL_ENUM)
   target_compile_definitions(
     ${PROJECT_NAME}
@@ -104,3 +106,59 @@ endif()
 target_link_libraries(${PROJECT_NAME} ${EBF_LIBRARIES})
 
 add_subdirectory(example)
+
+if(EBF_BUILD_TESTS)
+  enable_testing()
+
+  if(NOT TARGET GTest::gtest)
+    find_package(GTest QUIET)
+
+    if(NOT GTest_FOUND)
+      message(
+        STATUS "GTest not installed, downloading it from the official repo...")
+      include(FetchContent)
+
+      FetchContent_Declare(
+        googletest
+        GIT_REPOSITORY https://github.com/google/googletest
+        GIT_TAG v1.15.2
+        FIND_PACKAGE_ARGS NAMES GTest)
+
+      # MSVC only: force GTest to use dynamic CRT (/MD), to match the main
+      # project default settings
+      set(gtest_force_shared_crt
+          ON
+          CACHE BOOL "" FORCE)
+
+      FetchContent_MakeAvailable(googletest)
+    else()
+      message(STATUS "GTest aready installed, use it")
+    endif()
+  endif()
+
+  set(TEST_APP_NAMES logger-ut)
+
+  set(TEST_INCLUDES ${CMAKE_CURRENT_SOURCE_DIR})
+  set(TEST_LIBRARIES ebf GTest::gmock_main)
+  message(STATUS "Test includes: ${TEST_INCLUDES}")
+  message(STATUS "Test libraries: ${TEST_LIBRARIES}")
+
+  foreach(name ${TEST_APP_NAMES})
+
+    set(TEST_SOURCES test/${name}.cpp)
+    add_executable(${name} ${TEST_SOURCES})
+    target_include_directories(${name} PRIVATE ${TEST_INCLUDES} ${EBF_INCLUDES})
+    target_compile_features(${name} PRIVATE cxx_std_17)
+    target_compile_definitions(${name} PRIVATE TEST_PROJECT_NAME="${name}")
+    if(WIN32)
+      target_link_libraries(${name} ${TEST_LIBRARIES} ${EBF_LIBRARIES} winmm)
+    else()
+      target_link_libraries(${name} ${TEST_LIBRARIES} ${EBF_LIBRARIES})
+    endif()
+
+    include(GoogleTest)
+    gtest_discover_tests(${name})
+
+  endforeach()
+
+endif()

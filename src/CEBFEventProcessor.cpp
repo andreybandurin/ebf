@@ -131,7 +131,8 @@ EEBFResult CEBFEventProcessor::PrepareShutdown(uint32_t) {
         lock_guard<mutex> lock(mShutdownMtx);
         (void)lock;
 
-        // Prevent new Run() calls and callback admission before draining the loop.
+        // Prevent new Run() calls and callback admission before draining the
+        // loop.
         mShutdownPrepared = true;
     }
 

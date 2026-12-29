@@ -17,8 +17,8 @@
  *****************************************************************************/
 
 #include <cxxabi.h>
-#include <mutex>
 #include <cstring>
+#include <mutex>
 
 #include "IEBFPlatformDependent.hpp"
 
@@ -43,15 +43,12 @@ namespace ebf {
 using namespace std;
 
 const char* CEBFAsyncTaskThread::StrEATState[] = {
-    "EATStateEmpty", "EATStateRunning", "EATStateActive", "EATStateFailed",
-    "EATStateExited", "EATStateMax"};
+    "EATStateEmpty",  "EATStateRunning", "EATStateActive",
+    "EATStateFailed", "EATStateExited",  "EATStateMax"};
 
 CEBFAsyncTaskThread::CEBFAsyncTaskThread(IEBFrameworkInternal& aEBF,
                                          CEBFAsyncTaskProcessor& aProcessor)
-    : mEBF(aEBF)
-    , mProcessor(aProcessor)
-    , mState(EATStateEmpty)
-    , mExit(false) {
+    : mEBF(aEBF), mProcessor(aProcessor), mState(EATStateEmpty), mExit(false) {
     static_assert(
         sizeof(StrEATState) / sizeof(StrEATState[0]) == EATStateMax + 1,
         "StrEATState & EEATState size mismatch");
@@ -111,9 +108,8 @@ EEBFResult CEBFAsyncTaskThread::CancelRunning() {
     (void)taskLock;
     if (mState == EATStateActive && mTask) {
 #if defined(__unix__)
-        ret = (pthread_cancel(mNativeThreadHandle) == 0)
-                  ? EEBFResOk
-                  : EEBFResIOError;
+        ret = (pthread_cancel(mNativeThreadHandle) == 0) ? EEBFResOk
+                                                         : EEBFResIOError;
 #elif defined(_WIN32) || defined(_WIN64)
         if (isValidNativeThreadHandle(mNativeThreadHandle)) {
             if (::CancelSynchronousIo(mNativeThreadHandle)) {
@@ -132,7 +128,9 @@ EEBFResult CEBFAsyncTaskThread::CancelRunning() {
 }
 
 #if defined(__unix__)
-static void asyncTaskThreadExitHandler(int) { pthread_exit(0); }
+static void asyncTaskThreadExitHandler(int) {
+    pthread_exit(0);
+}
 #endif
 
 EEBFResult CEBFAsyncTaskThread::Kill() {
@@ -172,7 +170,8 @@ EEBFResult CEBFAsyncTaskThread::Kill() {
              */
             lock_guard<mutex> taskLock(mTaskMtx);
             (void)taskLock;
-            if ((mState == EATStateActive || mState == EATStateRunning) && mTask) {
+            if ((mState == EATStateActive || mState == EATStateRunning) &&
+                mTask) {
                 taskName = mTask->Name();
                 lock_guard<mutex> callbackLock(mCallbackMtx);
                 (void)callbackLock;
@@ -239,7 +238,9 @@ EEBFResult CEBFAsyncTaskThread::Detach() {
     return ret;
 }
 
-void CEBFAsyncTaskThread::RequestExit() { exit(); }
+void CEBFAsyncTaskThread::RequestExit() {
+    exit();
+}
 
 void CEBFAsyncTaskThread::WaitForExit() {
     unique_lock<mutex> lock(mExitMtx);
@@ -399,6 +400,7 @@ void CEBFAsyncTaskThread::exec() {
         explicit CThreadExitGuard(CEBFAsyncTaskThread& aThread)
             : mThread(aThread) {}
         ~CThreadExitGuard() { mThread.notifyThreadExited(); }
+
     private:
         CEBFAsyncTaskThread& mThread;
     };
