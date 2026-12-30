@@ -1,6 +1,7 @@
 /*
- * asynctask-ut.cpp - Unit tests for CEBFAsyncTaskProcessor and CEBFAsyncTaskThread
- * Copyright (C) 2026 Andrey Bandurin <Andrey.Bandurin@gmail.com>
+ * asynctask-ut.cpp - Unit tests for CEBFAsyncTaskProcessor and
+ * CEBFAsyncTaskThread Copyright (C) 2026 Andrey Bandurin
+ * <Andrey.Bandurin@gmail.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -51,12 +52,11 @@ using namespace ebf;
 class AsyncTaskState {
 public:
     explicit AsyncTaskState(bool aWaitForRelease = false)
-        : mStarted(false)
-        , mFinished(false)
-        , mReleased(!aWaitForRelease) {}
+        : mStarted(false), mFinished(false), mReleased(!aWaitForRelease) {}
 
     EEBFResult Run() {
         unique_lock<mutex> lock(mMtx);
+
         mStarted = true;
         mCnd.notify_all();
 
@@ -64,23 +64,26 @@ public:
 
         mFinished = true;
         mCnd.notify_all();
+
         return mResultToReturn;
     }
 
     bool WaitStarted(milliseconds aTimeout = seconds(2)) {
         unique_lock<mutex> lock(mMtx);
-        return mCnd.wait_for(lock, aTimeout,
-                             [this]() { return mStarted; });
+
+        return mCnd.wait_for(lock, aTimeout, [this]() { return mStarted; });
     }
 
     bool WaitFinished(milliseconds aTimeout = seconds(2)) {
         unique_lock<mutex> lock(mMtx);
-        return mCnd.wait_for(lock, aTimeout,
-                             [this]() { return mFinished; });
+
+        return mCnd.wait_for(lock, aTimeout, [this]() { return mFinished; });
     }
 
     void Release(EEBFResult aResult = EEBFResOk) {
         lock_guard<mutex> lock(mMtx);
+        (void)lock;
+
         mResultToReturn = aResult;
         mReleased = true;
         mCnd.notify_all();
@@ -99,8 +102,7 @@ class TestAsyncTask : public IEBFAsyncTask {
 public:
     TestAsyncTask(const string& aName, const shared_ptr<AsyncTaskState>& aState,
                   EEBFTaskPriority aPriority = EEBFTaskPriNormal)
-        : IEBFAsyncTask(aName, aPriority, EBF_NO_WATCHDOG)
-        , mState(aState) {}
+        : IEBFAsyncTask(aName, aPriority, EBF_NO_WATCHDOG), mState(aState) {}
 
     EEBFResult Exec(IEBFramework&) override { return mState->Run(); }
 
@@ -115,16 +117,18 @@ private:
 static bool waitForWorkerState(CEBFAsyncTaskThread& aWorker,
                                CEBFAsyncTaskThread::EATState aState) {
     const auto deadline = steady_clock::now() + seconds(2);
+
     while (aWorker.State() != aState && steady_clock::now() < deadline) {
         this_thread::yield();
     }
+
     return aWorker.State() == aState;
 }
 
-class AsyncTaskCompletedConsumer : public IEBFAsyncTaskCompletedEventConsumer {
+class AsyncTaskCompletedConsumer : public IEBFEventConsumer {
 public:
     explicit AsyncTaskCompletedConsumer(IEBFramework& aFramework)
-        : IEBFAsyncTaskCompletedEventConsumer("")
+        : IEBFEventConsumer("AsyncTaskCompletedConsumer")
         , mFramework(aFramework)
         , mEventCount(0)
         , mLastResult(EEBFResUnknown) {
@@ -135,28 +139,40 @@ public:
         mFramework.UnsubscribeConsumer(this);
     }
 
-    void HandleEvent(const IEBFAsyncTaskEvent& aEvent) override {
-        lock_guard<mutex> lock(mMtx);
-        ++mEventCount;
-        mLastName = aEvent.Name();
-        mLastResult = aEvent.Result();
-        mCnd.notify_all();
+    void HandleEvent(const IEBFEvent& aEvent) override {
+        try {
+            const auto& aTaskCompletedEvent =
+                dynamic_cast<const IEBFAsyncTaskEvent&>(aEvent);
+            lock_guard<mutex> lock(mMtx);
+            (void)lock;
+
+            ++mEventCount;
+            mLastName = aTaskCompletedEvent.Name();
+            mLastResult = aTaskCompletedEvent.Result();
+            mCnd.notify_all();
+        } catch (...) {}
     }
 
     EEBFResult SubscribeResult() const { return mSubscribeResult; }
 
     int EventCount() const {
         lock_guard<mutex> lock(mMtx);
+        (void)lock;
+
         return mEventCount;
     }
 
     EEBFResult LastResult() const {
         lock_guard<mutex> lock(mMtx);
+        (void)lock;
+
         return mLastResult;
     }
 
     string LastName() const {
         lock_guard<mutex> lock(mMtx);
+        (void)lock;
+
         return mLastName;
     }
 
@@ -270,8 +286,8 @@ TEST_F(CEBFAsyncTaskTest, ProcessorAcceptsFastTasksWithoutAdmissionRace) {
 
     for (int i = 0; i < taskCount; ++i) {
         shared_ptr<AsyncTaskState> state = make_shared<AsyncTaskState>();
-        shared_ptr<IEBFAsyncTask> task = make_shared<TestAsyncTask>(
-            "processor-fast-" + to_string(i), state);
+        shared_ptr<IEBFAsyncTask> task =
+            make_shared<TestAsyncTask>("processor-fast-" + to_string(i), state);
 
         const EEBFResult result = mProcessor->ExecAsyncTask(task);
         EXPECT_TRUE(result == EEBFResOk || result == EEBFResPending)
@@ -285,8 +301,7 @@ TEST_F(CEBFAsyncTaskTest, ProcessorAcceptsFastTasksWithoutAdmissionRace) {
 }
 
 TEST_F(CEBFAsyncTaskTest, ProcessorRejectsNewTasksAfterShutdownPreparation) {
-    ASSERT_EQ(EEBFResOk,
-              mShutdownParticipant->PrepareShutdown(EBF_SF_NONE));
+    ASSERT_EQ(EEBFResOk, mShutdownParticipant->PrepareShutdown(EBF_SF_NONE));
     mShutdownPrepared = true;
 
     shared_ptr<IEBFAsyncTask> task = make_shared<TestAsyncTask>(
@@ -301,8 +316,9 @@ TEST_F(CEBFAsyncTaskTest, ProcessorRejectsNewTasksAfterShutdownPreparation) {
  * framework for worker registration and notifications.
  */
 TEST_F(CEBFAsyncTaskTest, WorkerExecutesTaskAndCanBeStoppedAndJoined) {
-    CEBFAsyncTaskThread worker(*mFrameworkInternal,
-                               dynamic_cast<CEBFAsyncTaskProcessor&>(*mProcessor));
+    CEBFAsyncTaskThread worker(
+        *mFrameworkInternal,
+        dynamic_cast<CEBFAsyncTaskProcessor&>(*mProcessor));
     ASSERT_EQ(CEBFAsyncTaskThread::EATStateEmpty, worker.State());
 
     shared_ptr<AsyncTaskState> state = make_shared<AsyncTaskState>();
@@ -314,8 +330,9 @@ TEST_F(CEBFAsyncTaskTest, WorkerExecutesTaskAndCanBeStoppedAndJoined) {
     ASSERT_TRUE(waitForWorkerState(worker, CEBFAsyncTaskThread::EATStateEmpty));
 
     EXPECT_EQ(CEBFAsyncTaskThread::EATStateEmpty, worker.State());
-    EXPECT_EQ("",
-              worker.Name());  // The task reference is cleared after completion.
+    EXPECT_EQ(
+        "",
+        worker.Name());  // The task reference is cleared after completion.
 
     worker.RequestExit();
     worker.WaitForExit();
@@ -326,8 +343,9 @@ TEST_F(CEBFAsyncTaskTest, WorkerExecutesTaskAndCanBeStoppedAndJoined) {
 }
 
 TEST_F(CEBFAsyncTaskTest, WorkerRejectsSecondTaskUntilCurrentTaskCompletes) {
-    CEBFAsyncTaskThread worker(*mFrameworkInternal,
-                               dynamic_cast<CEBFAsyncTaskProcessor&>(*mProcessor));
+    CEBFAsyncTaskThread worker(
+        *mFrameworkInternal,
+        dynamic_cast<CEBFAsyncTaskProcessor&>(*mProcessor));
 
     shared_ptr<AsyncTaskState> state = make_shared<AsyncTaskState>(true);
     shared_ptr<IEBFAsyncTask> task =
