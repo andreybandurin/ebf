@@ -209,15 +209,25 @@ TEST_F(CEBFTimerMgrTest, StartRejectsDuplicateNamesAndStopRemovesTimer) {
     EXPECT_EQ(EEBFResNoEntity, mTimerMgr->StopTimer("manager-basic"));
 }
 
-TEST_F(CEBFTimerMgrTest, RestartUpdatesExistingTimerAndRejectsUnknownName) {
+TEST_F(CEBFTimerMgrTest, RestartUpdatesExistingTimerDeadline) {
+    TimerExpiredConsumer consumer(*mFramework, "manager-restart");
+    ASSERT_EQ(EEBFResOk, consumer.SubscribeResult());
+
     EXPECT_EQ(EEBFResNoEntity,
               mTimerMgr->RestartTimer("missing", 100, 1));
 
     ASSERT_EQ(EEBFResOk, mTimerMgr->StartTimer("manager-restart", 60000, 1));
-    EXPECT_EQ(EEBFResOk,
-              mTimerMgr->RestartTimer("manager-restart", 60000, 2));
     EXPECT_TRUE(mTimerMgr->IsTimerActive("manager-restart"));
-    EXPECT_EQ(EEBFResOk, mTimerMgr->StopTimer("manager-restart"));
+
+    // Restart a long timer with a short deadline. Its expiration verifies
+    // that the worker observes the updated deadline and is notified to wake.
+    EXPECT_EQ(EEBFResOk,
+              mTimerMgr->RestartTimer("manager-restart", 30, 1));
+    EXPECT_EQ(EEBFResOk, mFramework->Run(500));
+
+    EXPECT_GE(consumer.EventCount(), 1);
+    EXPECT_EQ("manager-restart", consumer.LastTimerName());
+    EXPECT_FALSE(mTimerMgr->IsTimerActive("manager-restart"));
 }
 
 TEST_F(CEBFTimerMgrTest, ExpiredTimerNotifiesFrameworkEventConsumer) {
