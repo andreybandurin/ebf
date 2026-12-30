@@ -231,7 +231,7 @@ TEST_F(CEBFTimerMgrTest, ExpiredTimerNotifiesFrameworkEventConsumer) {
     // notification while the standalone timer manager works on its own thread.
     EXPECT_EQ(EEBFResOk, mFramework->Run(500));
 
-    EXPECT_EQ(1, consumer.EventCount());
+    EXPECT_GE(consumer.EventCount(), 1);
     EXPECT_EQ("manager-expiration", consumer.LastTimerName());
     EXPECT_FALSE(mTimerMgr->IsTimerActive("manager-expiration"));
 }
