@@ -93,8 +93,8 @@ TEST(CEBFrameworkLifecycleTest, RepeatedCreateShutdownAndDestroy) {
     // to shutdown, including the notification-before-wait race.
     for (int i = 0; i < 500; ++i) {
         unique_ptr<IEBFramework> framework(
-            IEBFramework::Create(EBF_MAINLOOP_TIMEOUT_INFINITE,
-                                 EBF_NO_WATCHDOG, EEBFLogSeverityMax));
+            IEBFramework::Create(EBF_MAINLOOP_TIMEOUT_INFINITE, EBF_NO_WATCHDOG,
+                                 EEBFLogSeverityMax));
         ASSERT_NE(nullptr, framework.get()) << "Iteration: " << i;
         EXPECT_EQ(EEBFResOk, framework->Shutdown()) << "Iteration: " << i;
         framework.reset();

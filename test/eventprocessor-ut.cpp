@@ -69,12 +69,12 @@ private:
     int mLastValue;
 };
 
-class SelfUnsubscribingEventConsumer
-    : public IEventProcessorTestEventConsumer {
+class SelfUnsubscribingEventConsumer : public IEventProcessorTestEventConsumer {
 public:
     explicit SelfUnsubscribingEventConsumer(IEBFEventProcessor& aProcessor)
-        : mProcessor(aProcessor), mEventCount(0), mUnsubscribeResult(EEBFResUnknown) {
-    }
+        : mProcessor(aProcessor)
+        , mEventCount(0)
+        , mUnsubscribeResult(EEBFResUnknown) {}
 
     void HandleEvent(const CEventProcessorTestEvent&) override {
         ++mEventCount;
@@ -193,18 +193,15 @@ TEST_F(CEBFEventProcessorTest, EventWithoutConsumersIsDiscarded) {
 TEST_F(CEBFEventProcessorTest, SubscriptionValidatesNullAndDuplicateConsumers) {
     EventProcessorTestEventConsumer consumer;
 
-    EXPECT_EQ(EEBFResInvalidArgument,
-              mProcessor->SubscribeConsumer(nullptr));
+    EXPECT_EQ(EEBFResInvalidArgument, mProcessor->SubscribeConsumer(nullptr));
     EXPECT_EQ(EEBFResOk, mProcessor->SubscribeConsumer(&consumer));
-    EXPECT_EQ(EEBFResAlreadyExists,
-              mProcessor->SubscribeConsumer(&consumer));
+    EXPECT_EQ(EEBFResAlreadyExists, mProcessor->SubscribeConsumer(&consumer));
 }
 
 TEST_F(CEBFEventProcessorTest, UnsubscriptionValidatesNullAndUnknownConsumers) {
     EventProcessorTestEventConsumer consumer;
 
-    EXPECT_EQ(EEBFResInvalidArgument,
-              mProcessor->UnsubscribeConsumer(nullptr));
+    EXPECT_EQ(EEBFResInvalidArgument, mProcessor->UnsubscribeConsumer(nullptr));
     EXPECT_EQ(EEBFResInvalidArgument,
               mProcessor->UnsubscribeConsumer(&consumer));
 
@@ -214,7 +211,8 @@ TEST_F(CEBFEventProcessorTest, UnsubscriptionValidatesNullAndUnknownConsumers) {
               mProcessor->UnsubscribeConsumer(&consumer));
 }
 
-TEST_F(CEBFEventProcessorTest, RemovedConsumerCanBeSubscribedAgainBeforeCleanup) {
+TEST_F(CEBFEventProcessorTest,
+       RemovedConsumerCanBeSubscribedAgainBeforeCleanup) {
     EventProcessorTestEventConsumer consumer;
 
     ASSERT_EQ(EEBFResOk, mProcessor->SubscribeConsumer(&consumer));
@@ -273,7 +271,8 @@ TEST_F(CEBFEventProcessorTest, RunThreadLifecycleRejectsDuplicateRegistration) {
     EXPECT_EQ(EEBFResOk, context->Wait());
 }
 
-TEST_F(CEBFEventProcessorTest, ShutdownCompletesImmediatelyWhenRunThreadIsInactive) {
+TEST_F(CEBFEventProcessorTest,
+       ShutdownCompletesImmediatelyWhenRunThreadIsInactive) {
     shared_ptr<CEBFShutdownWaitContext> context =
         make_shared<CEBFShutdownWaitContext>();
 

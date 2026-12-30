@@ -23,13 +23,13 @@
 #include <memory>
 #include <string>
 
+#include "CEBFShutdownWaitContext.hpp"
 #include "CEBFTimer.hpp"
 #include "CEBFTimerMgr.hpp"
-#include "CEBFShutdownWaitContext.hpp"
 #include "IEBFShutdownParticipant.hpp"
 #include "IEBFTimerMgr.hpp"
-#include "IEBFrameworkInternal.hpp"
 #include "IEBFramework.hpp"
+#include "IEBFrameworkInternal.hpp"
 #include "TEBFTimerEvent.hpp"
 
 namespace {
@@ -169,8 +169,7 @@ protected:
 
 class TimerExpiredConsumer : public IEBFTimerExpiredEventConsumer {
 public:
-    explicit TimerExpiredConsumer(IEBFramework& aFramework,
-                                  const string& aName)
+    explicit TimerExpiredConsumer(IEBFramework& aFramework, const string& aName)
         : IEBFTimerExpiredEventConsumer(aName)
         , mFramework(aFramework)
         , mSubscribeResult(EEBFResUnknown)
@@ -178,9 +177,7 @@ public:
         mSubscribeResult = mFramework.SubscribeConsumer(this);
     }
 
-    ~TimerExpiredConsumer() override {
-        mFramework.UnsubscribeConsumer(this);
-    }
+    ~TimerExpiredConsumer() override { mFramework.UnsubscribeConsumer(this); }
 
     void HandleEvent(const CEBFTimerExpiredEvent& aEvent) override {
         ++mEventCount;
@@ -213,16 +210,14 @@ TEST_F(CEBFTimerMgrTest, RestartUpdatesExistingTimerDeadline) {
     TimerExpiredConsumer consumer(*mFramework, "manager-restart");
     ASSERT_EQ(EEBFResOk, consumer.SubscribeResult());
 
-    EXPECT_EQ(EEBFResNoEntity,
-              mTimerMgr->RestartTimer("missing", 100, 1));
+    EXPECT_EQ(EEBFResNoEntity, mTimerMgr->RestartTimer("missing", 100, 1));
 
     ASSERT_EQ(EEBFResOk, mTimerMgr->StartTimer("manager-restart", 60000, 1));
     EXPECT_TRUE(mTimerMgr->IsTimerActive("manager-restart"));
 
     // Restart a long timer with a short deadline. Its expiration verifies
     // that the worker observes the updated deadline and is notified to wake.
-    EXPECT_EQ(EEBFResOk,
-              mTimerMgr->RestartTimer("manager-restart", 30, 1));
+    EXPECT_EQ(EEBFResOk, mTimerMgr->RestartTimer("manager-restart", 30, 1));
     EXPECT_EQ(EEBFResOk, mFramework->Run(500));
 
     EXPECT_GE(consumer.EventCount(), 1);
@@ -234,8 +229,7 @@ TEST_F(CEBFTimerMgrTest, ExpiredTimerNotifiesFrameworkEventConsumer) {
     TimerExpiredConsumer consumer(*mFramework, "manager-expiration");
     ASSERT_EQ(EEBFResOk, consumer.SubscribeResult());
 
-    ASSERT_EQ(EEBFResOk,
-              mTimerMgr->StartTimer("manager-expiration", 30, 1));
+    ASSERT_EQ(EEBFResOk, mTimerMgr->StartTimer("manager-expiration", 30, 1));
 
     // Run() processes the timer-started notification and the later expiration
     // notification while the standalone timer manager works on its own thread.
@@ -249,8 +243,7 @@ TEST_F(CEBFTimerMgrTest, ExpiredTimerNotifiesFrameworkEventConsumer) {
 TEST_F(CEBFTimerMgrTest, PrepareShutdownRejectsNewAndRestartedTimers) {
     ASSERT_EQ(EEBFResOk, mTimerMgr->StartTimer("before-shutdown", 60000, 1));
 
-    EXPECT_EQ(EEBFResOk,
-              mShutdownParticipant->PrepareShutdown(EBF_SF_NONE));
+    EXPECT_EQ(EEBFResOk, mShutdownParticipant->PrepareShutdown(EBF_SF_NONE));
     EXPECT_EQ(EEBFResInvalidState,
               mTimerMgr->StartTimer("after-prepare", 100, 1));
     EXPECT_EQ(EEBFResInvalidState,
