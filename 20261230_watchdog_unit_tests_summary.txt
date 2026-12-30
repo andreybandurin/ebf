@@ -23,6 +23,8 @@ CEBFWatchdog:
 - Rejects new watchers after PrepareShutdown().
 - Waits for active watcher registrations to be released before shutdown
   completion.
+- Discards queued timer-expiration notifications after shutdown preparation,
+  without terminating the watched thread.
 - Completes shutdown when no watcher is active.
 - Rejects a null shutdown completion context.
 
