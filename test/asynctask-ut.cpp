@@ -53,8 +53,7 @@ public:
     explicit AsyncTaskState(bool aWaitForRelease = false)
         : mStarted(false)
         , mFinished(false)
-        , mReleased(!aWaitForRelease)
-        , mResult(EEBFResUnknown) {}
+        , mReleased(!aWaitForRelease) {}
 
     EEBFResult Run() {
         unique_lock<mutex> lock(mMtx);
@@ -145,12 +144,6 @@ public:
     }
 
     EEBFResult SubscribeResult() const { return mSubscribeResult; }
-
-    bool WaitForCount(int aCount, milliseconds aTimeout = seconds(2)) {
-        unique_lock<mutex> lock(mMtx);
-        return mCnd.wait_for(lock, aTimeout,
-                             [this, aCount]() { return mEventCount >= aCount; });
-    }
 
     int EventCount() const {
         lock_guard<mutex> lock(mMtx);
