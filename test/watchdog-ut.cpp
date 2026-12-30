@@ -175,6 +175,30 @@ TEST_F(CEBFWatchdogTest, ShutdownWaitsUntilActiveWatcherIsReleased) {
     mShutdownFinalized = true;
 }
 
+TEST_F(CEBFWatchdogTest, PendingExpirationDoesNotTerminateThreadAfterPrepare) {
+    ASSERT_EQ(EEBFResOk, watch("watchdog-expiration-after-prepare", 60000));
+    ASSERT_EQ(EEBFResOk,
+              mShutdownParticipant->PrepareShutdown(EBF_SF_NONE));
+    mShutdownPrepared = true;
+
+    // The expiration is queued after preparation. It must be discarded by
+    // the watchdog worker rather than terminating the watched test thread.
+    mWatchdog->NotifyWatchdogTimerExpired(
+        "watchdog-expiration-after-prepare");
+
+    ASSERT_EQ(EEBFResOk, mShutdownParticipant->StartShutdown());
+
+    shared_ptr<CEBFShutdownWaitContext> context =
+        make_shared<CEBFShutdownWaitContext>();
+    ASSERT_EQ(EEBFResOk,
+              mShutdownParticipant->WaitForShutdownComplete(context));
+
+    ASSERT_EQ(EEBFResOk, coolDown("watchdog-expiration-after-prepare"));
+    EXPECT_EQ(EEBFResOk, context->Wait());
+    EXPECT_EQ(EEBFResOk, mShutdownParticipant->FinalizeShutdown());
+    mShutdownFinalized = true;
+}
+
 TEST_F(CEBFWatchdogTest, ShutdownCompletesImmediatelyWithoutActiveWatchers) {
     ASSERT_EQ(EEBFResInvalidArgument,
               mShutdownParticipant->WaitForShutdownComplete(nullptr));
