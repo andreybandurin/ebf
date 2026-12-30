@@ -151,7 +151,7 @@ if(EBF_BUILD_TESTS)
     endif()
   endif()
 
-  set(TEST_APP_NAMES logger-ut framework-ut eventprocessor-ut timer-ut asynctask-ut)
+  set(TEST_APP_NAMES logger-ut framework-ut eventprocessor-ut timer-ut asynctask-ut watchdog-ut)
 
   set(TEST_INCLUDES ${CMAKE_CURRENT_SOURCE_DIR})
   set(TEST_LIBRARIES ebf GTest::gmock_main ebf_coverage_link)
