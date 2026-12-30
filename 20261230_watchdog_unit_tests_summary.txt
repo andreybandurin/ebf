@@ -1,0 +1,58 @@
+Unit tests for CEBFWatchdog and CEBFWatcher
+=============================================
+
+Branch
+------
+20261229_ut_review_chatgpt
+
+Test target
+-----------
+watchdog-ut
+
+Source file
+-----------
+test/watchdog-ut.cpp
+
+Coverage
+--------
+CEBFWatchdog:
+- Ignores EBF_NO_WATCHDOG without creating a watcher registration.
+- Rejects a duplicate active watcher name.
+- Reuses an inactive watcher after CoolDown().
+- Reports an unknown watcher name when CoolDown() is requested.
+- Rejects new watchers after PrepareShutdown().
+- Waits for active watcher registrations to be released before shutdown
+  completion.
+- Completes shutdown when no watcher is active.
+- Rejects a null shutdown completion context.
+
+CEBFWatcher:
+- Registers the current thread and exposes its watched/current-thread state.
+- Rejects repeated WatchMe() activation.
+- Releases the registration through CoolDown() and Unwatch().
+- Ignores timer-expiration events addressed to a different watcher.
+
+Safety and lifecycle
+--------------------
+- The tests intentionally do not call AbortWatchedThread(), because that
+  operation terminates the watched thread by design.
+- Watchdog tests use long timeouts and explicitly cool down the current test
+  thread. No timeout-driven thread termination is used.
+- Shutdown tests exercise the participant phases directly and verify that
+  completion waits until active watcher registrations are released.
+- The watchdog is destroyed before its framework dependency.
+- CEBFWatcher tests always release the watched thread before the watcher object
+  is destroyed.
+
+Build integration
+-----------------
+- Added watchdog-ut to TEST_APP_NAMES in CMakeLists.txt.
+- The target uses the existing GoogleTest/GoogleMock test configuration and
+  the project's EBF_CALL_WATCHDOG_DIRECTLY compile definition.
+
+Validation
+----------
+The source and CMake changes have been committed to the branch. Build and test
+execution have not been performed in this environment. Please run watchdog-ut
+on Ubuntu and Windows, preferably repeatedly to exercise the worker wake-up
+and shutdown-completion paths.
