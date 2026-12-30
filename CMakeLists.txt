@@ -8,11 +8,17 @@ set(CMAKE_BUILD_TYPE "DEBUG")
 set(THREADS_PREFER_PTHREAD_FLAG ON)
 find_package(Threads REQUIRED)
 
+option(EBF_BUILD_TEST "Enable test building" OFF)
+option(EBF_ADD_LOG_CONSOLE_CHANNEL "Enable auto adding of console log" OFF)
+option(EBF_CALL_WATCHDOG_DIRECTLY "Enable call of watchdog directly" ON)
 option(EBF_ENABLE_COVERAGE "Enable coverage reporting" OFF)
+
 add_library(ebf_coverage_compile INTERFACE)
 add_library(ebf_coverage_link INTERFACE)
 if(EBF_ENABLE_COVERAGE AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-  target_compile_options(ebf_coverage_compile INTERFACE --coverage -O0 -g -fprofile-update=atomic)
+  target_compile_options(
+    ebf_coverage_compile
+    INTERFACE --coverage -O0 -g -fprofile-update=atomic)
   target_link_options(ebf_coverage_link INTERFACE --coverage)
 endif()
 
@@ -37,8 +43,8 @@ string(TOUPPER "${_EBF_LOG_LEVEL_CLEAN}" _EBF_LOG_LEVEL_UPPER)
 if(NOT _EBF_LOG_LEVEL_UPPER IN_LIST ALLOWED_LOG_LEVELS)
   message(
     FATAL_ERROR
-      "Invalid value EBF_LOG_LEVEL='${EBF_LOG_LEVEL}'. Allowed ones: ${ALLOWED_LOG_LEVELS}"
-  )
+      "Invalid value EBF_LOG_LEVEL='${EBF_LOG_LEVEL}'. "
+      "Allowed ones: ${ALLOWED_LOG_LEVELS}")
 endif()
 
 set(EBF_LOG_LEVEL "${_EBF_LOG_LEVEL_UPPER}")
@@ -58,27 +64,19 @@ set(LOG_LEVEL_ENUM_NAMES
     "EEBFLogSeverityPanic")
 list(GET LOG_LEVEL_ENUM_NAMES ${EBF_LOG_LEVEL_INT} EBF_LOG_LEVEL_ENUM)
 
-if(NOT DEFINED ENABLE_EBF_ADD_LOG_CONSOLE_CHANNEL)
-  set(ENABLE_EBF_ADD_LOG_CONSOLE_CHANNEL FALSE)
-endif()
-if(NOT DEFINED ENABLE_EBF_CALL_WATCHDOG_DIRECTLY)
-  set(ENABLE_EBF_CALL_WATCHDOG_DIRECTLY TRUE)
-endif()
-
 message(STATUS "EBF logging level: ${EBF_LOG_LEVEL_ENUM}")
-message(STATUS "EBF add log console channel: ${ENABLE_EBF_ADD_LOG_CONSOLE_CHANNEL}")
-message(STATUS "Call watchdog directly: ${ENABLE_EBF_CALL_WATCHDOG_DIRECTLY}")
+message(STATUS "EBF add log console channel: ${EBF_ADD_LOG_CONSOLE_CHANNEL}")
+message(STATUS "EBF call watchdog directly: ${EBF_CALL_WATCHDOG_DIRECTLY}")
+message(STATUS "EBF build tests: ${EBF_BUILD_TEST}")
+message(STATUS "EBF enable test coverage: ${EBF_ENABLE_COVERAGE}")
 
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 
-if(ENABLE_EBF_CALL_WATCHDOG_DIRECTLY)
-  add_definitions(-DEBF_CALL_WATCHDOG_DIRECTLY)
-endif()
-
 set(EBF_INCLUDES ${CMAKE_SOURCE_DIR}/inc ${CMAKE_SOURCE_DIR}/src)
-set(EBF_LIBRARIES Threads::Threads stdc++ ebf_coverage_compile ebf_coverage_link)
+set(EBF_LIBRARIES Threads::Threads stdc++ ebf_coverage_compile ebf_coverage_link
+)
 file(GLOB EBF_INCLUDE_FILES "inc/*.h*" "src/*.h*" "inc/sm/*.h*")
 set(EBF_SOURCE_FILES
     src/CEBFAsyncTaskProcessor.cpp
@@ -106,10 +104,15 @@ if(EBF_LOG_LEVEL_ENUM)
     ${PROJECT_NAME}
     PRIVATE EBF_LOG_LEVEL_ENUM=${EBF_LOG_LEVEL_ENUM})
 endif()
-if(ENABLE_EBF_ADD_LOG_CONSOLE_CHANNEL)
-  target_compile_definitions(${PROJECT_NAME} PRIVATE EBF_ADD_LOG_CONSOLE_CHANNEL)
+if(EBF_CALL_WATCHDOG_DIRECTLY)
+  target_compile_definitions(${PROJECT_NAME} PRIVATE EBF_CALL_WATCHDOG_DIRECTLY)
 endif()
-if(ENABLE_EBF_CALL_WATCHDOG_DIRECTLY)
+if(EBF_ADD_LOG_CONSOLE_CHANNEL)
+  target_compile_definitions(
+    ${PROJECT_NAME}
+    PRIVATE EBF_ADD_LOG_CONSOLE_CHANNEL)
+endif()
+if(EBF_CALL_WATCHDOG_DIRECTLY)
   target_compile_definitions(${PROJECT_NAME} PRIVATE EBF_CALL_WATCHDOG_DIRECTLY)
 endif()
 
@@ -133,7 +136,7 @@ if(EBF_BUILD_TESTS)
         STATUS "GTest not installed, downloading it from the official repo...")
       include(FetchContent)
 
-      FetchContent_Declare(
+      fetchcontent_declare(
         googletest
         GIT_REPOSITORY https://github.com/google/googletest
         GIT_TAG v1.15.2
@@ -141,18 +144,17 @@ if(EBF_BUILD_TESTS)
 
       # MSVC only: force GTest to use dynamic CRT (/MD), to match the main
       # project default settings
-      set(gtest_force_shared_crt
-          ON
-          CACHE BOOL "" FORCE)
+      set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
 
-      FetchContent_MakeAvailable(googletest)
+      fetchcontent_makeavailable(googletest)
     else()
       message(STATUS "GTest aready installed, use it")
     endif()
   endif()
 
   set(TEST_APP_NAMES
-      logger-ut framework-ut eventprocessor-ut timer-ut asynctask-ut watchdog-ut)
+      logger-ut framework-ut eventprocessor-ut timer-ut asynctask-ut watchdog-ut
+  )
 
   set(TEST_INCLUDES ${CMAKE_CURRENT_SOURCE_DIR})
   set(TEST_LIBRARIES ebf GTest::gmock_main ebf_coverage_link)
@@ -173,7 +175,7 @@ if(EBF_BUILD_TESTS)
     endif()
 
     include(GoogleTest)
-    gtest_discover_tests(${name})
+    add_test(${PROJECT_NAME} ${name})
 
   endforeach()
 

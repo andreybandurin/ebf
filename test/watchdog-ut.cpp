@@ -145,20 +145,18 @@ TEST_F(CEBFWatchdogTest, CoolDownUnknownNameReturnsNoEntity) {
 }
 
 TEST_F(CEBFWatchdogTest, PrepareShutdownRejectsNewWatchers) {
-    ASSERT_EQ(EEBFResOk,
-              mShutdownParticipant->PrepareShutdown(EBF_SF_NONE));
+    ASSERT_EQ(EEBFResOk, mShutdownParticipant->PrepareShutdown(EBF_SF_NONE));
     mShutdownPrepared = true;
 
-    EXPECT_EQ(EEBFResInvalidState, mWatchdog->Watch("watchdog-after-prepare",
-                                                    60000));
+    EXPECT_EQ(EEBFResInvalidState,
+              mWatchdog->Watch("watchdog-after-prepare", 60000));
 
     shutdownWatchdog();
 }
 
 TEST_F(CEBFWatchdogTest, ShutdownWaitsUntilActiveWatcherIsReleased) {
     ASSERT_EQ(EEBFResOk, watch("watchdog-shutdown-active", 60000));
-    ASSERT_EQ(EEBFResOk,
-              mShutdownParticipant->PrepareShutdown(EBF_SF_NONE));
+    ASSERT_EQ(EEBFResOk, mShutdownParticipant->PrepareShutdown(EBF_SF_NONE));
     mShutdownPrepared = true;
     ASSERT_EQ(EEBFResOk, mShutdownParticipant->StartShutdown());
 
@@ -177,14 +175,12 @@ TEST_F(CEBFWatchdogTest, ShutdownWaitsUntilActiveWatcherIsReleased) {
 
 TEST_F(CEBFWatchdogTest, PendingExpirationDoesNotTerminateThreadAfterPrepare) {
     ASSERT_EQ(EEBFResOk, watch("watchdog-expiration-after-prepare", 60000));
-    ASSERT_EQ(EEBFResOk,
-              mShutdownParticipant->PrepareShutdown(EBF_SF_NONE));
+    ASSERT_EQ(EEBFResOk, mShutdownParticipant->PrepareShutdown(EBF_SF_NONE));
     mShutdownPrepared = true;
 
     // The expiration is queued after preparation. It must be discarded by
     // the watchdog worker rather than terminating the watched test thread.
-    mWatchdog->NotifyWatchdogTimerExpired(
-        "watchdog-expiration-after-prepare");
+    mWatchdog->NotifyWatchdogTimerExpired("watchdog-expiration-after-prepare");
 
     ASSERT_EQ(EEBFResOk, mShutdownParticipant->StartShutdown());
 
@@ -203,8 +199,7 @@ TEST_F(CEBFWatchdogTest, ShutdownCompletesImmediatelyWithoutActiveWatchers) {
     ASSERT_EQ(EEBFResInvalidArgument,
               mShutdownParticipant->WaitForShutdownComplete(nullptr));
 
-    ASSERT_EQ(EEBFResOk,
-              mShutdownParticipant->PrepareShutdown(EBF_SF_NONE));
+    ASSERT_EQ(EEBFResOk, mShutdownParticipant->PrepareShutdown(EBF_SF_NONE));
     mShutdownPrepared = true;
     ASSERT_EQ(EEBFResOk, mShutdownParticipant->StartShutdown());
 
@@ -240,7 +235,8 @@ protected:
     IEBFrameworkInternal* mFrameworkInternal = nullptr;
 };
 
-TEST_F(CEBFWatcherTest, WatchMeRejectsDuplicateActivationAndCoolDownReleasesIt) {
+TEST_F(CEBFWatcherTest,
+       WatchMeRejectsDuplicateActivationAndCoolDownReleasesIt) {
     CEBFWatcher watcher(*mFrameworkInternal, "watcher-direct", 1000);
 
     EXPECT_EQ("watcher-direct", watcher.Name());
