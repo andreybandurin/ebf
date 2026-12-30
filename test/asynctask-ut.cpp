@@ -25,6 +25,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "CEBFAsyncTaskProcessor.hpp"
@@ -50,8 +51,7 @@ using namespace ebf;
 class AsyncTaskState {
 public:
     explicit AsyncTaskState(bool aWaitForRelease = false)
-        : mWaitForRelease(aWaitForRelease)
-        , mStarted(false)
+        : mStarted(false)
         , mFinished(false)
         , mReleased(!aWaitForRelease)
         , mResult(EEBFResUnknown) {}
@@ -90,11 +90,9 @@ public:
 private:
     mutex mMtx;
     condition_variable mCnd;
-    bool mWaitForRelease;
     bool mStarted;
     bool mFinished;
     bool mReleased;
-    EEBFResult mResult;
     EEBFResult mResultToReturn = EEBFResOk;
 };
 
@@ -114,6 +112,15 @@ public:
 private:
     shared_ptr<AsyncTaskState> mState;
 };
+
+static bool waitForWorkerState(CEBFAsyncTaskThread& aWorker,
+                               CEBFAsyncTaskThread::EATState aState) {
+    const auto deadline = steady_clock::now() + seconds(2);
+    while (aWorker.State() != aState && steady_clock::now() < deadline) {
+        this_thread::yield();
+    }
+    return aWorker.State() == aState;
+}
 
 class AsyncTaskCompletedConsumer : public IEBFAsyncTaskCompletedEventConsumer {
 public:
@@ -311,6 +318,7 @@ TEST_F(CEBFAsyncTaskTest, WorkerExecutesTaskAndCanBeStoppedAndJoined) {
 
     EXPECT_EQ(EEBFResOk, worker.Exec(task));
     ASSERT_TRUE(state->WaitFinished());
+    ASSERT_TRUE(waitForWorkerState(worker, CEBFAsyncTaskThread::EATStateEmpty));
 
     EXPECT_EQ(CEBFAsyncTaskThread::EATStateEmpty, worker.State());
     EXPECT_EQ("",
