@@ -132,11 +132,11 @@ TEST_F(CEBFWatchdogTest, RejectsDuplicateActiveNameAndAllowsReactivation) {
     EXPECT_EQ(EEBFResAlreadyExists,
               mWatchdog->Watch("watchdog-duplicate", 60000));
 
-    EXPECT_EQ(EEBFResOk, coolDown("watchdog-duplicate"));
+    ASSERT_EQ(EEBFResOk, coolDown("watchdog-duplicate"));
 
     // An inactive watcher with the same name is reused rather than duplicated.
     EXPECT_EQ(EEBFResOk, watch("watchdog-duplicate", 60000));
-    EXPECT_EQ(EEBFResOk, mWatchdog->CoolDown(NativeThreadHandle()));
+    ASSERT_EQ(EEBFResOk, mWatchdog->CoolDown(NativeThreadHandle()));
     mActiveWatcherName.clear();
 }
 
@@ -169,7 +169,7 @@ TEST_F(CEBFWatchdogTest, ShutdownWaitsUntilActiveWatcherIsReleased) {
 
     // A shutdown request disables timeout termination but still waits for
     // owners to release their active watcher registrations.
-    EXPECT_EQ(EEBFResOk, coolDown("watchdog-shutdown-active"));
+    ASSERT_EQ(EEBFResOk, coolDown("watchdog-shutdown-active"));
     EXPECT_EQ(EEBFResOk, context->Wait());
     EXPECT_EQ(EEBFResOk, mShutdownParticipant->FinalizeShutdown());
     mShutdownFinalized = true;
