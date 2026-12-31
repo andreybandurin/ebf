@@ -1,0 +1,66 @@
+EBF — REVIEW FIXES SUMMARY
+Date: 2026-12-31
+Branch: 20261231_update_on_review
+Base: dev (6d012bd2b7e23864b30f24df10ed8cefaa43e7db)
+
+1. TIMER EXPIRATION
+- CEBFramework::NotifyTimerExpired now sends exactly one public
+  CEBFTimerExpiredEvent in both watchdog configurations.
+- Direct watchdog notification remains enabled when
+  EBF_CALL_WATCHDOG_DIRECTLY is ON; it no longer replaces or duplicates the
+  public event.
+- CEBFTimerMgr now stores the actual expired deadline before CEBFTimer::Complete
+  advances the deadline of a repeating timer.
+- timer-ut verifies one expiration event and checks the initial, repeated and
+  expired deadlines for a repeating timer.
+- CI includes a Linux Debug/Tests configuration with
+  EBF_CALL_WATCHDOG_DIRECTLY=OFF. The default Debug/Tests configuration checks
+  the ON path.
+
+2. C++11
+- CMAKE_CXX_STANDARD is now 11 at project level; CMAKE_CXX_EXTENSIONS is OFF
+  so GCC/Clang use strict -std=c++11 rather than gnu++11.
+- Unit-test targets retain C++17 explicitly for GoogleTest.
+- The Release Linux CI configuration explicitly passes
+  -DCMAKE_CXX_STANDARD=11.
+
+3. MSVC
+- Removed the unconditional POSIX unistd.h include from EBFGeneral.hpp.
+- Corrected Windows preprocessor checks in CEBFLogChannel.hpp/.cpp to use
+  _WIN32/_WIN64, which are defined by MSVC.
+- Added a Windows MSVC x64 CI job that configures and builds the library and
+  examples in Release mode with C++11. This is a compile check; it does not run
+  the unit tests under MSVC.
+
+4. FACTORY ALLOCATION
+- Moved object allocation inside try/catch in the factories for:
+  IEBFramework, IEBFLogger, IEBFEventProcessor, IEBFTimerMgr,
+  IEBFWatchdog, IEBFAsyncTaskProcessor and IEBFServiceProcessor.
+- Allocation failures are now covered by the existing nullptr factory
+  contract rather than escaping as std::bad_alloc.
+
+5. LOGGER CHANNEL ERRORS
+- CEBFLogChannelFile::Out checks the stream after write and flush and returns
+  EEBFResIOError when the channel is not open or the operation fails.
+- CEBFChannelBuffer propagates channel errors through formatted logging and
+  stream-buffer synchronization.
+- Added logger unit tests for formatted and stream API write failures.
+
+6. GITHUB ACTIONS REVIEW
+- The previous workflow only triggered pushes on main/master/dev. Push
+  triggering now includes all branches, so feature branches receive CI runs.
+- Existing Linux Debug/Release, ODR and coverage jobs and Windows MinGW jobs
+  remain.
+- Added a Linux queued-watchdog configuration and a Windows MSVC C++11 compile
+  check.
+- Pull-request triggers remain scoped to main/master/dev.
+- Added branch-scoped concurrency with cancel-in-progress so a newer push
+  supersedes stale CI runs for the same branch.
+
+VALIDATION STATUS
+- Source changes and test additions are committed to this branch.
+- GitHub Actions runs were observed as queued when this summary was written.
+  No successful result is claimed here.
+- The code has not been built locally in this environment.
+- Please verify the complete workflow, especially Linux C++11, watchdog OFF,
+  and Windows MSVC jobs, before merging.

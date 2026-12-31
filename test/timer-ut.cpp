@@ -22,6 +22,7 @@
 #include <chrono>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "CEBFShutdownWaitContext.hpp"
 #include "CEBFTimer.hpp"
@@ -182,17 +183,47 @@ public:
     void HandleEvent(const CEBFTimerExpiredEvent& aEvent) override {
         ++mEventCount;
         mLastTimerName = aEvent.Name();
+        mEndTimes.push_back(aEvent.EndTime());
     }
 
     EEBFResult SubscribeResult() const { return mSubscribeResult; }
     int EventCount() const { return mEventCount; }
     const string& LastTimerName() const { return mLastTimerName; }
+    const system_clock::time_point& EndTime(size_t aIndex) const {
+        return mEndTimes.at(aIndex);
+    }
 
 private:
     IEBFramework& mFramework;
     EEBFResult mSubscribeResult;
     int mEventCount;
     string mLastTimerName;
+    vector<system_clock::time_point> mEndTimes;
+};
+
+class TimerStartedConsumer : public IEBFTimerStartedEventConsumer {
+public:
+    explicit TimerStartedConsumer(IEBFramework& aFramework, const string& aName)
+        : IEBFTimerStartedEventConsumer(aName)
+        , mFramework(aFramework)
+        , mSubscribeResult(mFramework.SubscribeConsumer(this)) {}
+
+    ~TimerStartedConsumer() override { mFramework.UnsubscribeConsumer(this); }
+
+    void HandleEvent(const CEBFTimerStartedEvent& aEvent) override {
+        mEndTimes.push_back(aEvent.EndTime());
+    }
+
+    EEBFResult SubscribeResult() const { return mSubscribeResult; }
+    size_t EventCount() const { return mEndTimes.size(); }
+    const system_clock::time_point& EndTime(size_t aIndex) const {
+        return mEndTimes.at(aIndex);
+    }
+
+private:
+    IEBFramework& mFramework;
+    EEBFResult mSubscribeResult;
+    vector<system_clock::time_point> mEndTimes;
 };
 
 TEST_F(CEBFTimerMgrTest, StartRejectsDuplicateNamesAndStopRemovesTimer) {
@@ -235,9 +266,44 @@ TEST_F(CEBFTimerMgrTest, ExpiredTimerNotifiesFrameworkEventConsumer) {
     // notification while the standalone timer manager works on its own thread.
     EXPECT_EQ(EEBFResOk, mFramework->Run(500));
 
-    EXPECT_GE(consumer.EventCount(), 1);
+    EXPECT_EQ(1, consumer.EventCount());
     EXPECT_EQ("manager-expiration", consumer.LastTimerName());
     EXPECT_FALSE(mTimerMgr->IsTimerActive("manager-expiration"));
+}
+
+TEST_F(CEBFTimerMgrTest, RepeatingTimerPublishesExpiredAndNextDeadlines) {
+    const string timerName = "manager-repeat-deadline";
+    TimerStartedConsumer startedConsumer(*mFramework, timerName);
+    TimerExpiredConsumer expiredConsumer(*mFramework, timerName);
+    ASSERT_EQ(EEBFResOk, startedConsumer.SubscribeResult());
+    ASSERT_EQ(EEBFResOk, expiredConsumer.SubscribeResult());
+
+    ASSERT_EQ(EEBFResOk, mTimerMgr->StartTimer(timerName.c_str(), 40, 2));
+    ASSERT_EQ(EEBFResOk, mFramework->Run(500));
+
+    ASSERT_EQ(2u, startedConsumer.EventCount());
+    ASSERT_EQ(2, expiredConsumer.EventCount());
+
+    const auto& initialDeadline = startedConsumer.EndTime(0);
+    const auto& firstExpiredDeadline = expiredConsumer.EndTime(0);
+    const auto& nextDeadline = startedConsumer.EndTime(1);
+    const auto& secondExpiredDeadline = expiredConsumer.EndTime(1);
+
+    /* The first expiration must report the original deadline, while the
+     * second start event must report the next deadline scheduled by Complete.
+     * The second expiration must then report that next deadline. */
+    const auto deadlineDifference = duration_cast<milliseconds>(
+        firstExpiredDeadline > initialDeadline
+            ? firstExpiredDeadline - initialDeadline
+            : initialDeadline - firstExpiredDeadline);
+    EXPECT_LE(deadlineDifference, milliseconds(100));
+    EXPECT_GT(nextDeadline, firstExpiredDeadline);
+
+    const auto nextDeadlineDifference =
+        duration_cast<milliseconds>(secondExpiredDeadline > nextDeadline
+                                        ? secondExpiredDeadline - nextDeadline
+                                        : nextDeadline - secondExpiredDeadline);
+    EXPECT_LE(nextDeadlineDifference, milliseconds(100));
 }
 
 TEST_F(CEBFTimerMgrTest, PrepareShutdownRejectsNewAndRestartedTimers) {

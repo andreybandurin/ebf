@@ -397,6 +397,9 @@ void CEBFTimerMgr::checkAndSendEvent() {
                                 return item1.EndTime() <= item2.EndTime();
                             });
                     }
+                    /* Report the deadline that actually expired.
+                     * Complete() may already have advanced EndTime() for a
+                     * repeating timer, so use the saved deadline instead. */
                     timer2notifyExpired.emplace_back(timer.Name(), end);
                 } else {
                     EBF_LOG_TRACE(

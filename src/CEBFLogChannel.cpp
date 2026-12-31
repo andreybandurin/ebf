@@ -19,7 +19,7 @@
 #include <cerrno>
 #include <cstring>
 
-#if defined(__WIN32) || defined(__WIN64)
+#if defined(_WIN32) || defined(_WIN64)
 #include <windows.h>
 #elif defined(__unix__) || defined(__APPLE__)
 #include <fcntl.h>
@@ -68,11 +68,17 @@ EEBFResult CEBFLogChannelFile::Init() {
 }
 
 EEBFResult CEBFLogChannelFile::Out(char const* aStr) {
-    EEBFResult ret = EEBFResOk;
+    EEBFResult ret = EEBFResIOError;
 
     if (mFile->is_open()) {
         *mFile << aStr;
         mFile->flush();
+
+        /* A successful open does not guarantee that the write or flush
+         * completed (for example, the disk may become full). */
+        if (mFile->good()) {
+            ret = EEBFResOk;
+        }
     }
 
     return ret;
@@ -101,7 +107,7 @@ EEBFResult CEBFLogChannelUART::Init() {
 
     while (!mReady) {
 
-#ifdef __WIN32
+#if defined(_WIN32) || defined(_WIN64)
         string deviceName = mPortName;
         HANDLE h = INVALID_HANDLE_VALUE;
         DCB dcb;
@@ -250,7 +256,7 @@ EEBFResult CEBFLogChannelUART::Out(const char* aStr) {
     if (mReady) {
         size_t remaining = strlen(aStr);
 
-#if defined(__WIN32) || defined(__WIN64)
+#if defined(_WIN32) || defined(_WIN64)
         HANDLE h = static_cast<HANDLE>(mHandle);
 
         while (remaining > 0) {
@@ -300,7 +306,7 @@ EEBFResult CEBFLogChannelUART::Out(const char* aStr) {
 }
 
 void CEBFLogChannelUART::close() {
-#if defined(__WIN32) || defined(__WIN64)
+#if defined(_WIN32) || defined(_WIN64)
     if (mHandle != INVALID_HANDLE_VALUE) {
         CloseHandle(static_cast<HANDLE>(mHandle));
         mHandle = INVALID_HANDLE_VALUE;

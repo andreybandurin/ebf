@@ -4,7 +4,7 @@
 #include <fstream>
 #include <mutex>
 #include <typeinfo>
-#if defined(__WIN32) || defined(__WIN64)
+#if defined(_WIN32) || defined(_WIN64)
 #include <windows.h>
 #endif
 
@@ -85,7 +85,7 @@ public:
         , mPortName(aPortName)
         , mBaudRate(aBaudRate)
         ,
-#if defined(__WIN32) || defined(__WIN64)
+#if defined(_WIN32) || defined(_WIN64)
         mHandle(INVALID_HANDLE_VALUE)
 #elif defined(__unix__) || defined(__APPLE__)
         mFd(-1)
@@ -122,7 +122,7 @@ protected:
 protected:
     std::string mPortName;
     uint32_t mBaudRate = 0;
-#ifdef __WIN32
+#if defined(_WIN32) || defined(_WIN64)
     void* mHandle = nullptr;
 #elif defined(__unix__) || defined(__APPLE__)
     int mFd = 0;

@@ -526,6 +526,7 @@ void CEBFramework::NotifyTimerExpired(
                                       aEndTime - steady_clock::now());
 
 #ifdef EBF_CALL_WATCHDOG_DIRECTLY
+        /* Notify the watchdog directly; the public event is still queued. */
         NotifyWatchdogTimerExpired(aName);
 #endif
         SendEvent(CEBFTimerExpiredEvent(aName, systemEnd));

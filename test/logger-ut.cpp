@@ -121,6 +121,21 @@ TEST_F(CEBFLoggerTest, ChangingSeverityFlushesPreviousPartialMessage) {
     EXPECT_NE(string::npos, mMessages[1].find("second message"));
 }
 
+TEST_F(CEBFLoggerTest, FormattedApiReportsChannelWriteFailure) {
+    ON_CALL(*mChannel, Out(_)).WillByDefault(::testing::Return(EEBFResIOError));
+
+    EXPECT_EQ(EEBFResIOError, mLogger.LogInfo("Unit", "write failure"));
+}
+
+TEST_F(CEBFLoggerTest, StreamFlushReportsChannelWriteFailure) {
+    ON_CALL(*mChannel, Out(_)).WillByDefault(::testing::Return(EEBFResIOError));
+
+    ostream& stream = mLogger.Info("Unit");
+    stream << "write failure" << flush;
+
+    EXPECT_TRUE(stream.bad());
+}
+
 TEST_F(CEBFLoggerTest, ConcurrentThreadStreamsKeepMessagesIntact) {
     const int threadCount = 6;
     const int messagesPerThread = 20;
