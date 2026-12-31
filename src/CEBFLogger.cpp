@@ -477,7 +477,7 @@ EEBFResult CEBFChannelBuffer::Log(const char* aFormat, va_list aArgs) {
             lock_guard<mutex> lock(mMtx);
             (void)lock;
 
-            out(buf);
+            ret = out(buf);
         }
     } while (0);
 
@@ -528,7 +528,7 @@ EEBFResult CEBFChannelBuffer::Log(const char* aComponent,
             }
 
             if (aSeverity >= allowedSeverity) {
-                out(prefix + buf);
+                ret = out(prefix + buf);
             }
         }
     } while (0);
@@ -573,34 +573,38 @@ void CEBFChannelBuffer::LogStream(const char* aComponent,
 }
 
 int CEBFChannelBuffer::sync() {
-    flush();
-    return 0;
+    return flush() == EEBFResOk ? 0 : -1;
 }
 
-void CEBFChannelBuffer::flush() {
-    if (mBuffer.empty()) {
-        return;
-    }
+EEBFResult CEBFChannelBuffer::flush() {
+    EEBFResult ret = EEBFResOk;
 
-    {
+    if (!mBuffer.empty()) {
         lock_guard<mutex> lock(mMtx);
         (void)lock;
 
-        out(mBuffer);
+        ret = out(mBuffer);
         mBuffer.clear();
     }
+
+    return ret;
 }
 
-void CEBFChannelBuffer::out(const string& aStr) {
-    if (aStr.empty()) {
-        return;
-    }
+EEBFResult CEBFChannelBuffer::out(const string& aStr) {
+    EEBFResult ret = EEBFResOk;
 
-    for (auto& channel : mChannel) {
-        if (channel->IsReady()) {
-            channel->Out(aStr.c_str());
+    if (!aStr.empty()) {
+        for (auto& channel : mChannel) {
+            if (channel->IsReady()) {
+                const EEBFResult channelResult = channel->Out(aStr.c_str());
+                if (ret == EEBFResOk && channelResult != EEBFResOk) {
+                    ret = channelResult;
+                }
+            }
         }
     }
+
+    return ret;
 }
 
 CEBFThreadStreamBuffer::CEBFThreadStreamBuffer(CEBFLogger& aLogger)
