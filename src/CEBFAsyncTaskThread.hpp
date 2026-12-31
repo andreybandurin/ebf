@@ -85,7 +85,7 @@ protected:
     void exit();
 
 protected:
-    static const char* StrState(EATState aState);
+    static const char* strState(EATState aState);
 
 protected:
     IEBFrameworkInternal& mEBF;

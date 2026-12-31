@@ -44,7 +44,7 @@ namespace ebf {
 
 using namespace std;
 
-const char* CEBFAsyncTaskThread::StrState(EATState aState) {
+const char* CEBFAsyncTaskThread::strState(EATState aState) {
     static const char* const names[] = {
         "EATStateEmpty", "EATStateRunning", "EATStateActive",
         "EATStateFailed", "EATStateExited", "EATStateMax"};
@@ -319,7 +319,7 @@ EEBFResult CEBFAsyncTaskThread::Exec(
 
     if (mState != EATStateEmpty) {
         EBF_LOG_ERROR("Task state is %s, cannot set new task %s!",
-                      StrState(mState), aTask->Name().c_str());
+                      strState(mState), aTask->Name().c_str());
         ret = EEBFResInvalidState;
     } else {
 
@@ -331,7 +331,7 @@ EEBFResult CEBFAsyncTaskThread::Exec(
                 EBF_LOG_ERROR(
                     "Task state is %s but the task is not empty, cannot set "
                     "it!",
-                    StrState(mState), aTask->Name().c_str());
+                    strState(mState), aTask->Name().c_str());
             }
 
             mTask = aTask;
@@ -500,10 +500,10 @@ void CEBFAsyncTaskThread::exec() {
                 if (task) {
                     EBF_LOG_ERROR("Cannot run task %s, wrong state: %s!",
                                   task->Name().c_str(),
-                                  StrState(mState));
+                                  strState(mState));
                 } else {
                     EBF_LOG_ERROR("Cannot run task, wrong state: %s!",
-                                  StrState(mState));
+                                  strState(mState));
                 }
             }
         }
