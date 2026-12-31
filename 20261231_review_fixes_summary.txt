@@ -58,16 +58,7 @@ Base: dev (6d012bd2b7e23864b30f24df10ed8cefaa43e7db)
 - Added branch-scoped concurrency with cancel-in-progress so a newer push
   supersedes stale CI runs for the same branch.
 
-VALIDATION STATUS
-- Source changes and test additions are committed to this branch.
-- GitHub Actions runs were observed as queued when this summary was written.
-  No successful result is claimed here.
-- The code has not been built locally in this environment.
-- Please verify the complete workflow, especially Linux C++11, watchdog OFF,
-  and Windows MSVC jobs, before merging.
-
-
-6. MSVC COMPATIBILITY FOLLOW-UP
+7. MSVC COMPATIBILITY FOLLOW-UP
 - CEBFAsyncTaskThread includes cxxabi.h and catches abi::__forced_unwind
   only for GNU/POSIX builds. MSVC now uses the standard catch-all path while
   POSIX deferred-cancellation unwind continues to propagate.
@@ -84,11 +75,9 @@ VALIDATION STATUS
 - Logger and timer timestamp formatting use bounded snprintf calls.
   CEBFTimerMgr uses localtime_s on Windows and localtime_r on POSIX.
 - These changes address the MSVC errors and warnings listed in the reported
-  build log. A fresh GitHub Actions MSVC build is still required to confirm
-  compilation; no local MSVC build was available in this environment.
+  build log.
 
-
-7. EXPORTED DLL TABLES AND CMAKE INSTALL
+8. EXPORTED DLL TABLES AND CMAKE INSTALL
 - Replaced public lookup arrays in EBFGeneral.hpp with exported functions
   StrEEBFResult() and StrEEBFTaskPriority().
 - EBFGeneral.hpp includes the generated ebf_export.h; lookup implementations
@@ -102,45 +91,16 @@ VALIDATION STATUS
   The public ebf_coverage_link interface target is included in the export set
   because it is part of ebf's PUBLIC link interface.
 - The package config resolves Threads before loading the exported targets.
-
-VALIDATION STATUS
-- Changes are committed to this branch.
-- No local configure/build/install test was available in this environment.
-- Run a clean configure, build and cmake --install on Linux and Windows, then
-  compile a small downstream project using find_package(ebf CONFIG REQUIRED)
-  and target_link_libraries(... ebf::ebf).
-
-
-8. SHARED-LIBRARY EXPORTS AND TEST LINKAGE
 - Removed the handwritten EBF_API macro from IEBFramework.hpp and applied
-  the generated EBF_EXPORT macro to the public framework interface.
+  generated EBF_EXPORT to the public framework interface.
 - Applied EBF_EXPORT to public non-template interfaces for tasks, events,
-  timer events and logging. Exported EBF_COMPONENT_NAME as well as the
-  existing result and task-priority lookup tables.
-- Kept CMAKE_CXX_VISIBILITY_PRESET=hidden and
-  CMAKE_VISIBILITY_INLINES_HIDDEN=YES. The shared library therefore exposes
-  explicitly annotated API symbols rather than implementation details.
-- Unit tests now link against a dedicated ebf_test_support static library
-  compiled from the same implementation sources. Tests can continue to
-  exercise private classes from src/ without exporting those classes from the
-  shared library or expanding the supported DLL/SO ABI.
-- The test support target receives the same feature definitions, warning
-  options, coverage compile flags and coverage link runtime as the shared
-  library.
-- Added Linux nm/c++filt checks for key public symbols, including the framework
-  factory, async-task result method, result/priority lookup functions and
-  component name.
-- Added a MinGW consumer smoke test that links against the generated import
-  library and creates/destroys IEBFramework.
-- Expanded Linux and MSVC installed-package smoke consumers to create and
-  destroy IEBFramework and call the exported result/priority lookup functions.
-
-VALIDATION STATUS
-- The shared-library export changes were fast-forwarded to
-  20261231_update_on_review after CI run #74 completed successfully.
-- CI run #74 passed Linux Debug/Release, MinGW Debug/Release, MSVC compile,
-  ODR/ABI, coverage and installed downstream-consumer checks.
-
+  timer events and logging. Exported EBF_COMPONENT_NAME.
+- Kept hidden-by-default symbol visibility and explicit API annotations.
+- Unit tests link against a dedicated ebf_test_support static library built
+  from the implementation sources, avoiding expansion of the shared-library
+  ABI for private implementation classes.
+- Added Linux nm/c++filt checks, MinGW import-library consumer checks, and
+  Linux/MSVC installed-package smoke consumers.
 
 9. ENUM STRING LOOKUP FUNCTIONS
 - Replaced exported StrEEBFResult and StrEEBFTaskPriority arrays with
@@ -155,4 +115,15 @@ VALIDATION STATUS
 - Updated Linux and Windows downstream-consumer smoke tests to call both
   exported lookup functions and added export checks for both symbols.
 - Invalid enum values are mapped to the corresponding Max sentinel string.
-- The current refactor has not yet been built or tested by CI.
+- Added unit coverage for valid, Max-sentinel and invalid enum values.
+
+VALIDATION STATUS
+- GitHub Actions workflow run #89 for commit
+  4f9150a13414e488916f812b031702abd33dfa71 completed successfully.
+- All 9 jobs passed: Windows MSVC C++11 compile check; Linux Debug/Tests;
+  Linux Debug/Tests with watchdog queued configuration; Linux ODR/ABI check;
+  Linux Coverage; Windows MinGW Release; Linux Release with C++11; Linux
+  install/downstream consumer; Windows MinGW Debug/Tests.
+- No local build/configure/install test was run in this environment.
+- MSVC CI validates compilation of the library and examples; GoogleTest unit
+  tests are not currently executed under MSVC.
