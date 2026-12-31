@@ -6,7 +6,7 @@ endif()
 set(EXM_APP_NAMES
     async-task
     event
-    log
+    logger
     pause-resume
     run
     run-finite
