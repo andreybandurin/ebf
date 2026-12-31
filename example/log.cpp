@@ -1,86 +1,61 @@
 #include "IEBFLogger.hpp"
 #include "IEBFramework.hpp"
 
+#include <iostream>
+#include <memory>
+
 using namespace ebf;
 using namespace std;
 
-static const char* longStr =
-    "******************************\n"
-    "*************** **************\n"
-    "*********  ***** *************\n"
-    "*********  ****** ************\n"
-    "****************** ***********\n"
-    "****************** ***********\n"
-    "*********  ****** ************\n"
-    "*********  ***** *************\n"
-    "*************** **************\n"
-    "******************************";
-
 int main() {
-    {
-        shared_ptr<IEBFramework> ebf(IEBFramework::Create());
+    int result = 0;
 
-        if (!ebf) {
-            cout << "Cannot create EBF!" << endl;
-        } else {
-            // Changel severity from default (Info) to Trace for this app
-            ebf->Logger().SetComponentSeverity(EXM_PROJECT_NAME,
-                                               EEBFLogSeverityTrace);
-            // Log to console, file and CSV file
+    // Create the framework first: its Logger() service owns the logging setup
+    // and is used by both the printf-style macros and the stream-style API.
+    shared_ptr<IEBFramework> ebf(IEBFramework::Create());
+
+    if (!ebf) {
+        cerr << "Cannot create EBF!" << endl;
+        result = 1;
+    } else {
+        // Select the destinations for log records. The same record is sent
+        // to every registered channel.
+        EEBFResult consoleResult =
             ebf->Logger().AddLogChannel(EEBFLogChannelConsole);
-            ebf->Logger().AddLogChannel(EEBFLogChannelFile, "log.txt");
-            ebf->Logger().AddLogChannel(EEBFLogChannelCSVFile, "log.csv", ';');
+        EEBFResult fileResult =
+            ebf->Logger().AddLogChannel(EEBFLogChannelFile, "application.log");
 
-            // Trace function name only
-            TRACE_FUNC(*ebf, EXM_PROJECT_NAME);
-            // Trace info (no arguments)
-            LOG_TRACE_NA(*ebf, EXM_PROJECT_NAME, "Simple trace");
-            // Trace info
-            LOG_TRACE(*ebf, EXM_PROJECT_NAME, "Complex debug: %s, %d, %f",
-                      "string", 1, 2.3);
-            // Trace info (stream-style)
-            ebf->Logger().Trace(EXM_PROJECT_NAME)
-                << "Stream: string, " << 1 << ", " << 2.3 << endl;
+        // A component has its own severity threshold. Messages below this
+        // level are filtered out before they reach the output channels.
+        EEBFResult severityResult =
+            ebf->Logger().SetComponentSeverity(EXM_PROJECT_NAME,
+                                               EEBFLogSeverityInfo);
 
-            // The same for Debug, Info, Warning, Panic
-            LOG_DEBUG_NA(*ebf, EXM_PROJECT_NAME, "Simple debug");
-            LOG_DEBUG(*ebf, EXM_PROJECT_NAME, "Complex debug: %s, %d, %f",
-                      "string", 1, 2.3);
-            ebf->Logger().Debug(EXM_PROJECT_NAME)
-                << "Stream: string, " << 1 << ", " << 2.3 << endl;
+        if (consoleResult != EEBFResOk || fileResult != EEBFResOk ||
+            severityResult != EEBFResOk) {
+            cerr << "Cannot configure EBF logger!" << endl;
+            result = 1;
+        } else {
+            // printf-style logging is convenient when a message contains
+            // values that need formatting.
+            LOG_INFO(*ebf, EXM_PROJECT_NAME,
+                     "Application %s started (instance %d)",
+                     EXM_PROJECT_NAME, 1);
 
-            LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Simple info");
-            LOG_INFO(*ebf, EXM_PROJECT_NAME, "Complex info: %s, %d, %f",
-                     "string", 1, 2.3);
+            // Use the _NA macro for a plain message without format arguments.
+            LOG_WARNING_NA(*ebf, EXM_PROJECT_NAME,
+                           "Configuration file was not found; defaults are used");
+
+            // Stream-style logging is an equivalent alternative to the
+            // printf-style API. Choose the style used by your project.
             ebf->Logger().Info(EXM_PROJECT_NAME)
-                << "Stream: string, " << 1 << ", " << 2.3 << endl;
+                << "Application is ready" << endl;
 
-            LOG_WARNING_NA(*ebf, EXM_PROJECT_NAME, "Simple warning");
-            LOG_WARNING(*ebf, EXM_PROJECT_NAME, "Complex warning: %s, %d, %f",
-                        "string", 1, 2.3);
-            ebf->Logger().Warning(EXM_PROJECT_NAME)
-                << "Stream: string, " << 1 << ", " << 2.3 << endl;
-
-            LOG_ERROR_NA(*ebf, EXM_PROJECT_NAME, "Simple error");
-            LOG_ERROR(*ebf, EXM_PROJECT_NAME, "Complex error: %s, %d, %f",
-                      "string", 1, 2.3);
-            ebf->Logger().Error(EXM_PROJECT_NAME)
-                << "Stream: string, " << 1 << ", " << 2.3 << endl;
-
-            LOG_PANIC_NA(*ebf, EXM_PROJECT_NAME, "Simple panic");
-            LOG_PANIC(*ebf, EXM_PROJECT_NAME, "Complex panic: %s, %d, %f",
-                      "string", 1, 2.3);
-            ebf->Logger().Panic(EXM_PROJECT_NAME)
-                << "Stream: string, " << 1 << ", " << 2.3 << endl;
-
-            // Log rough data by using pritf-style and stream interface
-            ebf->Logger().Log((string(longStr) + "\n").c_str());
-            ebf->Logger() << longStr << endl;
-
-            LOG_INFO((*ebf), EXM_PROJECT_NAME, "Close %s app...",
-                     EXM_PROJECT_NAME);
+            // Report an error with formatted context when an operation fails.
+            LOG_ERROR(*ebf, EXM_PROJECT_NAME,
+                      "Example operation failed with code %d", -1);
         }
     }
 
-    return 0;
+    return result;
 }
