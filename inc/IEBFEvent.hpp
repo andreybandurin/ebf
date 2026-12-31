@@ -27,7 +27,7 @@ namespace ebf {
 
 class IEBFEvent;
 
-class IEBFEventConsumer {
+class EBF_EXPORT IEBFEventConsumer {
 protected:
     IEBFEventConsumer(const std::string& aType) : mType(aType) {}
     virtual ~IEBFEventConsumer() = default;
@@ -47,7 +47,7 @@ protected:
     std::string mType;
 };
 
-class IEBFEvent {
+class EBF_EXPORT IEBFEvent {
 protected:
     IEBFEvent(const std::string& aType) : mType(aType) {}
     IEBFEvent(const std::string& aType, const IEBFEventConsumer* aConsumer)
