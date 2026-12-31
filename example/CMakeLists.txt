@@ -8,6 +8,7 @@ set(EXM_APP_NAMES
     event
     logger
     pause-resume
+    pause-resume-finite
     run
     run-finite
     run-one-event
