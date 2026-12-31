@@ -102,10 +102,11 @@ IEBFramework* IEBFramework::Create() {
 IEBFramework* IEBFramework::Create(uint32_t aDefaultMainloopTimeoutMs,
                                    uint32_t aDefaultWatchdogTimeoutMs,
                                    EEBFLogSeverity aDefaultSeverity) {
-    IEBFramework* ret = new CEBFramework(
-        aDefaultMainloopTimeoutMs, aDefaultWatchdogTimeoutMs, aDefaultSeverity);
+    IEBFramework* ret = nullptr;
 
     try {
+        ret = new CEBFramework(
+        aDefaultMainloopTimeoutMs, aDefaultWatchdogTimeoutMs, aDefaultSeverity);
         if (ret) {
             auto res = ret->init();
 
