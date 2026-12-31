@@ -151,7 +151,7 @@ message(STATUS "EBF libraries: ${EBF_LIBRARIES}")
 
 include(GenerateExportHeader)
 add_library(${PROJECT_NAME} SHARED ${EBF_INCLUDE_FILES} ${EBF_SOURCE_FILES})
-generate_export_header(${PROJECT_NAME})
+generate_export_header(${PROJECT_NAME} EXPORT_MACRO_NAME EBF_EXPORT)
 target_include_directories(
   ${PROJECT_NAME}
   PUBLIC
