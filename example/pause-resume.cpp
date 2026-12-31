@@ -60,7 +60,7 @@ public:
         }
         mState.Cnd.notify_all();
 
-        if (pauseRequested) {
+        if (pauseRequested && pauseResult == EEBFResOk) {
             // Hold this callback until the application thread has queued work
             // and called Resume(). This barrier is for demonstration only.
             unique_lock<mutex> lock(mState.Mtx);
