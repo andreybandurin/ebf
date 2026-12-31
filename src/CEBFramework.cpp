@@ -74,18 +74,6 @@ private:
 
 const char* EBF_COMPONENT_NAME = "EBF";
 
-const char* StrEEBFResult[] = {"EEBFResOk",           "EEBFResNotSupported",
-                               "EEBFResIOError",      "EEBFResNetError",
-                               "EEBFResBusy",         "EEBFResTimeout",
-                               "EEBFResInvalidState", "EEBFResInvalidArgument",
-                               "EEBFResNoMemory",     "EEBFResAccess",
-                               "EEBFResNoEntity",     "EEBFResAlreadyExists",
-                               "EEBFResPending",      "EEBFResFatal",
-                               "EEBFResLowPriority",  "EEBFResUnknown",
-                               "EEBFResMax"};
-const char* StrEEBFTaskPriority[] = {
-    "EEBFTaskPriImmediately", "EEBFTaskPriHigh",       "EEBFTaskPriNormal",
-    "EEBFTaskPriLow",         "EEBFTaskPriIfPossible", "EEBFTaskPriMax"};
 const char* CEBFramework::StrEFWState[] = {"EFWStateNotInitialized",
                                            "EFWStateIniting",
                                            "EFWStateIdle",
