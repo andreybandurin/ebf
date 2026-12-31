@@ -16,6 +16,8 @@
  * along with this program.  If not, see <https://gnu.org>.
  *****************************************************************************/
 
+#include <cstdio>
+
 #include <time.h>
 #include <algorithm>
 #include <chrono>
@@ -35,9 +37,10 @@ using namespace std;
 using namespace chrono;
 
 IEBFTimerMgr* IEBFTimerMgr::Create(IEBFrameworkInternal& aEBF) {
-    IEBFTimerMgr* ret = new CEBFTimerMgr(aEBF);
+    IEBFTimerMgr* ret = nullptr;
 
     try {
+        ret = new CEBFTimerMgr(aEBF);
         if (ret) {
             auto res = ret->init();
 
@@ -370,15 +373,20 @@ void CEBFTimerMgr::checkAndSendEvent() {
                         system_clock::now() +
                         duration_cast<system_clock::duration>(end - now);
                     auto tt = system_clock::to_time_t(systemEnd);
-                    auto* tm = localtime(&tt);
+                    tm localTm = {};
+#if defined(_WIN32) || defined(_WIN64)
+                    localtime_s(&localTm, &tt);
+#else
+                    localtime_r(&tt, &localTm);
+#endif
                     auto ms = duration_cast<milliseconds>(
                                   systemEnd.time_since_epoch()) %
                               1000;
                     char buf[TIMESTAMP_LEN + 1] = {0};
 
-                    strftime(buf, TIMESTAMP_LEN, "%d:%m:%Y %H:%M:%S", tm);
-                    sprintf(buf + DATA_LEN + 1 + TIME_LEN, ":%03d",
-                            static_cast<uint8_t>(ms.count()));
+                    strftime(buf, TIMESTAMP_LEN, "%d:%m:%Y %H:%M:%S", &localTm);
+                    snprintf(buf + DATA_LEN + 1 + TIME_LEN, MS_LEN + 1,
+                             ":%03d", static_cast<unsigned int>(ms.count()));
                     EBF_LOG_INFO("Timer %s expired, end time: %s, notify EBF",
                                  timer.Name().c_str(), buf);
                     timer.Complete();
@@ -396,8 +404,10 @@ void CEBFTimerMgr::checkAndSendEvent() {
                                 return item1.EndTime() <= item2.EndTime();
                             });
                     }
-                    timer2notifyExpired.emplace_back(timer.Name(),
-                                                     timer.EndTime());
+                    /* Report the deadline that actually expired.
+                     * Complete() may already have advanced EndTime() for a
+                     * repeating timer, so use the saved deadline instead. */
+                    timer2notifyExpired.emplace_back(timer.Name(), end);
                 } else {
                     EBF_LOG_TRACE(
                         "Timer %s not expired yet: %d ms to complete",

@@ -142,7 +142,7 @@ protected:
 
 protected:
     std::atomic<EFWState> mState;
-    static const char* StrEFWState[];
+    static const char* strState(EFWState aState);
 
     std::shared_ptr<IEBFLogger> mLogger;
 

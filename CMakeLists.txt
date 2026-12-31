@@ -1,9 +1,15 @@
 cmake_minimum_required(VERSION 3.24)
 project(ebf LANGUAGES C CXX)
 
-set(CMAKE_CXX_STANDARD 17)
+include(GNUInstallDirs)
+include(CMakePackageConfigHelpers)
+
+set(CMAKE_CXX_STANDARD 11)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS ON)
+set(CMAKE_CXX_VISIBILITY_PRESET hidden)
+set(CMAKE_VISIBILITY_INLINES_HIDDEN YES)
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE "Debug" CACHE STRING "Build type" FORCE)
 endif()
@@ -116,7 +122,8 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 
-set(EBF_PUBLIC_INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/inc)
+set(EBF_PUBLIC_INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/inc
+    "${CMAKE_CURRENT_BINARY_DIR}")
 set(EBF_PRIVATE_INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/src)
 set(EBF_INCLUDES ${EBF_PUBLIC_INCLUDES} ${EBF_PRIVATE_INCLUDES})
 set(EBF_PUBLIC_LIBRARIES Threads::Threads ebf_coverage_link)
@@ -142,12 +149,17 @@ set(EBF_SOURCE_FILES
 message(STATUS "EBF includes: ${EBF_INCLUDES}")
 message(STATUS "EBF libraries: ${EBF_LIBRARIES}")
 
+include(GenerateExportHeader)
 add_library(${PROJECT_NAME} SHARED ${EBF_INCLUDE_FILES} ${EBF_SOURCE_FILES})
+generate_export_header(${PROJECT_NAME} EXPORT_MACRO_NAME EBF_EXPORT
+                           STATIC_DEFINE EBF_STATIC_DEFINE)
 target_include_directories(
   ${PROJECT_NAME}
-  PUBLIC ${EBF_PUBLIC_INCLUDES}
+  PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/inc>
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
   PRIVATE ${EBF_PRIVATE_INCLUDES})
-target_compile_features(${PROJECT_NAME} PRIVATE cxx_std_11)
 if(EBF_LOG_LEVEL_ENUM)
   target_compile_definitions(
     ${PROJECT_NAME}
@@ -171,6 +183,49 @@ target_link_libraries(
   ${PROJECT_NAME}
   PUBLIC ${EBF_PUBLIC_LIBRARIES}
   PRIVATE ${EBF_PRIVATE_LIBRARIES})
+
+
+# Install the shared library, public headers and generated export header.
+# Export the public interface targets so downstream projects can link to EBF.
+install(
+  TARGETS ${PROJECT_NAME} ebf_coverage_link
+  EXPORT ebfTargets
+  RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+  LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+  ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+  INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+)
+
+install(
+  DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/inc/"
+  DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}"
+  FILES_MATCHING
+    PATTERN "*.h"
+    PATTERN "*.hpp"
+)
+
+install(
+  FILES "${CMAKE_CURRENT_BINARY_DIR}/ebf_export.h"
+  DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}"
+)
+
+install(
+  EXPORT ebfTargets
+  FILE ebfTargets.cmake
+  NAMESPACE ebf::
+  DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/ebf"
+)
+
+configure_package_config_file(
+  "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ebfConfig.cmake.in"
+  "${CMAKE_CURRENT_BINARY_DIR}/ebfConfig.cmake"
+  INSTALL_DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/ebf"
+)
+
+install(
+  FILES "${CMAKE_CURRENT_BINARY_DIR}/ebfConfig.cmake"
+  DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/ebf"
+)
 
 if(EBF_BUILD_EXAMPLES)
   add_subdirectory(example)
@@ -197,8 +252,42 @@ if(EBF_BUILD_TESTS)
       logger-ut framework-ut eventprocessor-ut timer-ut asynctask-ut watchdog-ut
   )
 
+  # Unit tests intentionally link a static copy of the implementation.
+  # Several tests exercise private implementation classes from src/. Linking
+  # those tests against the shared library would require exporting internal
+  # symbols and would accidentally turn implementation details into ABI.
+  add_library(ebf_test_support STATIC ${EBF_SOURCE_FILES})
+  # The test support library is a static copy, so public declarations must
+  # not be marked dllimport when compiling it or its dependent test targets.
+  target_compile_definitions(ebf_test_support PUBLIC EBF_STATIC_DEFINE)
+  target_include_directories(
+    ebf_test_support
+    PUBLIC ${EBF_PUBLIC_INCLUDES}
+    PRIVATE ${EBF_PRIVATE_INCLUDES})
+  target_link_libraries(
+    ebf_test_support
+    PUBLIC Threads::Threads ebf_coverage_link
+    PRIVATE ${EBF_PRIVATE_LIBRARIES})
+  if(EBF_LOG_LEVEL_ENUM)
+    target_compile_definitions(
+      ebf_test_support PRIVATE EBF_LOG_LEVEL_ENUM=${EBF_LOG_LEVEL_ENUM})
+  endif()
+  if(EBF_CALL_WATCHDOG_DIRECTLY)
+    target_compile_definitions(
+      ebf_test_support PUBLIC EBF_CALL_WATCHDOG_DIRECTLY)
+  endif()
+  if(EBF_ADD_LOG_CONSOLE_CHANNEL)
+    target_compile_definitions(
+      ebf_test_support PRIVATE EBF_ADD_LOG_CONSOLE_CHANNEL)
+  endif()
+  if(MSVC)
+    target_compile_options(ebf_test_support PRIVATE /W4)
+  else()
+    target_compile_options(ebf_test_support PRIVATE -Wall -Wextra -Wpedantic)
+  endif()
+
   set(TEST_INCLUDES ${CMAKE_CURRENT_SOURCE_DIR} ${EBF_PRIVATE_INCLUDES})
-  set(TEST_LIBRARIES ${PROJECT_NAME} GTest::gmock_main)
+  set(TEST_LIBRARIES ebf_test_support GTest::gmock_main)
   if(WIN32)
     list(APPEND TEST_LIBRARIES winmm)
   endif()

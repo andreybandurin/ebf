@@ -1,8 +1,12 @@
 name: CI
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
-    branches: [ main, master, dev ]
+    branches: [ '**' ]
   pull_request:
     branches: [ main, master, dev ]
 
@@ -24,9 +28,21 @@ jobs:
             run_tests: true
             run_coverage: false
 
-          - name: Release
+          - name: Debug & Tests (watchdog queued)
+            build_type: Debug
+            cmake_args: >-
+              -DEBF_BUILD_TESTS=ON
+              -DEBF_BUILD_EXAMPLES=ON
+              -DEBF_CALL_WATCHDOG_DIRECTLY=OFF
+              -DEBF_ENABLE_COVERAGE=OFF
+              -DEBF_ENABLE_ODR_CHECK=OFF
+            run_tests: true
+            run_coverage: false
+
+          - name: Release (C++11)
             build_type: Release
             cmake_args: >-
+              -DCMAKE_CXX_STANDARD=11
               -DEBF_BUILD_TESTS=OFF
               -DEBF_BUILD_EXAMPLES=ON
               -DEBF_ENABLE_COVERAGE=OFF
@@ -140,3 +156,144 @@ jobs:
       - name: Run unit tests
         if: matrix.run_tests
         run: ctest --test-dir build --output-on-failure
+
+      - name: Check MinGW shared-library exports
+        run: |
+          cat > build/export-smoke.cpp <<'EOF'
+          #include "IEBFramework.hpp"
+          int main()
+          {
+              ebf::IEBFramework* framework = ebf::IEBFramework::Create();
+              if (!framework) return 1;
+              delete framework;
+              return 0;
+          }
+          EOF
+          g++ -std=c++11 -Iinc -Ibuild build/export-smoke.cpp -Lbuild -lebf -o build/export-smoke.exe
+          PATH="$PWD/build:$PATH" build/export-smoke.exe
+
+
+  linux-install:
+    name: Linux install & downstream consumer
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build g++
+
+      - name: Configure EBF
+        run: >
+          cmake -S . -B build-install -G Ninja
+          -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_INSTALL_PREFIX=${{ github.workspace }}/install
+          -DEBF_BUILD_TESTS=OFF
+          -DEBF_BUILD_EXAMPLES=OFF
+
+      - name: Build EBF
+        run: cmake --build build-install --parallel
+
+      - name: Check shared-library exports
+        run: |
+          nm -D --defined-only build-install/libebf.so | c++filt > build-install/exports.txt
+          grep -F "ebf::IEBFramework::Create()" build-install/exports.txt
+          grep -F "ebf::IEBFAsyncTask::GetResult(ebf::EEBFResult) const" build-install/exports.txt
+          grep -F "ebf::StrEEBFResult" build-install/exports.txt
+          grep -F "ebf::StrEEBFTaskPriority" build-install/exports.txt
+          grep -F "ebf::EBF_COMPONENT_NAME" build-install/exports.txt
+
+      - name: Install EBF
+        run: cmake --install build-install
+
+      - name: Configure downstream consumer
+        run: |
+          mkdir -p install-smoke
+          cat > install-smoke/CMakeLists.txt <<'EOF'
+          cmake_minimum_required(VERSION 3.24)
+          project(ebf_install_smoke LANGUAGES CXX)
+          find_package(ebf CONFIG REQUIRED)
+          add_executable(ebf_install_smoke main.cpp)
+          target_link_libraries(ebf_install_smoke PRIVATE ebf::ebf)
+          EOF
+          cat > install-smoke/main.cpp <<'EOF'
+          #include <EBFGeneral.hpp>
+          #include <IEBFramework.hpp>
+          int main()
+          {
+              ebf::IEBFramework* framework = ebf::IEBFramework::Create();
+              if (!framework) return 1;
+              delete framework;
+              return ebf::StrEEBFResult(ebf::EEBFResOk) == nullptr ||
+                     ebf::StrEEBFTaskPriority(ebf::EEBFTaskPriNormal) == nullptr ||
+                     ebf::EBF_COMPONENT_NAME == nullptr;
+          }
+          EOF
+          cmake -S install-smoke -B install-smoke/build -G Ninja -DCMAKE_PREFIX_PATH="${{ github.workspace }}/install"
+
+      - name: Build downstream consumer
+        run: cmake --build install-smoke/build --parallel
+
+      - name: Run downstream consumer
+        run: |
+          LD_LIBRARY_PATH="${{ github.workspace }}/install/lib:${{ github.workspace }}/install/lib64" install-smoke/build/ebf_install_smoke
+
+  windows-msvc:
+    name: Windows MSVC (C++11 compile check)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure CMake (MSVC, C++11)
+        run: >-
+          cmake -S . -B build-msvc -A x64
+          -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_CXX_STANDARD=11
+          -DEBF_BUILD_TESTS=OFF
+          -DEBF_BUILD_EXAMPLES=ON
+          -DEBF_ENABLE_COVERAGE=OFF
+          -DEBF_ENABLE_ODR_CHECK=OFF
+
+      - name: Build library and examples
+        run: cmake --build build-msvc --config Release --parallel
+
+      - name: Install EBF
+        run: cmake --install build-msvc --config Release --prefix "$env:GITHUB_WORKSPACE//install"
+
+      - name: Configure downstream consumer
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force install-smoke | Out-Null
+          @'
+          cmake_minimum_required(VERSION 3.24)
+          project(ebf_install_smoke LANGUAGES CXX)
+          find_package(ebf CONFIG REQUIRED)
+          add_executable(ebf_install_smoke main.cpp)
+          target_link_libraries(ebf_install_smoke PRIVATE ebf::ebf)
+          '@ | Set-Content install-smoke/CMakeLists.txt
+          @'
+          #include <EBFGeneral.hpp>
+          #include <IEBFramework.hpp>
+          int main()
+          {
+              ebf::IEBFramework* framework = ebf::IEBFramework::Create();
+              if (!framework) return 1;
+              delete framework;
+              return ebf::StrEEBFResult(ebf::EEBFResOk) == nullptr ||
+                     ebf::StrEEBFTaskPriority(ebf::EEBFTaskPriNormal) == nullptr ||
+                     ebf::EBF_COMPONENT_NAME == nullptr;
+          }
+          '@ | Set-Content install-smoke/main.cpp
+          cmake -S install-smoke -B install-smoke/build -A x64 -DCMAKE_PREFIX_PATH="$env:GITHUB_WORKSPACE//install"
+
+      - name: Build downstream consumer
+        run: cmake --build install-smoke/build --config Release --parallel
+
+      - name: Run downstream consumer
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:GITHUB_WORKSPACE//install//bin;$env:PATH"
+          & "$env:GITHUB_WORKSPACE//install-smoke//build//Release//ebf_install_smoke.exe"

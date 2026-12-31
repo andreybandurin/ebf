@@ -11,7 +11,7 @@ namespace ebf {
 class IEBFramework;
 class IEBFAsyncTaskEvent;
 
-class IEBFTask {
+class EBF_EXPORT IEBFTask {
 public:
     IEBFTask(const std::string& aName) : mName(aName) {}
     virtual ~IEBFTask() = default;
@@ -30,7 +30,7 @@ protected:
     const std::string mName;
 };
 
-class IEBFAsyncTask : public IEBFTask {
+class EBF_EXPORT IEBFAsyncTask : public IEBFTask {
 public:
     IEBFAsyncTask(const std::string& aName, EEBFTaskPriority aPriority,
                   uint32_t aWatchdogTimeoutMs)

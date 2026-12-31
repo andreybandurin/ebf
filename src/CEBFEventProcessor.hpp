@@ -76,7 +76,7 @@ protected:
 
 protected:
     std::atomic<EEPState> mState;
-    static const char* StrEEPState[];
+    static const char* strState(EEPState aState);
 
     std::list<CEBFEventRemovableConsumer> mConsumerList;
     std::list<CEBFEventRemovableConsumer>::const_iterator mConsumerIt;

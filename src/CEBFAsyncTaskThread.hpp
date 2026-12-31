@@ -84,8 +84,8 @@ protected:
     /* Exit the thread */
     void exit();
 
-public:
-    static const char* StrEATState[];
+protected:
+    static const char* strState(EATState aState);
 
 protected:
     IEBFrameworkInternal& mEBF;

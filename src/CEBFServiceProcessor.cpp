@@ -24,11 +24,19 @@
 
 namespace ebf {
 
-const char* CEBFServiceProcessor::StrEEBFServiceEvent[] = {
-    "EEBFServiceEventCmdNope",   "EEBFServiceEventCmdPause",
-    "EEBFServiceEventCmdResume", "EEBFServiceEventCmdExit",
-    "EEBFServiceEventThreadRun", "EEBFServiceEventThreadFree",
-    "EEBFServiceEventMax"};
+const char* CEBFServiceProcessor::strServiceEvent(EEBFServiceEvent aEvent) {
+    static const char* const names[] = {
+        "EEBFServiceEventCmdNope", "EEBFServiceEventCmdPause",
+        "EEBFServiceEventCmdResume", "EEBFServiceEventCmdExit",
+        "EEBFServiceEventThreadRun", "EEBFServiceEventThreadFree",
+        "EEBFServiceEventMax"};
+    static_assert(sizeof(names) / sizeof(names[0]) == EEBFServiceEventMax + 1,
+                  "EEBFServiceEvent name table size mismatch");
+    const int index = static_cast<int>(aEvent);
+    return (index >= 0 && index <= EEBFServiceEventMax)
+               ? names[index]
+               : names[EEBFServiceEventMax];
+}
 
 class CServiceEventConsumerAdapter : public IEBFServiceEventConsumer {
 public:
@@ -44,9 +52,10 @@ private:
 };
 
 IEBFServiceProcessor* IEBFServiceProcessor::Create(IEBFrameworkInternal& aEBF) {
-    IEBFServiceProcessor* ret = new CEBFServiceProcessor(aEBF);
+    IEBFServiceProcessor* ret = nullptr;
 
     try {
+        ret = new CEBFServiceProcessor(aEBF);
         if (ret) {
             auto res = ret->init();
 
@@ -70,10 +79,6 @@ CEBFServiceProcessor::CEBFServiceProcessor(IEBFrameworkInternal& aParent)
     : IEBFServiceProcessor(aParent)
     , mShutdown(aParent)
     , mServiceEventConsumer(new CServiceEventConsumerAdapter(*this)) {
-    static_assert(
-        sizeof(StrEEBFServiceEvent) / sizeof(StrEEBFServiceEvent[0]) ==
-            EEBFServiceEventMax + 1,
-        "StrEEBFServiceEvent & EEBFServiceEvent size mismatch");
     EBF_TRACE_FUNC();
 }
 
@@ -132,18 +137,18 @@ void CEBFServiceProcessor::HandleEvent(const CEBFServiceEvent& aEvent) {
         case EEBFServiceEventThreadRun:
         case EEBFServiceEventThreadFree:
             EBF_LOG_INFO("Command received: %s",
-                         StrEEBFServiceEvent[(int)aEvent.Data()]);
+                         strServiceEvent(aEvent.Data()));
             break;
 
         case EEBFServiceEventCmdExit:
             EBF_LOG_INFO("Command received: %s",
-                         StrEEBFServiceEvent[(int)aEvent.Data()]);
+                         strServiceEvent(aEvent.Data()));
             mEBF.Abort();
             break;
 
         case EEBFServiceEventMax:
             EBF_LOG_WARNING("Command received: %s",
-                            StrEEBFServiceEvent[(int)aEvent.Data()]);
+                            strServiceEvent(aEvent.Data()));
             break;
 
         default:

@@ -1,0 +1,129 @@
+EBF — REVIEW FIXES SUMMARY
+Date: 2026-12-31
+Branch: 20261231_update_on_review
+Parent branch: dev
+Base: dev (6d012bd2b7e23864b30f24df10ed8cefaa43e7db)
+
+1. TIMER EXPIRATION
+- CEBFramework::NotifyTimerExpired now sends exactly one public
+  CEBFTimerExpiredEvent in both watchdog configurations.
+- Direct watchdog notification remains enabled when
+  EBF_CALL_WATCHDOG_DIRECTLY is ON; it no longer replaces or duplicates the
+  public event.
+- CEBFTimerMgr now stores the actual expired deadline before CEBFTimer::Complete
+  advances the deadline of a repeating timer.
+- timer-ut verifies one expiration event and checks the initial, repeated and
+  expired deadlines for a repeating timer.
+- CI includes a Linux Debug/Tests configuration with
+  EBF_CALL_WATCHDOG_DIRECTLY=OFF. The default Debug/Tests configuration checks
+  the ON path.
+
+2. C++11
+- CMAKE_CXX_STANDARD is now 11 at project level; CMAKE_CXX_EXTENSIONS is OFF
+  so GCC/Clang use strict -std=c++11 rather than gnu++11.
+- Unit-test targets retain C++17 explicitly for GoogleTest.
+- The Release Linux CI configuration explicitly passes
+  -DCMAKE_CXX_STANDARD=11.
+
+3. MSVC
+- Removed the unconditional POSIX unistd.h include from EBFGeneral.hpp.
+- Corrected Windows preprocessor checks in CEBFLogChannel.hpp/.cpp to use
+  _WIN32/_WIN64, which are defined by MSVC.
+- Added a Windows MSVC x64 CI job that configures and builds the library and
+  examples in Release mode with C++11. This is a compile check; it does not run
+  the unit tests under MSVC.
+
+4. FACTORY ALLOCATION
+- Moved object allocation inside try/catch in the factories for:
+  IEBFramework, IEBFLogger, IEBFEventProcessor, IEBFTimerMgr,
+  IEBFWatchdog, IEBFAsyncTaskProcessor and IEBFServiceProcessor.
+- Allocation failures are now covered by the existing nullptr factory
+  contract rather than escaping as std::bad_alloc.
+
+5. LOGGER CHANNEL ERRORS
+- CEBFLogChannelFile::Out checks the stream after write and flush and returns
+  EEBFResIOError when the channel is not open or the operation fails.
+- CEBFChannelBuffer propagates channel errors through formatted logging and
+  stream-buffer synchronization.
+- Added logger unit tests for formatted and stream API write failures.
+
+6. GITHUB ACTIONS REVIEW
+- The previous workflow only triggered pushes on main/master/dev. Push
+  triggering now includes all branches, so feature branches receive CI runs.
+- Existing Linux Debug/Release, ODR and coverage jobs and Windows MinGW jobs
+  remain.
+- Added a Linux queued-watchdog configuration and a Windows MSVC C++11 compile
+  check.
+- Pull-request triggers remain scoped to main/master/dev.
+- Added branch-scoped concurrency with cancel-in-progress so a newer push
+  supersedes stale CI runs for the same branch.
+
+7. MSVC COMPATIBILITY FOLLOW-UP
+- CEBFAsyncTaskThread includes cxxabi.h and catches abi::__forced_unwind
+  only for GNU/POSIX builds. MSVC now uses the standard catch-all path while
+  POSIX deferred-cancellation unwind continues to propagate.
+- CEBFLogChannelUART constructor uses complete platform-specific initializer
+  lists. This avoids the preprocessor leaving a dangling comma before the
+  first member initializer on MSVC.
+- CEBFWatchdog includes windows.h instead of including
+  Processthreadsapi.h directly, ensuring Windows SDK target architecture
+  definitions are established before dependent declarations.
+- CEBFLogChannelCSVFile uses size_t for string lengths and offsets, avoiding
+  narrowing conversions reported by /W4.
+- CEBFramework::getRemainingTime compares elapsed time before subtracting,
+  avoiding signed/unsigned arithmetic and the C4244 warning.
+- Logger and timer timestamp formatting use bounded snprintf calls.
+  CEBFTimerMgr uses localtime_s on Windows and localtime_r on POSIX.
+- These changes address the MSVC errors and warnings listed in the reported
+  build log.
+
+8. EXPORTED DLL TABLES AND CMAKE INSTALL
+- Replaced public lookup arrays in EBFGeneral.hpp with exported functions
+  StrEEBFResult() and StrEEBFTaskPriority().
+- EBFGeneral.hpp includes the generated ebf_export.h; lookup implementations
+  and their function-local name tables are kept in CEBFramework.cpp.
+- CMake target include directories now use BUILD_INTERFACE for the source and
+  generated-header directories and INSTALL_INTERFACE for the installed include
+  directory.
+- Added install rules for the shared library, all public .h/.hpp headers under
+  inc (including nested public headers), and the generated ebf_export.h.
+- Added an exported CMake targets file and ebfConfig.cmake package entry point.
+  The public ebf_coverage_link interface target is included in the export set
+  because it is part of ebf's PUBLIC link interface.
+- The package config resolves Threads before loading the exported targets.
+- Removed the handwritten EBF_API macro from IEBFramework.hpp and applied
+  generated EBF_EXPORT to the public framework interface.
+- Applied EBF_EXPORT to public non-template interfaces for tasks, events,
+  timer events and logging. Exported EBF_COMPONENT_NAME.
+- Kept hidden-by-default symbol visibility and explicit API annotations.
+- Unit tests link against a dedicated ebf_test_support static library built
+  from the implementation sources, avoiding expansion of the shared-library
+  ABI for private implementation classes.
+- Added Linux nm/c++filt checks, MinGW import-library consumer checks, and
+  Linux/MSVC installed-package smoke consumers.
+
+9. ENUM STRING LOOKUP FUNCTIONS
+- Replaced exported StrEEBFResult and StrEEBFTaskPriority arrays with
+  exported functions. The backing name tables are function-local and remain
+  private to CEBFramework.cpp.
+- Replaced the state/service-event arrays in CEBFramework,
+  CEBFEventProcessor, CEBFServiceProcessor and CEBFAsyncTaskThread with
+  class-local static lookup functions. Their backing arrays are no longer
+  declared in headers.
+- Updated EBF logging call sites and the async-task/shutdown examples to call
+  StrEEBFResult(value) instead of indexing a public array.
+- Updated Linux and Windows downstream-consumer smoke tests to call both
+  exported lookup functions and added export checks for both symbols.
+- Invalid enum values are mapped to the corresponding Max sentinel string.
+- Added unit coverage for valid, Max-sentinel and invalid enum values.
+
+VALIDATION STATUS
+- GitHub Actions workflow run #89 for commit
+  4f9150a13414e488916f812b031702abd33dfa71 completed successfully.
+- All 9 jobs passed: Windows MSVC C++11 compile check; Linux Debug/Tests;
+  Linux Debug/Tests with watchdog queued configuration; Linux ODR/ABI check;
+  Linux Coverage; Windows MinGW Release; Linux Release with C++11; Linux
+  install/downstream consumer; Windows MinGW Debug/Tests.
+- No local build/configure/install test was run in this environment.
+- MSVC CI validates compilation of the library and examples; GoogleTest unit
+  tests are not currently executed under MSVC.

@@ -191,7 +191,7 @@ public:
     // thread. Keep them short: do not perform long-running task work here.
     void HandleEvent(const CEBFAsyncTaskCompletedEvent& aEvent) override {
         LOG_INFO(mEBF, EXM_PROJECT_NAME, "Basic completion: result=%s",
-                 StrEEBFResult[static_cast<int>(aEvent.Result())]);
+                 StrEEBFResult(aEvent.Result()));
         OnTaskCompleted();
     }
 };
@@ -221,7 +221,7 @@ public:
         } else {
             LOG_INFO(mEBF, EXM_PROJECT_NAME,
                      "Data completion: result=%s, message='%s', value=%u",
-                     StrEEBFResult[static_cast<int>(data->Result())],
+                     StrEEBFResult(data->Result()),
                      data->Message().c_str(), data->Value());
         }
         OnTaskCompleted();
@@ -269,9 +269,9 @@ int main() {
         dataResult == EEBFResOk || dataResult == EEBFResPending;
 
     LOG_INFO(*ebf, EXM_PROJECT_NAME, "Basic task submission: %s",
-             StrEEBFResult[static_cast<int>(basicResult)]);
+             StrEEBFResult(basicResult));
     LOG_INFO(*ebf, EXM_PROJECT_NAME, "Data task submission: %s",
-             StrEEBFResult[static_cast<int>(dataResult)]);
+             StrEEBFResult(dataResult));
 
     // The consumers call Exit() after both tasks complete. Wait until the
     // framework's event loop has processed the exit request before returning.

@@ -20,9 +20,10 @@
 #define EBFWGENERAL_HPP_
 
 #include <stdint.h>
-#include <unistd.h>
 #include <cassert>
 #include <memory>
+
+#include "ebf_export.h"
 
 namespace ebf {
 
@@ -119,9 +120,10 @@ enum EEBFTaskPriority {
     EEBFTaskPriMax
 };
 
-extern char const* StrEEBFResult[];
-extern char const* StrEEBFTaskPriority[];
-extern char const* EBF_COMPONENT_NAME;
+/* Return stable names for public enumeration values without exporting data arrays. */
+EBF_EXPORT const char* StrEEBFResult(EEBFResult aResult);
+EBF_EXPORT const char* StrEEBFTaskPriority(EEBFTaskPriority aPriority);
+extern EBF_EXPORT char const* EBF_COMPONENT_NAME;
 
 }  // namespace ebf
 
