@@ -850,7 +850,8 @@ string CEBFLogHelper::Prefix(char const* aComponent,
     offset += DATA_LEN + 1 + TIME_LEN;
 
     // Add milliseconds
-    snprintf(&ret[offset], MS_LEN + 1, ":%03d",
+    /* Include space for the colon, all digits, and the terminating null. */
+    snprintf(&ret[offset], MS_LEN + 2, ":%03d",
              static_cast<unsigned int>(ms.count()));
     offset += MS_LEN + 1;
     ret[offset++] = 0x20;
