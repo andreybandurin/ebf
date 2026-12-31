@@ -157,6 +157,21 @@ jobs:
         if: matrix.run_tests
         run: ctest --test-dir build --output-on-failure
 
+      - name: Check MinGW shared-library exports
+        run: |
+          cat > build/export-smoke.cpp <<'EOF'
+          #include "IEBFramework.hpp"
+          int main()
+          {
+              ebf::IEBFramework* framework = ebf::IEBFramework::Create();
+              if (!framework) return 1;
+              delete framework;
+              return 0;
+          }
+          EOF
+          g++ -std=c++11 -Iinc -Ibuild build/export-smoke.cpp -Lbuild -lebf -o build/export-smoke.exe
+          PATH="$PWD/build:$PATH" build/export-smoke.exe
+
 
   linux-install:
     name: Linux install & downstream consumer
@@ -181,6 +196,14 @@ jobs:
       - name: Build EBF
         run: cmake --build build-install --parallel
 
+      - name: Check shared-library exports
+        run: |
+          nm -D --defined-only build-install/libebf.so | c++filt > build-install/exports.txt
+          grep -F "ebf::IEBFramework::Create()" build-install/exports.txt
+          grep -F "ebf::IEBFAsyncTask::GetResult(ebf::EEBFResult) const" build-install/exports.txt
+          grep -F "ebf::StrEEBFResult" build-install/exports.txt
+          grep -F "ebf::EBF_COMPONENT_NAME" build-install/exports.txt
+
       - name: Install EBF
         run: cmake --install build-install
 
@@ -196,9 +219,14 @@ jobs:
           EOF
           cat > install-smoke/main.cpp <<'EOF'
           #include <EBFGeneral.hpp>
+          #include <IEBFramework.hpp>
           int main()
           {
-              return ebf::StrEEBFResult[ebf::EEBFResOk] == nullptr;
+              ebf::IEBFramework* framework = ebf::IEBFramework::Create();
+              if (!framework) return 1;
+              delete framework;
+              return ebf::StrEEBFResult[ebf::EEBFResOk] == nullptr ||
+                     ebf::EBF_COMPONENT_NAME == nullptr;
           }
           EOF
           cmake -S install-smoke -B install-smoke/build -G Ninja -DCMAKE_PREFIX_PATH="${{ github.workspace }}/install"
@@ -246,9 +274,14 @@ jobs:
           '@ | Set-Content install-smoke/CMakeLists.txt
           @'
           #include <EBFGeneral.hpp>
+          #include <IEBFramework.hpp>
           int main()
           {
-              return ebf::StrEEBFResult[ebf::EEBFResOk] == nullptr;
+              ebf::IEBFramework* framework = ebf::IEBFramework::Create();
+              if (!framework) return 1;
+              delete framework;
+              return ebf::StrEEBFResult[ebf::EEBFResOk] == nullptr ||
+                     ebf::EBF_COMPONENT_NAME == nullptr;
           }
           '@ | Set-Content install-smoke/main.cpp
           cmake -S install-smoke -B install-smoke/build -A x64 -DCMAKE_PREFIX_PATH="$env:GITHUB_WORKSPACE//install"
