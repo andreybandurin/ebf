@@ -24,7 +24,7 @@
 #include <signal.h>
 #include <unistd.h>
 #elif defined(_WIN32) || defined(_WIN64)
-#include <Processthreadsapi.h>
+#include <windows.h>
 #endif
 
 #include "CEBFLogger.hpp"
@@ -362,7 +362,7 @@ EEBFResult CEBFWatchdog::CoolDown(NativeThreadHandle aThread) {
                           it->Name().c_str(), threadStr.c_str());
         } else {
             EBF_LOG_TRACE("Watcher %s (thread %s) found, deactivate",
-                          it->Name(), threadStr.c_str());
+                          it->Name().c_str(), threadStr.c_str());
             it->CoolDown();
             deactivated = true;
         }

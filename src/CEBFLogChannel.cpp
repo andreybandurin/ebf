@@ -86,9 +86,9 @@ EEBFResult CEBFLogChannelFile::Out(char const* aStr) {
 
 EEBFResult CEBFLogChannelCSVFile::Out(char const* aStr) {
     string str(aStr);
-    const uint32_t len = str.length();
-    uint32_t offset = 0;
-    list<uint32_t> fields{DATA_LEN, TIME_LEN + 1 + MS_LEN, SEVERITY_LEN,
+    const size_t len = str.length();
+    size_t offset = 0;
+    list<size_t> fields{DATA_LEN, TIME_LEN + 1 + MS_LEN, SEVERITY_LEN,
                           COMPONENT_LEN};
 
     for (const auto& l : fields) {
