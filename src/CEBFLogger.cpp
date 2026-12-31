@@ -536,14 +536,15 @@ EEBFResult CEBFChannelBuffer::Log(const char* aComponent,
     return ret;
 }
 
-void CEBFChannelBuffer::LogStream(const char* aComponent,
-                                  EEBFLogSeverity aSeverity,
-                                  const std::string& aMessage) {
+EEBFResult CEBFChannelBuffer::LogStream(const char* aComponent,
+                                        EEBFLogSeverity aSeverity,
+                                        const std::string& aMessage) {
+    EEBFResult ret = EEBFResOk;
     EEBFLogSeverity allowedSeverity(mDefaultSeverity);
 
     if (!aComponent) {
-        return;
-    }
+        ret = EEBFResInvalidArgument;
+    } else {
 
     std::string message(aMessage);
     while (!message.empty() && '\n' == message.back()) {
@@ -567,9 +568,11 @@ void CEBFChannelBuffer::LogStream(const char* aComponent,
         }
 
         if (aSeverity >= allowedSeverity) {
-            out(prefix + message);
+            ret = out(prefix + message);
         }
     }
+
+    return ret;
 }
 
 int CEBFChannelBuffer::sync() {
@@ -611,13 +614,13 @@ CEBFThreadStreamBuffer::CEBFThreadStreamBuffer(CEBFLogger& aLogger)
     : mLogger(aLogger) {}
 
 CEBFThreadStreamBuffer::~CEBFThreadStreamBuffer() {
-    Flush();
+    (void)Flush();
 }
 
 void CEBFThreadStreamBuffer::Begin(const char* aComponent,
                                    EEBFLogSeverity aSeverity) {
     /* Finish an unterminated previous message before starting a new one. */
-    Flush();
+    (void)Flush();
     mComponent = aComponent ? aComponent : "";
     mSeverity = aSeverity;
 }
@@ -628,25 +631,26 @@ int CEBFThreadStreamBuffer::overflow(int aChar) {
     }
 
     mBuffer += static_cast<char>(aChar);
-    if ('\n' == aChar) {
-        Flush();
+    if ('\n' == aChar && Flush() != EEBFResOk) {
+        return traits_type::eof();
     }
 
     return aChar;
 }
 
 int CEBFThreadStreamBuffer::sync() {
-    Flush();
-    return 0;
+    return Flush() == EEBFResOk ? 0 : -1;
 }
 
-void CEBFThreadStreamBuffer::Flush() {
-    if (mBuffer.empty()) {
-        return;
+EEBFResult CEBFThreadStreamBuffer::Flush() {
+    EEBFResult ret = EEBFResOk;
+
+    if (!mBuffer.empty()) {
+        ret = mLogger.WriteStream(mComponent.c_str(), mSeverity, mBuffer);
+        mBuffer.clear();
     }
 
-    mLogger.WriteStream(mComponent.c_str(), mSeverity, mBuffer);
-    mBuffer.clear();
+    return ret;
 }
 
 IEBFLogger* IEBFLogger::Create(EEBFLogSeverity aDefaultSeverity) {
@@ -690,9 +694,10 @@ std::ostream& CEBFLogger::Stream(const char* aComponent,
     return it->second->mStream;
 }
 
-void CEBFLogger::WriteStream(const char* aComponent, EEBFLogSeverity aSeverity,
-                             const std::string& aMessage) {
-    mChannelBuffer.LogStream(aComponent, aSeverity, aMessage);
+EEBFResult CEBFLogger::WriteStream(const char* aComponent,
+                                   EEBFLogSeverity aSeverity,
+                                   const std::string& aMessage) {
+    return mChannelBuffer.LogStream(aComponent, aSeverity, aMessage);
 }
 
 EEBFResult CEBFLogger::Log(char const* aFormat, ...) {
