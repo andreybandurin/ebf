@@ -120,9 +120,9 @@ enum EEBFTaskPriority {
     EEBFTaskPriMax
 };
 
-/* Export the shared lookup tables from the EBF library. */
-extern EBF_EXPORT char const* StrEEBFResult[EEBFResMax + 1];
-extern EBF_EXPORT char const* StrEEBFTaskPriority[EEBFTaskPriMax + 1];
+/* Return stable names for public enumeration values without exporting data arrays. */
+EBF_EXPORT const char* StrEEBFResult(EEBFResult aResult);
+EBF_EXPORT const char* StrEEBFTaskPriority(EEBFTaskPriority aPriority);
 extern EBF_EXPORT char const* EBF_COMPONENT_NAME;
 
 }  // namespace ebf
