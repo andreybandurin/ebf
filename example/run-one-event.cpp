@@ -70,6 +70,9 @@ int main() {
 
         LOG_INFO_NA(*ebf, EXM_PROJECT_NAME,
                     "Expected result: two events and four HandleEvent calls");
+
+        // Complete the framework lifecycle before destroying its instance.
+        ebf->Shutdown();
     }
 
     return result;
