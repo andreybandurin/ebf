@@ -1,6 +1,9 @@
 cmake_minimum_required(VERSION 3.24)
 project(ebf LANGUAGES C CXX)
 
+include(GNUInstallDirs)
+include(CMakePackageConfigHelpers)
+
 set(CMAKE_CXX_STANDARD 11)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -151,7 +154,10 @@ add_library(${PROJECT_NAME} SHARED ${EBF_INCLUDE_FILES} ${EBF_SOURCE_FILES})
 generate_export_header(${PROJECT_NAME})
 target_include_directories(
   ${PROJECT_NAME}
-  PUBLIC ${EBF_PUBLIC_INCLUDES}
+  PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/inc>
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
   PRIVATE ${EBF_PRIVATE_INCLUDES})
 if(EBF_LOG_LEVEL_ENUM)
   target_compile_definitions(
@@ -176,6 +182,57 @@ target_link_libraries(
   ${PROJECT_NAME}
   PUBLIC ${EBF_PUBLIC_LIBRARIES}
   PRIVATE ${EBF_PRIVATE_LIBRARIES})
+
+
+# Install the shared library, public headers and generated export header.
+# Export the public interface targets so downstream projects can link to EBF.
+install(
+  TARGETS ${PROJECT_NAME} ebf_coverage_link
+  EXPORT ebfTargets
+  RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+  LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+  ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+  INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+)
+
+install(
+  DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/inc/"
+  DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}"
+  FILES_MATCHING
+    PATTERN "*.h"
+    PATTERN "*.hpp"
+)
+
+install(
+  FILES "${CMAKE_CURRENT_BINARY_DIR}/ebf_export.h"
+  DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}"
+)
+
+install(
+  EXPORT ebfTargets
+  FILE ebfTargets.cmake
+  NAMESPACE ebf::
+  DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/ebf"
+)
+
+configure_package_config_file(
+  "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ebfConfig.cmake.in"
+  "${CMAKE_CURRENT_BINARY_DIR}/ebfConfig.cmake"
+  INSTALL_DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/ebf"
+)
+
+write_basic_package_version_file(
+  "${CMAKE_CURRENT_BINARY_DIR}/ebfConfigVersion.cmake"
+  VERSION "${PROJECT_VERSION}"
+  COMPATIBILITY SameMajorVersion
+)
+
+install(
+  FILES
+    "${CMAKE_CURRENT_BINARY_DIR}/ebfConfig.cmake"
+    "${CMAKE_CURRENT_BINARY_DIR}/ebfConfigVersion.cmake"
+  DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/ebf"
+)
 
 if(EBF_BUILD_EXAMPLES)
   add_subdirectory(example)
