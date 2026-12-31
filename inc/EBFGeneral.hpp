@@ -118,8 +118,22 @@ enum EEBFTaskPriority {
     EEBFTaskPriMax
 };
 
-extern char const* StrEEBFResult[];
-extern char const* StrEEBFTaskPriority[];
+/*
+ * Keep these lookup tables in the public header with internal linkage.
+ * They are small immutable name tables and must be usable by applications
+ * linking against the EBF DLL without requiring exported data symbols.
+ */
+static char const* const StrEEBFResult[] = {
+    "EEBFResOk",           "EEBFResNotSupported", "EEBFResIOError",
+    "EEBFResNetError",     "EEBFResBusy",         "EEBFResTimeout",
+    "EEBFResInvalidState", "EEBFResInvalidArgument",
+    "EEBFResNoMemory",     "EEBFResAccess",       "EEBFResNoEntity",
+    "EEBFResAlreadyExists","EEBFResPending",      "EEBFResFatal",
+    "EEBFResLowPriority",  "EEBFResUnknown",      "EEBFResMax"};
+
+static char const* const StrEEBFTaskPriority[] = {
+    "EEBFTaskPriImmediately", "EEBFTaskPriHigh", "EEBFTaskPriNormal",
+    "EEBFTaskPriLow", "EEBFTaskPriIfPossible", "EEBFTaskPriMax"};
 extern char const* EBF_COMPONENT_NAME;
 
 }  // namespace ebf
