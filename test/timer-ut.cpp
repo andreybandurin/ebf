@@ -183,20 +183,22 @@ public:
     void HandleEvent(const CEBFTimerExpiredEvent& aEvent) override {
         ++mEventCount;
         mLastTimerName = aEvent.Name();
-        mEndTime = aEvent.EndTime();
+        mEndTimes.push_back(aEvent.EndTime());
     }
 
     EEBFResult SubscribeResult() const { return mSubscribeResult; }
     int EventCount() const { return mEventCount; }
     const string& LastTimerName() const { return mLastTimerName; }
-    const system_clock::time_point& EndTime() const { return mEndTime; }
+    const system_clock::time_point& EndTime(size_t aIndex) const {
+        return mEndTimes.at(aIndex);
+    }
 
 private:
     IEBFramework& mFramework;
     EEBFResult mSubscribeResult;
     int mEventCount;
     string mLastTimerName;
-    system_clock::time_point mEndTime;
+    vector<system_clock::time_point> mEndTimes;
 };
 
 class TimerStartedConsumer : public IEBFTimerStartedEventConsumer {
@@ -277,24 +279,32 @@ TEST_F(CEBFTimerMgrTest, RepeatingTimerPublishesExpiredAndNextDeadlines) {
     ASSERT_EQ(EEBFResOk, startedConsumer.SubscribeResult());
     ASSERT_EQ(EEBFResOk, expiredConsumer.SubscribeResult());
 
-    ASSERT_EQ(EEBFResOk, mTimerMgr->StartTimer(timerName.c_str(), 40, 1));
+    ASSERT_EQ(EEBFResOk, mTimerMgr->StartTimer(timerName.c_str(), 40, 2));
     ASSERT_EQ(EEBFResOk, mFramework->Run(500));
 
     ASSERT_EQ(2u, startedConsumer.EventCount());
-    ASSERT_EQ(1, expiredConsumer.EventCount());
+    ASSERT_EQ(2, expiredConsumer.EventCount());
 
     const auto& initialDeadline = startedConsumer.EndTime(0);
-    const auto& expiredDeadline = expiredConsumer.EndTime();
+    const auto& firstExpiredDeadline = expiredConsumer.EndTime(0);
     const auto& nextDeadline = startedConsumer.EndTime(1);
+    const auto& secondExpiredDeadline = expiredConsumer.EndTime(1);
 
-    /* The expiration event must describe the deadline that just elapsed.
-     * The restarted event must describe the next scheduled deadline. */
+    /* The first expiration must report the original deadline, while the
+     * second start event must report the next deadline scheduled by Complete.
+     * The second expiration must then report that next deadline. */
     const auto deadlineDifference = duration_cast<milliseconds>(
-        expiredDeadline > initialDeadline
-            ? expiredDeadline - initialDeadline
-            : initialDeadline - expiredDeadline);
+        firstExpiredDeadline > initialDeadline
+            ? firstExpiredDeadline - initialDeadline
+            : initialDeadline - firstExpiredDeadline);
     EXPECT_LE(deadlineDifference, milliseconds(100));
-    EXPECT_GT(nextDeadline, expiredDeadline);
+    EXPECT_GT(nextDeadline, firstExpiredDeadline);
+
+    const auto nextDeadlineDifference = duration_cast<milliseconds>(
+        secondExpiredDeadline > nextDeadline
+            ? secondExpiredDeadline - nextDeadline
+            : nextDeadline - secondExpiredDeadline);
+    EXPECT_LE(nextDeadlineDifference, milliseconds(100));
 }
 
 TEST_F(CEBFTimerMgrTest, PrepareShutdownRejectsNewAndRestartedTimers) {
