@@ -54,6 +54,8 @@ Base: dev (6d012bd2b7e23864b30f24df10ed8cefaa43e7db)
 - Added a Linux queued-watchdog configuration and a Windows MSVC C++11 compile
   check.
 - Pull-request triggers remain scoped to main/master/dev.
+- Added branch-scoped concurrency with cancel-in-progress so a newer push
+  supersedes stale CI runs for the same branch.
 
 VALIDATION STATUS
 - Source changes and test additions are committed to this branch.
