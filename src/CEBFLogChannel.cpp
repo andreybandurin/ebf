@@ -19,7 +19,7 @@
 #include <cerrno>
 #include <cstring>
 
-#if defined(__WIN32) || defined(__WIN64)
+#if defined(_WIN32) || defined(_WIN64)
 #include <windows.h>
 #elif defined(__unix__) || defined(__APPLE__)
 #include <fcntl.h>
@@ -101,7 +101,7 @@ EEBFResult CEBFLogChannelUART::Init() {
 
     while (!mReady) {
 
-#ifdef __WIN32
+#if defined(_WIN32) || defined(_WIN64)
         string deviceName = mPortName;
         HANDLE h = INVALID_HANDLE_VALUE;
         DCB dcb;
