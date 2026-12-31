@@ -362,7 +362,7 @@ EEBFResult CEBFWatchdog::CoolDown(NativeThreadHandle aThread) {
                           it->Name().c_str(), threadStr.c_str());
         } else {
             EBF_LOG_TRACE("Watcher %s (thread %s) found, deactivate",
-                          it->Name(), threadStr.c_str());
+                          it->Name().c_str(), threadStr.c_str());
             it->CoolDown();
             deactivated = true;
         }
