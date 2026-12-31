@@ -35,19 +35,10 @@ jobs:
             run_tests: true
             run_coverage: false
 
-          - name: C++11 library check
+          - name: Release (C++11)
             build_type: Release
             cmake_args: >-
-              -DEBF_BUILD_TESTS=OFF
-              -DEBF_BUILD_EXAMPLES=ON
-              -DEBF_ENABLE_COVERAGE=OFF
-              -DEBF_ENABLE_ODR_CHECK=OFF
-            run_tests: false
-            run_coverage: false
-
-          - name: Release
-            build_type: Release
-            cmake_args: >-
+              -DCMAKE_CXX_STANDARD=11
               -DEBF_BUILD_TESTS=OFF
               -DEBF_BUILD_EXAMPLES=ON
               -DEBF_ENABLE_COVERAGE=OFF
