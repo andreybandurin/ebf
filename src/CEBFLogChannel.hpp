@@ -81,17 +81,19 @@ protected:
 class CEBFLogChannelUART : public IEBFLogChannel {
 public:
     CEBFLogChannelUART(const std::string& aPortName, uint32_t aBaudRate)
+#if defined(_WIN32) || defined(_WIN64)
         : IEBFLogChannel(EEBFLogChannelUART)
         , mPortName(aPortName)
         , mBaudRate(aBaudRate)
-        ,
-#if defined(_WIN32) || defined(_WIN64)
-        mHandle(INVALID_HANDLE_VALUE)
+        , mHandle(INVALID_HANDLE_VALUE) {}
 #elif defined(__unix__) || defined(__APPLE__)
-        mFd(-1)
+        : IEBFLogChannel(EEBFLogChannelUART)
+        , mPortName(aPortName)
+        , mBaudRate(aBaudRate)
+        , mFd(-1) {}
+#else
+#error "Unsupported operating system"
 #endif
-    {
-    }
     virtual ~CEBFLogChannelUART() { close(); }
 
     EEBFResult Init() override;
