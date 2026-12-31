@@ -23,6 +23,8 @@
 #include <cassert>
 #include <memory>
 
+#include "ebf_export.h"
+
 namespace ebf {
 
 #define EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN 0
@@ -118,22 +120,9 @@ enum EEBFTaskPriority {
     EEBFTaskPriMax
 };
 
-/*
- * Keep these lookup tables in the public header with internal linkage.
- * They are small immutable name tables and must be usable by applications
- * linking against the EBF DLL without requiring exported data symbols.
- */
-static char const* const StrEEBFResult[] = {
-    "EEBFResOk",           "EEBFResNotSupported", "EEBFResIOError",
-    "EEBFResNetError",     "EEBFResBusy",         "EEBFResTimeout",
-    "EEBFResInvalidState", "EEBFResInvalidArgument",
-    "EEBFResNoMemory",     "EEBFResAccess",       "EEBFResNoEntity",
-    "EEBFResAlreadyExists","EEBFResPending",      "EEBFResFatal",
-    "EEBFResLowPriority",  "EEBFResUnknown",      "EEBFResMax"};
-
-static char const* const StrEEBFTaskPriority[] = {
-    "EEBFTaskPriImmediately", "EEBFTaskPriHigh", "EEBFTaskPriNormal",
-    "EEBFTaskPriLow", "EEBFTaskPriIfPossible", "EEBFTaskPriMax"};
+/* Export the shared lookup tables from the EBF library. */
+extern EBF_EXPORT char const* StrEEBFResult[EEBFResMax + 1];
+extern EBF_EXPORT char const* StrEEBFTaskPriority[EEBFTaskPriMax + 1];
 extern char const* EBF_COMPONENT_NAME;
 
 }  // namespace ebf
