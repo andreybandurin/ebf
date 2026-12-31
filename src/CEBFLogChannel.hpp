@@ -85,7 +85,7 @@ public:
         , mPortName(aPortName)
         , mBaudRate(aBaudRate)
         ,
-#if defined(__WIN32) || defined(__WIN64)
+#if defined(_WIN32) || defined(_WIN64)
         mHandle(INVALID_HANDLE_VALUE)
 #elif defined(__unix__) || defined(__APPLE__)
         mFd(-1)
