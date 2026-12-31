@@ -16,7 +16,9 @@
  * along with this program.  If not, see <https://gnu.org>.
  *****************************************************************************/
 
+#if defined(__GNUC__) && defined(__unix__)
 #include <cxxabi.h>
+#endif
 #include <cstring>
 #include <mutex>
 
@@ -462,10 +464,12 @@ void CEBFAsyncTaskThread::exec() {
                 try {
                     res = task->Exec(mEBF);
                     resEvent = task->GetResult(res);
+#if defined(__GNUC__) && defined(__unix__)
                 } catch (abi::__forced_unwind&) {
-                    // Forward this special exception for pthread_cancel
-                    // support.
+                    // pthread_cancel uses this special unwind exception.
+                    // It must propagate so the worker's RAII guards can run.
                     throw;
+#endif
                 } catch (...) {
                     res = EEBFResUnknown;
                 }
