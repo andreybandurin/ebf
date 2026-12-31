@@ -35,9 +35,10 @@ using namespace std;
 using namespace chrono;
 
 IEBFTimerMgr* IEBFTimerMgr::Create(IEBFrameworkInternal& aEBF) {
-    IEBFTimerMgr* ret = new CEBFTimerMgr(aEBF);
+    IEBFTimerMgr* ret = nullptr;
 
     try {
+        ret = new CEBFTimerMgr(aEBF);
         if (ret) {
             auto res = ret->init();
 
@@ -396,8 +397,7 @@ void CEBFTimerMgr::checkAndSendEvent() {
                                 return item1.EndTime() <= item2.EndTime();
                             });
                     }
-                    timer2notifyExpired.emplace_back(timer.Name(),
-                                                     timer.EndTime());
+                    timer2notifyExpired.emplace_back(timer.Name(), end);
                 } else {
                     EBF_LOG_TRACE(
                         "Timer %s not expired yet: %d ms to complete",

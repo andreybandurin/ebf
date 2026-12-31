@@ -20,7 +20,6 @@
 #define EBFWGENERAL_HPP_
 
 #include <stdint.h>
-#include <unistd.h>
 #include <cassert>
 #include <memory>
 

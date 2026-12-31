@@ -189,9 +189,10 @@ void CEBFWatcher::killWatchedThread(NativeThreadHandle aHandle) {
 #endif
 
 IEBFWatchdog* IEBFWatchdog::Create(IEBFrameworkInternal& aEBF) {
-    IEBFWatchdog* ret = new CEBFWatchdog(aEBF);
+    IEBFWatchdog* ret = nullptr;
 
     try {
+        ret = new CEBFWatchdog(aEBF);
         if (ret) {
             auto res = ret->init();
 

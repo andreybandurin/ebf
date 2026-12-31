@@ -59,9 +59,10 @@ const char* CEBFEventProcessor::StrEEPState[] = {
     "EEPStateMax"};
 
 IEBFEventProcessor* IEBFEventProcessor::Create(IEBFrameworkInternal& aEBF) {
-    IEBFEventProcessor* ret = new CEBFEventProcessor(aEBF);
+    IEBFEventProcessor* ret = nullptr;
 
     try {
+        ret = new CEBFEventProcessor(aEBF);
         if (ret) {
             auto res = ret->init();
 

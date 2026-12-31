@@ -18,7 +18,6 @@ foreach(name IN LISTS EXM_APP_NAMES)
   add_executable(${name} ${name}.cpp)
   # Public headers (inc/) are inherited automatically from 'ebf'
   target_include_directories(${name} PRIVATE ${EXM_INCLUDES})
-  target_compile_features(${name} PRIVATE cxx_std_11)
   target_compile_definitions(${name} PRIVATE EXM_PROJECT_NAME="${name}")
   target_link_libraries(${name} PRIVATE ${EXM_LIBRARIES})
 endforeach()

@@ -140,9 +140,10 @@ shared_ptr<IEBFAsyncTaskEvent> IEBFAsyncTask::GetResult(
 
 IEBFAsyncTaskProcessor* IEBFAsyncTaskProcessor::Create(
     IEBFrameworkInternal& aEBF) {
-    IEBFAsyncTaskProcessor* ret = new CEBFAsyncTaskProcessor(aEBF);
+    IEBFAsyncTaskProcessor* ret = nullptr;
 
     try {
+        ret = new CEBFAsyncTaskProcessor(aEBF);
         if (ret) {
             auto res = ret->init();
 
