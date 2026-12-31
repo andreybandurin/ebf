@@ -18,6 +18,7 @@ struct CPauseResumeState {
     condition_variable Cnd;
     unsigned int EventCount = 0;
     EEBFResult PauseResult = EEBFResUnknown;
+    bool ContinueFirstCallback = false;
 };
 
 class CPauseResumeEventConsumer : public IPauseResumeEventConsumer {
@@ -58,6 +59,15 @@ public:
                      mState.EventCount);
         }
         mState.Cnd.notify_all();
+
+        if (pauseRequested) {
+            // Hold this callback until the application thread has queued work
+            // and called Resume(). This barrier is for demonstration only.
+            unique_lock<mutex> lock(mState.Mtx);
+            mState.Cnd.wait(lock, [this]() {
+                return mState.ContinueFirstCallback;
+            });
+        }
     }
 
 private:
@@ -112,6 +122,11 @@ int main() {
                 // No callbacks are dispatched while paused. Resume() wakes
                 // Run(), which continues processing the queued events.
                 ebf->Resume();
+                {
+                    lock_guard<mutex> lock(state.Mtx);
+                    state.ContinueFirstCallback = true;
+                }
+                state.Cnd.notify_all();
 
                 unique_lock<mutex> lock(state.Mtx);
                 const bool allEventsHandled = state.Cnd.wait_for(
