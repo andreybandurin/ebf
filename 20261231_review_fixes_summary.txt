@@ -87,12 +87,24 @@ VALIDATION STATUS
   compilation; no local MSVC build was available in this environment.
 
 
-7. MSVC DLL LINK AND VARIADIC LOGGING FOLLOW-UP
-- StrEEBFResult and StrEEBFTaskPriority are now immutable lookup tables
-  defined with internal linkage in EBFGeneral.hpp. Applications can index
-  these tables without importing global data symbols from ebf.dll.
-- Removed the former out-of-line table definitions from CEBFramework.cpp.
-  This resolves the MSVC example-link failures for StrEEBFResult.
-- CEBFWatchdog.cpp now passes it->Name().c_str() to the variadic logging
-  macro, avoiding MSVC C4840 for passing std::string through ellipsis.
-- A fresh MSVC CI run is required to validate the DLL link and warning fix.
+7. EXPORTED DLL TABLES AND CMAKE INSTALL
+- Replaced per-translation-unit static lookup arrays in EBFGeneral.hpp with
+  exported declarations for StrEEBFResult and StrEEBFTaskPriority.
+- EBFGeneral.hpp includes the generated ebf_export.h; the single definitions
+  are restored in CEBFramework.cpp, preserving one shared table per DLL.
+- CMake target include directories now use BUILD_INTERFACE for the source and
+  generated-header directories and INSTALL_INTERFACE for the installed include
+  directory.
+- Added install rules for the shared library, all public .h/.hpp headers under
+  inc (including nested public headers), and the generated ebf_export.h.
+- Added an exported CMake targets file and ebfConfig.cmake package entry point.
+  The public ebf_coverage_link interface target is included in the export set
+  because it is part of ebf's PUBLIC link interface.
+- The package config resolves Threads before loading the exported targets.
+
+VALIDATION STATUS
+- Changes are committed to this branch.
+- No local configure/build/install test was available in this environment.
+- Run a clean configure, build and cmake --install on Linux and Windows, then
+  compile a small downstream project using find_package(ebf CONFIG REQUIRED)
+  and target_link_libraries(... ebf::ebf).
