@@ -18,7 +18,8 @@ Base: dev (6d012bd2b7e23864b30f24df10ed8cefaa43e7db)
   the ON path.
 
 2. C++11
-- CMAKE_CXX_STANDARD is now 11 at project level.
+- CMAKE_CXX_STANDARD is now 11 at project level; CMAKE_CXX_EXTENSIONS is OFF
+  so GCC/Clang use strict -std=c++11 rather than gnu++11.
 - Unit-test targets retain C++17 explicitly for GoogleTest.
 - The Release Linux CI configuration explicitly passes
   -DCMAKE_CXX_STANDARD=11.
