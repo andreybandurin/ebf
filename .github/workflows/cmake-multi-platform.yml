@@ -1,0 +1,142 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, master, dev ]
+  pull_request:
+    branches: [ main, master, dev ]
+
+jobs:
+  linux:
+    name: Linux (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Debug & Tests
+            build_type: Debug
+            cmake_args: >-
+              -DEBF_BUILD_TESTS=ON
+              -DEBF_BUILD_EXAMPLES=ON
+              -DEBF_ENABLE_COVERAGE=OFF
+              -DEBF_ENABLE_ODR_CHECK=OFF
+            run_tests: true
+            run_coverage: false
+
+          - name: Release
+            build_type: Release
+            cmake_args: >-
+              -DEBF_BUILD_TESTS=OFF
+              -DEBF_BUILD_EXAMPLES=ON
+              -DEBF_ENABLE_COVERAGE=OFF
+              -DEBF_ENABLE_ODR_CHECK=OFF
+            run_tests: false
+            run_coverage: false
+
+          - name: ODR / ABI Check
+            build_type: Debug
+            cmake_args: >-
+              -DEBF_BUILD_TESTS=ON
+              -DEBF_BUILD_EXAMPLES=ON
+              -DEBF_ENABLE_COVERAGE=OFF
+              -DEBF_ENABLE_ODR_CHECK=ON
+            run_tests: true
+            run_coverage: false
+
+          - name: Coverage
+            build_type: Debug
+            cmake_args: >-
+              -DEBF_BUILD_TESTS=ON
+              -DEBF_BUILD_EXAMPLES=OFF
+              -DEBF_ENABLE_COVERAGE=ON
+              -DEBF_ENABLE_ODR_CHECK=OFF
+              -DEBF_COVERAGE_MIN_LINE=65
+              -DEBF_COVERAGE_MIN_BRANCH=50
+            run_tests: false
+            run_coverage: true
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build g++ gcovr
+
+      - name: Configure CMake
+        run: >
+          cmake -B build -G Ninja
+          -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+          ${{ matrix.cmake_args }}
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Run unit tests
+        if: matrix.run_tests
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Run coverage and check thresholds
+        if: matrix.run_coverage
+        run: cmake --build build --target coverage
+
+      - name: Upload HTML coverage report
+        if: matrix.run_coverage
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report-linux
+          path: build/coverage-report/
+          retention-days: 14
+
+  windows-mingw:
+    name: Windows MinGW (${{ matrix.name }})
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Debug & Tests
+            build_type: Debug
+            cmake_args: >-
+              -DEBF_BUILD_TESTS=ON
+              -DEBF_BUILD_EXAMPLES=ON
+            run_tests: true
+
+          - name: Release
+            build_type: Release
+            cmake_args: >-
+              -DEBF_BUILD_TESTS=OFF
+              -DEBF_BUILD_EXAMPLES=ON
+            run_tests: false
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup MSYS2 MinGW64
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-cmake
+            mingw-w64-x86_64-ninja
+
+      - name: Configure CMake
+        run: >
+          cmake -B build -G Ninja
+          -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+          ${{ matrix.cmake_args }}
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Run unit tests
+        if: matrix.run_tests
+        run: ctest --test-dir build --output-on-failure

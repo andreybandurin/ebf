@@ -1,0 +1,46 @@
+EBF AsyncTask acceptance race fix
+===================================
+
+Branch
+------
+20261229_ut_review_chatgpt
+
+Base commit
+-----------
+3bfab8432e39dd7f7abeb895b31a2b935c898f76
+
+Problem
+-------
+A short AsyncTask could finish before ExecAsyncTask() inspected the active
+worker list. Worker completion clears its current task pointer. As a result,
+the submitted task was no longer present in either the active or pending list,
+and ExecAsyncTask() incorrectly returned EEBFResBusy even though the task had
+been accepted and executed.
+
+Changes
+-------
+- ExecAsyncTask() now tracks whether the exact submitted task was successfully
+  assigned to a worker during enqueueNextTask().
+- enqueueNextTask() accepts optional tracking arguments. It marks successful
+  admission at the point where CEBFAsyncTaskThread::Exec() accepts the task.
+- ExecAsyncTask() uses this admission result instead of inferring acceptance
+  from a later snapshot of the worker list.
+- If the task remains in the pending list, ExecAsyncTask() returns
+  EEBFResPending. If it was rejected and is no longer pending, it retains the
+  EEBFResBusy result.
+
+This avoids changing the intended return semantics and does not add sleeps,
+polling, or retries to the test.
+
+Regression coverage
+-------------------
+The existing CEBFrameworkTest.AsyncTaskIsExecutedAndDrainedDuringShutdown
+test submits an immediate task, expects EEBFResOk, waits for Shutdown(), and
+verifies that Exec() ran. It exercises the fast-completion path that exposed
+the race.
+
+Validation
+----------
+Source changes were committed to the branch. No build or test run was
+performed in this environment. Please run framework-ut repeatedly on Ubuntu
+and Windows to validate the timing-sensitive path.

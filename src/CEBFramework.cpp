@@ -205,7 +205,7 @@ EEBFResult CEBFramework::Run(uint32_t aMainloopTimeoutMs) {
                 if (state == EFWStateIdle) {
                     EFWState expectedState = EFWStateIdle;
                     if (mState.compare_exchange_strong(expectedState,
-                                                        EFWStateRunnng)) {
+                                                       EFWStateRunnng)) {
                         state = EFWStateRunnng;
                     } else {
                         state = expectedState;
@@ -213,8 +213,7 @@ EEBFResult CEBFramework::Run(uint32_t aMainloopTimeoutMs) {
                 }
 
                 if (state == EFWStateClosed) {
-                    EBF_LOG_INFO("State is %s, exit",
-                                 StrEFWState[(int)state]);
+                    EBF_LOG_INFO("State is %s, exit", StrEFWState[(int)state]);
                     break;
                 }
 
@@ -242,7 +241,8 @@ EEBFResult CEBFramework::Run(uint32_t aMainloopTimeoutMs) {
                 if (state == EFWStateClosed) {
                     exit = true;
                 } else {
-                    // Paused mode must wait for Resume(), even with queued events.
+                    // Paused mode must wait for Resume(), even with queued
+                    // events.
                     exit = sleepThenExit(aMainloopTimeoutMs, startTime,
                                          state == EFWStatePaused);
                 }
@@ -254,27 +254,6 @@ EEBFResult CEBFramework::Run(uint32_t aMainloopTimeoutMs) {
         } else {
             EBF_LOG_ERROR("Cannot start Run() thread: %s",
                           StrEEBFResult[(int)ret]);
-        }
-    }
-
-    /*
-     * Shutdown runs only after the event loop has left its event handler.
-     * This preserves the existing Abort semantics and avoids starting the
-     * coordinated shutdown from inside the service-event callback.
-     */
-    /*
-     * Do not complete an empty coordinator: a later destructor-triggered
-     * shutdown must still be able to escalate the active policy once its
-     * participants have been registered.
-     */
-    if (mState == EFWStateClosed && mServiceProcessor &&
-        mServiceProcessor->HasShutdownParticipants() &&
-        ShutdownState() != EEBFShutdownStateCompleted) {
-        // Preserve a policy that may already have been requested externally.
-        EEBFResult shutdownResult = Shutdown(ShutdownPolicy());
-
-        if (ret == EEBFResOk) {
-            ret = shutdownResult;
         }
     }
 
@@ -720,6 +699,9 @@ EEBFResult CEBFramework::init() {
             ret = EEBFResNoMemory;
             break;
         }
+#ifdef EBF_ADD_LOG_CONSOLE_CHANNEL
+        mLogger->AddLogChannel(EEBFLogChannelConsole);
+#endif
 
         EBF_LOG_DEBUG_NA("Initing...");
         mEventProcessor.reset(IEBFEventProcessor::Create(*this));

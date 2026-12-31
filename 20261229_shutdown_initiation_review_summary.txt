@@ -1,0 +1,55 @@
+EBF: Shutdown initiation review and changes
+===========================================
+
+Branch
+------
+20261229_ut_review_chatgpt
+
+Base commit
+-----------
+b595a1f6187a558c73801d79f3458b001483c6c9
+
+Changes
+-------
+1. Removed the automatic Shutdown() call from CEBFramework::Run().
+   Run() now controls only the event loop and returns after the loop exits.
+   It does not start the coordinated shutdown coordinator.
+
+2. Kept the Shutdown() call in ~CEBFramework().
+   The destructor remains the fallback lifecycle boundary: it completes
+   managed shutdown before owned components are destroyed.
+
+3. Kept calls to Shutdown() made by application code, including user event
+   callbacks and user AsyncTask::Exec(). These are client-initiated requests,
+   not framework components autonomously initiating shutdown.
+
+4. Updated README.md to state explicitly that Exit() and Abort() only control
+   the event loop. Applications can call Shutdown() explicitly after Run()
+   returns; otherwise the framework destructor performs coordinated shutdown.
+
+5. Updated example/shutdown.cpp scenario "run". Since Run() no longer starts
+   shutdown itself, the example now expects Run() to return EEBFResOk and then
+   demonstrates an explicit Shutdown() call from the same OS thread after
+   Run() has returned and released its thread registration.
+
+Shutdown call-site review
+-------------------------
+- CEBFramework::~CEBFramework(): KEEP. Owner/destructor lifecycle boundary.
+- CEBFramework::Run(): REMOVED. Event-loop control and managed component
+  shutdown are separate responsibilities.
+- CEBFramework::Shutdown(): KEEP. Public API forwarding to the service
+  processor/coordinator.
+- CEBFServiceProcessor::Shutdown() and CEBFShutdown::Shutdown(): KEEP.
+  Internal implementation/delegation of the public shutdown operation.
+- Shutdown() calls in example user callbacks and AsyncTask::Exec(): KEEP.
+  They are explicit requests from client-provided code.
+
+Validation
+----------
+Changes were committed through the GitHub repository integration.
+No build or unit tests were run in this environment. Please verify on Ubuntu
+and Windows, especially:
+- Exit() followed by Run() return, then explicit Shutdown().
+- Abort() followed by Run() return, then explicit Shutdown().
+- Destruction without an earlier explicit Shutdown().
+- Shutdown() requested from a user event callback or AsyncTask::Exec().

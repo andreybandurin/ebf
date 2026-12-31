@@ -87,6 +87,20 @@ TEST_F(CEBFrameworkTest, CreateInitializesFramework) {
     EXPECT_EQ(EEBFResOk, mFramework->Resume());
 }
 
+TEST(CEBFrameworkLifecycleTest, RepeatedCreateShutdownAndDestroy) {
+    // Each framework instance starts its own timer worker. Repeating the full
+    // lifecycle stresses the worker's transition from condition-variable wait
+    // to shutdown, including the notification-before-wait race.
+    for (int i = 0; i < 500; ++i) {
+        unique_ptr<IEBFramework> framework(
+            IEBFramework::Create(EBF_MAINLOOP_TIMEOUT_INFINITE, EBF_NO_WATCHDOG,
+                                 EEBFLogSeverityMax));
+        ASSERT_NE(nullptr, framework.get()) << "Iteration: " << i;
+        EXPECT_EQ(EEBFResOk, framework->Shutdown()) << "Iteration: " << i;
+        framework.reset();
+    }
+}
+
 TEST_F(CEBFrameworkTest, PauseAndResumeValidateStateTransitions) {
     EXPECT_EQ(EEBFResOk, mFramework->Pause());
     EXPECT_EQ(EEBFResInvalidState, mFramework->Pause());
@@ -106,12 +120,12 @@ TEST_F(CEBFrameworkTest, PausedRunHonorsFiniteMainloopTimeout) {
     EXPECT_EQ(0, consumer.EventCount());
 
     EXPECT_EQ(EEBFResOk, mFramework->Resume());
-    EXPECT_EQ(EEBFResOk,
-              mFramework->Run(EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN));
+    EXPECT_EQ(EEBFResOk, mFramework->Run(EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN));
     EXPECT_EQ(1, consumer.EventCount());
 }
 
-TEST_F(CEBFrameworkTest, RunDoesNotProcessEventsWhilePausedAndResumesAfterResume) {
+TEST_F(CEBFrameworkTest,
+       RunDoesNotProcessEventsWhilePausedAndResumesAfterResume) {
     FrameworkTestEventConsumer consumer;
     ASSERT_EQ(EEBFResOk, mFramework->SubscribeConsumer(&consumer));
 
@@ -121,9 +135,8 @@ TEST_F(CEBFrameworkTest, RunDoesNotProcessEventsWhilePausedAndResumesAfterResume
     ASSERT_EQ(EEBFResOk, mFramework->Pause());
 
     EEBFResult runResult = EEBFResUnknown;
-    thread runThread([&]() {
-        runResult = mFramework->Run(EBF_MAINLOOP_TIMEOUT_INFINITE);
-    });
+    thread runThread(
+        [&]() { runResult = mFramework->Run(EBF_MAINLOOP_TIMEOUT_INFINITE); });
 
     this_thread::sleep_for(chrono::milliseconds(30));
     EXPECT_EQ(0, consumer.EventCount());

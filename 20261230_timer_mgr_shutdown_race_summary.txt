@@ -1,0 +1,37 @@
+EBF: CEBFTimerMgr shutdown wake-up race
+==========================================
+
+Branch: 20261229_ut_review_chatgpt
+Base revision: 549024f19caa0b1df852fe6106ac3764833f7e02
+
+Problem
+-------
+CEBFTimerMgr::exec() could enter a long condition-variable wait after its
+shutdown notification had already been delivered.
+
+The old condition used:
+    if (!mSleep || until > now)
+
+When no timers were active, 'until' was set one hour ahead. Therefore,
+'until > now' remained true even when mSleep was already true. If
+StartShutdown() set mQuit and notify() set mSleep between the worker's
+loop-condition check and its wait, the worker could still wait for nearly
+one hour. The shutdown coordinator waited for that worker, making framework
+destruction and unit tests appear to hang.
+
+Changes
+-------
+1. Changed the wait condition to require both that no wake-up is pending
+   (!mSleep) and that the next timer deadline is in the future.
+2. Changed wait_for() to use a predicate that observes mSleep and mQuit.
+   This handles an already-pending notification, notifications racing with
+   the wait transition, and spurious wake-ups.
+3. Added a framework lifecycle stress test that creates, shuts down, and
+   destroys 500 framework instances. Each instance starts and stops its
+   timer worker.
+
+Validation
+----------
+The source changes were committed to the review branch. Build and runtime
+tests have not been executed by this change; run the test suite on Ubuntu
+and Windows to validate the fix on both platforms.
