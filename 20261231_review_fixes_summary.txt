@@ -89,10 +89,10 @@ VALIDATION STATUS
 
 
 7. EXPORTED DLL TABLES AND CMAKE INSTALL
-- Replaced per-translation-unit static lookup arrays in EBFGeneral.hpp with
-  exported declarations for StrEEBFResult and StrEEBFTaskPriority.
-- EBFGeneral.hpp includes the generated ebf_export.h; the single definitions
-  are restored in CEBFramework.cpp, preserving one shared table per DLL.
+- Replaced public lookup arrays in EBFGeneral.hpp with exported functions
+  StrEEBFResult() and StrEEBFTaskPriority().
+- EBFGeneral.hpp includes the generated ebf_export.h; lookup implementations
+  and their function-local name tables are kept in CEBFramework.cpp.
 - CMake target include directories now use BUILD_INTERFACE for the source and
   generated-header directories and INSTALL_INTERFACE for the installed include
   directory.
@@ -128,15 +128,31 @@ VALIDATION STATUS
   options, coverage compile flags and coverage link runtime as the shared
   library.
 - Added Linux nm/c++filt checks for key public symbols, including the framework
-  factory, async-task result method, lookup table and component name.
+  factory, async-task result method, result/priority lookup functions and
+  component name.
 - Added a MinGW consumer smoke test that links against the generated import
   library and creates/destroys IEBFramework.
 - Expanded Linux and MSVC installed-package smoke consumers to create and
-  destroy IEBFramework and access exported public data.
+  destroy IEBFramework and call the exported result/priority lookup functions.
 
 VALIDATION STATUS
-- Branch created from 20261231_update_on_review at
-  271443a3e11856501f46cf4b661c60369197ef1b.
-- Changes have been committed to 20261231_export_lib.
-- CI has not yet completed for this branch. No successful build or test result
-  is claimed. Verify Linux, MinGW, MSVC, coverage and ODR configurations.
+- The shared-library export changes were fast-forwarded to
+  20261231_update_on_review after CI run #74 completed successfully.
+- CI run #74 passed Linux Debug/Release, MinGW Debug/Release, MSVC compile,
+  ODR/ABI, coverage and installed downstream-consumer checks.
+
+
+9. ENUM STRING LOOKUP FUNCTIONS
+- Replaced exported StrEEBFResult and StrEEBFTaskPriority arrays with
+  exported functions. The backing name tables are function-local and remain
+  private to CEBFramework.cpp.
+- Replaced the state/service-event arrays in CEBFramework,
+  CEBFEventProcessor, CEBFServiceProcessor and CEBFAsyncTaskThread with
+  class-local static lookup functions. Their backing arrays are no longer
+  declared in headers.
+- Updated EBF logging call sites and the async-task/shutdown examples to call
+  StrEEBFResult(value) instead of indexing a public array.
+- Updated Linux and Windows downstream-consumer smoke tests to call both
+  exported lookup functions and added export checks for both symbols.
+- Invalid enum values are mapped to the corresponding Max sentinel string.
+- The current refactor has not yet been built or tested by CI.

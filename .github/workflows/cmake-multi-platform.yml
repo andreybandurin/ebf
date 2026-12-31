@@ -202,6 +202,7 @@ jobs:
           grep -F "ebf::IEBFramework::Create()" build-install/exports.txt
           grep -F "ebf::IEBFAsyncTask::GetResult(ebf::EEBFResult) const" build-install/exports.txt
           grep -F "ebf::StrEEBFResult" build-install/exports.txt
+          grep -F "ebf::StrEEBFTaskPriority" build-install/exports.txt
           grep -F "ebf::EBF_COMPONENT_NAME" build-install/exports.txt
 
       - name: Install EBF
@@ -225,7 +226,8 @@ jobs:
               ebf::IEBFramework* framework = ebf::IEBFramework::Create();
               if (!framework) return 1;
               delete framework;
-              return ebf::StrEEBFResult[ebf::EEBFResOk] == nullptr ||
+              return ebf::StrEEBFResult(ebf::EEBFResOk) == nullptr ||
+                     ebf::StrEEBFTaskPriority(ebf::EEBFTaskPriNormal) == nullptr ||
                      ebf::EBF_COMPONENT_NAME == nullptr;
           }
           EOF
@@ -280,7 +282,8 @@ jobs:
               ebf::IEBFramework* framework = ebf::IEBFramework::Create();
               if (!framework) return 1;
               delete framework;
-              return ebf::StrEEBFResult[ebf::EEBFResOk] == nullptr ||
+              return ebf::StrEEBFResult(ebf::EEBFResOk) == nullptr ||
+                     ebf::StrEEBFTaskPriority(ebf::EEBFTaskPriNormal) == nullptr ||
                      ebf::EBF_COMPONENT_NAME == nullptr;
           }
           '@ | Set-Content install-smoke/main.cpp
