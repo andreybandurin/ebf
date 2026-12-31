@@ -817,9 +817,14 @@ uint32_t CEBFramework::getRemainingTime(
     uint32_t aMainloopTimeoutMs,
     const steady_clock::time_point& startTime) const {
     auto now(steady_clock::now());
-    auto elapsed = duration_cast<milliseconds>(now - startTime).count();
-    uint32_t ret =
-        (aMainloopTimeoutMs - elapsed < 0) ? 0 : aMainloopTimeoutMs - elapsed;
+    const auto elapsed =
+        duration_cast<milliseconds>(now - startTime).count();
+    uint32_t ret = 0;
+
+    /* Compare before subtracting to avoid signed/unsigned underflow. */
+    if (elapsed < static_cast<int64_t>(aMainloopTimeoutMs)) {
+        ret = aMainloopTimeoutMs - static_cast<uint32_t>(elapsed);
+    }
 
     /* Exit if we have no more time to process one more event */
     if (ret < MIN_TIME_TO_PROCESS_EVENT) {
