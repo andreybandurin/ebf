@@ -22,6 +22,7 @@
 #include <chrono>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "CEBFShutdownWaitContext.hpp"
 #include "CEBFTimer.hpp"
@@ -182,17 +183,46 @@ public:
     void HandleEvent(const CEBFTimerExpiredEvent& aEvent) override {
         ++mEventCount;
         mLastTimerName = aEvent.Name();
+        mEndTime = aEvent.EndTime();
     }
 
     EEBFResult SubscribeResult() const { return mSubscribeResult; }
     int EventCount() const { return mEventCount; }
     const string& LastTimerName() const { return mLastTimerName; }
+    const system_clock::time_point& EndTime() const { return mEndTime; }
 
 private:
     IEBFramework& mFramework;
     EEBFResult mSubscribeResult;
     int mEventCount;
     string mLastTimerName;
+    system_clock::time_point mEndTime;
+};
+
+class TimerStartedConsumer : public IEBFTimerStartedEventConsumer {
+public:
+    explicit TimerStartedConsumer(IEBFramework& aFramework,
+                                  const string& aName)
+        : IEBFTimerStartedEventConsumer(aName)
+        , mFramework(aFramework)
+        , mSubscribeResult(mFramework.SubscribeConsumer(this)) {}
+
+    ~TimerStartedConsumer() override { mFramework.UnsubscribeConsumer(this); }
+
+    void HandleEvent(const CEBFTimerStartedEvent& aEvent) override {
+        mEndTimes.push_back(aEvent.EndTime());
+    }
+
+    EEBFResult SubscribeResult() const { return mSubscribeResult; }
+    size_t EventCount() const { return mEndTimes.size(); }
+    const system_clock::time_point& EndTime(size_t aIndex) const {
+        return mEndTimes.at(aIndex);
+    }
+
+private:
+    IEBFramework& mFramework;
+    EEBFResult mSubscribeResult;
+    vector<system_clock::time_point> mEndTimes;
 };
 
 TEST_F(CEBFTimerMgrTest, StartRejectsDuplicateNamesAndStopRemovesTimer) {
@@ -235,9 +265,36 @@ TEST_F(CEBFTimerMgrTest, ExpiredTimerNotifiesFrameworkEventConsumer) {
     // notification while the standalone timer manager works on its own thread.
     EXPECT_EQ(EEBFResOk, mFramework->Run(500));
 
-    EXPECT_GE(consumer.EventCount(), 1);
+    EXPECT_EQ(1, consumer.EventCount());
     EXPECT_EQ("manager-expiration", consumer.LastTimerName());
     EXPECT_FALSE(mTimerMgr->IsTimerActive("manager-expiration"));
+}
+ 
+TEST_F(CEBFTimerMgrTest, RepeatingTimerPublishesExpiredAndNextDeadlines) {
+    const string timerName = "manager-repeat-deadline";
+    TimerStartedConsumer startedConsumer(*mFramework, timerName);
+    TimerExpiredConsumer expiredConsumer(*mFramework, timerName);
+    ASSERT_EQ(EEBFResOk, startedConsumer.SubscribeResult());
+    ASSERT_EQ(EEBFResOk, expiredConsumer.SubscribeResult());
+
+    ASSERT_EQ(EEBFResOk, mTimerMgr->StartTimer(timerName.c_str(), 40, 1));
+    ASSERT_EQ(EEBFResOk, mFramework->Run(500));
+
+    ASSERT_EQ(2u, startedConsumer.EventCount());
+    ASSERT_EQ(1, expiredConsumer.EventCount());
+
+    const auto& initialDeadline = startedConsumer.EndTime(0);
+    const auto& expiredDeadline = expiredConsumer.EndTime();
+    const auto& nextDeadline = startedConsumer.EndTime(1);
+
+    /* The expiration event must describe the deadline that just elapsed.
+     * The restarted event must describe the next scheduled deadline. */
+    const auto deadlineDifference = duration_cast<milliseconds>(
+        expiredDeadline > initialDeadline
+            ? expiredDeadline - initialDeadline
+            : initialDeadline - expiredDeadline);
+    EXPECT_LE(deadlineDifference, milliseconds(100));
+    EXPECT_GT(nextDeadline, expiredDeadline);
 }
 
 TEST_F(CEBFTimerMgrTest, PrepareShutdownRejectsNewAndRestartedTimers) {
