@@ -70,6 +70,9 @@ int main() {
         LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Requesting graceful Run exit");
         ebf->Exit();
         runThread.join();
+
+        // Shut down EBF explicitly before its owning pointer is destroyed.
+        ebf->Shutdown();
     }
 
     return result;
