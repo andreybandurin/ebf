@@ -26,7 +26,7 @@ namespace ebf {
 
 class IEBFTimerEvent;
 
-class IEBFTimerEventConsumer : public IEBFEventConsumer {
+class EBF_EXPORT IEBFTimerEventConsumer : public IEBFEventConsumer {
 protected:
     IEBFTimerEventConsumer(const std::string& aType, const std::string& aName)
         : IEBFEventConsumer(aType), mName(aName) {}
@@ -50,7 +50,7 @@ protected:
     std::string mName;
 };
 
-class IEBFTimerEvent : public IEBFEvent {
+class EBF_EXPORT IEBFTimerEvent : public IEBFEvent {
 protected:
     IEBFTimerEvent(const std::string& aType, const std::string& aName,
                    const std::chrono::system_clock::time_point& aEndTime)
