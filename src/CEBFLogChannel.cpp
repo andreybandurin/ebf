@@ -68,11 +68,17 @@ EEBFResult CEBFLogChannelFile::Init() {
 }
 
 EEBFResult CEBFLogChannelFile::Out(char const* aStr) {
-    EEBFResult ret = EEBFResOk;
+    EEBFResult ret = EEBFResIOError;
 
     if (mFile->is_open()) {
         *mFile << aStr;
         mFile->flush();
+
+        /* A successful open does not guarantee that the write or flush
+         * completed (for example, the disk may become full). */
+        if (mFile->good()) {
+            ret = EEBFResOk;
+        }
     }
 
     return ret;
