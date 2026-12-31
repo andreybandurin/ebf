@@ -17,6 +17,7 @@ struct CPauseResumeState {
     mutex Mtx;
     condition_variable Cnd;
     unsigned int EventCount = 0;
+    EEBFResult PauseResult = EEBFResUnknown;
 };
 
 class CPauseResumeEventConsumer : public IPauseResumeEventConsumer {
@@ -41,12 +42,16 @@ public:
 
         // Pause from inside the first callback. Run() will finish this
         // callback, then stop dispatching until Resume() is requested.
+        EEBFResult pauseResult = EEBFResOk;
         if (pauseRequested) {
-            mEBF.Pause();
+            pauseResult = mEBF.Pause();
         }
 
         {
             lock_guard<mutex> lock(mState.Mtx);
+            if (pauseRequested) {
+                mState.PauseResult = pauseResult;
+            }
             ++mState.EventCount;
             LOG_INFO(mEBF, EXM_PROJECT_NAME,
                      "Event handled; total callbacks: %u",
@@ -89,14 +94,16 @@ int main() {
             ebf->SendEvent(CPauseResumeEvent());
 
             bool firstEventHandled = false;
+            EEBFResult pauseResult = EEBFResUnknown;
             {
                 unique_lock<mutex> lock(state.Mtx);
                 firstEventHandled = state.Cnd.wait_for(
                     lock, chrono::seconds(2),
                     [&state]() { return state.EventCount == 1; });
+                pauseResult = state.PauseResult;
             }
 
-            if (firstEventHandled) {
+            if (firstEventHandled && pauseResult == EEBFResOk) {
                 LOG_INFO_NA(*ebf, EXM_PROJECT_NAME,
                             "Framework is paused; queueing two more events");
                 ebf->SendEvent(CPauseResumeEvent());
@@ -114,7 +121,7 @@ int main() {
                     result = 1;
                 }
             } else {
-                cerr << "Timed out waiting for the first event!" << endl;
+                cerr << "The first event did not pause the framework!" << endl;
                 result = 1;
                 ebf->Abort();
             }
