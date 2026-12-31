@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [ main, master, dev ]
+    branches: [ '**' ]
   pull_request:
     branches: [ main, master, dev ]
 
@@ -22,6 +22,27 @@ jobs:
               -DEBF_ENABLE_COVERAGE=OFF
               -DEBF_ENABLE_ODR_CHECK=OFF
             run_tests: true
+            run_coverage: false
+
+          - name: Debug & Tests (watchdog queued)
+            build_type: Debug
+            cmake_args: >-
+              -DEBF_BUILD_TESTS=ON
+              -DEBF_BUILD_EXAMPLES=ON
+              -DEBF_CALL_WATCHDOG_DIRECTLY=OFF
+              -DEBF_ENABLE_COVERAGE=OFF
+              -DEBF_ENABLE_ODR_CHECK=OFF
+            run_tests: true
+            run_coverage: false
+
+          - name: C++11 library check
+            build_type: Release
+            cmake_args: >-
+              -DEBF_BUILD_TESTS=OFF
+              -DEBF_BUILD_EXAMPLES=ON
+              -DEBF_ENABLE_COVERAGE=OFF
+              -DEBF_ENABLE_ODR_CHECK=OFF
+            run_tests: false
             run_coverage: false
 
           - name: Release
@@ -140,3 +161,23 @@ jobs:
       - name: Run unit tests
         if: matrix.run_tests
         run: ctest --test-dir build --output-on-failure
+
+  windows-msvc:
+    name: Windows MSVC (C++11 compile check)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure CMake (MSVC, C++11)
+        run: >-
+          cmake -S . -B build-msvc -A x64
+          -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_CXX_STANDARD=11
+          -DEBF_BUILD_TESTS=OFF
+          -DEBF_BUILD_EXAMPLES=ON
+          -DEBF_ENABLE_COVERAGE=OFF
+          -DEBF_ENABLE_ODR_CHECK=OFF
+
+      - name: Build library and examples
+        run: cmake --build build-msvc --config Release --parallel
