@@ -21,7 +21,9 @@
 
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <memory>
+#include <mutex>
 #include <thread>
 
 #include "IEBFAsyncTask.hpp"
@@ -45,6 +47,49 @@ public:
 
 private:
     atomic<int> mEventCount;
+};
+
+struct FrameworkPauseTestState {
+    mutex mMtx;
+    condition_variable mCnd;
+    bool mFirstCallbackSeen = false;
+    EEBFResult mPauseResult = EEBFResUnknown;
+    int mSecondCallbackCount = 0;
+};
+
+class FrameworkPauseTestConsumer : public IFrameworkTestEventConsumer {
+public:
+    FrameworkPauseTestConsumer(IEBFramework& aFramework,
+                               FrameworkPauseTestState& aState,
+                               bool aPauseOnEvent)
+        : mFramework(aFramework)
+        , mState(aState)
+        , mPauseOnEvent(aPauseOnEvent) {}
+
+    void HandleEvent(const CFrameworkTestEvent&) override {
+        EEBFResult pauseResult = EEBFResOk;
+        if (mPauseOnEvent) {
+            // Pause from the first consumer's callback. The Run loop must
+            // observe the paused state before dispatching to the next consumer.
+            pauseResult = mFramework.Pause();
+        }
+
+        {
+            lock_guard<mutex> lock(mState.mMtx);
+            if (mPauseOnEvent) {
+                mState.mPauseResult = pauseResult;
+                mState.mFirstCallbackSeen = true;
+            } else {
+                ++mState.mSecondCallbackCount;
+            }
+        }
+        mState.mCnd.notify_all();
+    }
+
+private:
+    IEBFramework& mFramework;
+    FrameworkPauseTestState& mState;
+    bool mPauseOnEvent;
 };
 
 class FrameworkTestAsyncTask : public IEBFAsyncTask {
@@ -153,6 +198,66 @@ TEST_F(CEBFrameworkTest,
     EXPECT_EQ(EEBFResOk, mFramework->Abort());
     runThread.join();
     EXPECT_EQ(EEBFResOk, runResult);
+}
+
+TEST_F(CEBFrameworkTest,
+       PauseInFirstConsumerDefersRemainingConsumersUntilResume) {
+    FrameworkPauseTestState state;
+    FrameworkPauseTestConsumer firstConsumer(*mFramework, state, true);
+    FrameworkPauseTestConsumer secondConsumer(*mFramework, state, false);
+
+    ASSERT_EQ(EEBFResOk, mFramework->SubscribeConsumer(&firstConsumer));
+    ASSERT_EQ(EEBFResOk, mFramework->SubscribeConsumer(&secondConsumer));
+
+    EEBFResult runResult = EEBFResUnknown;
+    thread runThread([&]() {
+        runResult = mFramework->Run(EBF_MAINLOOP_TIMEOUT_INFINITE);
+    });
+
+    mFramework->SendEvent(CFrameworkTestEvent());
+
+    bool firstCallbackSeen = false;
+    {
+        unique_lock<mutex> lock(state.mMtx);
+        firstCallbackSeen = state.mCnd.wait_for(
+            lock, chrono::seconds(2),
+            [&state]() { return state.mFirstCallbackSeen; });
+    }
+
+    int secondCallbackCount = 0;
+    EEBFResult pauseResult = EEBFResUnknown;
+    if (firstCallbackSeen) {
+        {
+            lock_guard<mutex> lock(state.mMtx);
+            secondCallbackCount = state.mSecondCallbackCount;
+            pauseResult = state.mPauseResult;
+        }
+
+        // The second consumer must not receive the event while the framework
+        // is paused by the first consumer's callback.
+        EXPECT_EQ(EEBFResOk, pauseResult);
+        EXPECT_EQ(0, secondCallbackCount);
+
+        EXPECT_EQ(EEBFResOk, mFramework->Resume());
+
+        unique_lock<mutex> lock(state.mMtx);
+        const bool secondCallbackSeen = state.mCnd.wait_for(
+            lock, chrono::seconds(2),
+            [&state]() { return state.mSecondCallbackCount == 1; });
+        EXPECT_TRUE(secondCallbackSeen);
+    } else {
+        ADD_FAILURE() << "Timed out waiting for the first consumer callback";
+    }
+
+    // Always release and join the Run thread, including on timeout paths.
+    EXPECT_EQ(EEBFResOk, mFramework->Abort());
+    runThread.join();
+    EXPECT_EQ(EEBFResOk, runResult);
+
+    {
+        lock_guard<mutex> lock(state.mMtx);
+        EXPECT_EQ(1, state.mSecondCallbackCount);
+    }
 }
 
 TEST_F(CEBFrameworkTest, ConsumerSubscriptionValidatesArgumentsAndDuplicates) {
