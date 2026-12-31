@@ -251,8 +251,39 @@ if(EBF_BUILD_TESTS)
       logger-ut framework-ut eventprocessor-ut timer-ut asynctask-ut watchdog-ut
   )
 
+  # Unit tests intentionally link a static copy of the implementation.
+  # Several tests exercise private implementation classes from src/. Linking
+  # those tests against the shared library would require exporting internal
+  # symbols and would accidentally turn implementation details into ABI.
+  add_library(ebf_test_support STATIC ${EBF_SOURCE_FILES})
+  target_include_directories(
+    ebf_test_support
+    PUBLIC ${EBF_PUBLIC_INCLUDES}
+    PRIVATE ${EBF_PRIVATE_INCLUDES})
+  target_link_libraries(
+    ebf_test_support
+    PUBLIC Threads::Threads
+    PRIVATE ${EBF_PRIVATE_LIBRARIES})
+  if(EBF_LOG_LEVEL_ENUM)
+    target_compile_definitions(
+      ebf_test_support PRIVATE EBF_LOG_LEVEL_ENUM=${EBF_LOG_LEVEL_ENUM})
+  endif()
+  if(EBF_CALL_WATCHDOG_DIRECTLY)
+    target_compile_definitions(
+      ebf_test_support PUBLIC EBF_CALL_WATCHDOG_DIRECTLY)
+  endif()
+  if(EBF_ADD_LOG_CONSOLE_CHANNEL)
+    target_compile_definitions(
+      ebf_test_support PRIVATE EBF_ADD_LOG_CONSOLE_CHANNEL)
+  endif()
+  if(MSVC)
+    target_compile_options(ebf_test_support PRIVATE /W4)
+  else()
+    target_compile_options(ebf_test_support PRIVATE -Wall -Wextra -Wpedantic)
+  endif()
+
   set(TEST_INCLUDES ${CMAKE_CURRENT_SOURCE_DIR} ${EBF_PRIVATE_INCLUDES})
-  set(TEST_LIBRARIES ${PROJECT_NAME} GTest::gmock_main)
+  set(TEST_LIBRARIES ebf_test_support GTest::gmock_main)
   if(WIN32)
     list(APPEND TEST_LIBRARIES winmm)
   endif()
