@@ -44,9 +44,10 @@ private:
 };
 
 IEBFServiceProcessor* IEBFServiceProcessor::Create(IEBFrameworkInternal& aEBF) {
-    IEBFServiceProcessor* ret = new CEBFServiceProcessor(aEBF);
+    IEBFServiceProcessor* ret = nullptr;
 
     try {
+        ret = new CEBFServiceProcessor(aEBF);
         if (ret) {
             auto res = ret->init();
 
