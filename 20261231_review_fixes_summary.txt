@@ -1,6 +1,7 @@
 EBF — REVIEW FIXES SUMMARY
 Date: 2026-12-31
-Branch: 20261231_update_on_review
+Branch: 20261231_export_lib
+Parent branch: 20261231_update_on_review
 Base: dev (6d012bd2b7e23864b30f24df10ed8cefaa43e7db)
 
 1. TIMER EXPIRATION
@@ -108,3 +109,34 @@ VALIDATION STATUS
 - Run a clean configure, build and cmake --install on Linux and Windows, then
   compile a small downstream project using find_package(ebf CONFIG REQUIRED)
   and target_link_libraries(... ebf::ebf).
+
+
+8. SHARED-LIBRARY EXPORTS AND TEST LINKAGE
+- Removed the handwritten EBF_API macro from IEBFramework.hpp and applied
+  the generated EBF_EXPORT macro to the public framework interface.
+- Applied EBF_EXPORT to public non-template interfaces for tasks, events,
+  timer events and logging. Exported EBF_COMPONENT_NAME as well as the
+  existing result and task-priority lookup tables.
+- Kept CMAKE_CXX_VISIBILITY_PRESET=hidden and
+  CMAKE_VISIBILITY_INLINES_HIDDEN=YES. The shared library therefore exposes
+  explicitly annotated API symbols rather than implementation details.
+- Unit tests now link against a dedicated ebf_test_support static library
+  compiled from the same implementation sources. Tests can continue to
+  exercise private classes from src/ without exporting those classes from the
+  shared library or expanding the supported DLL/SO ABI.
+- The test support target receives the same feature definitions, warning
+  options, coverage compile flags and coverage link runtime as the shared
+  library.
+- Added Linux nm/c++filt checks for key public symbols, including the framework
+  factory, async-task result method, lookup table and component name.
+- Added a MinGW consumer smoke test that links against the generated import
+  library and creates/destroys IEBFramework.
+- Expanded Linux and MSVC installed-package smoke consumers to create and
+  destroy IEBFramework and access exported public data.
+
+VALIDATION STATUS
+- Branch created from 20261231_update_on_review at
+  271443a3e11856501f46cf4b661c60369197ef1b.
+- Changes have been committed to 20261231_export_lib.
+- CI has not yet completed for this branch. No successful build or test result
+  is claimed. Verify Linux, MinGW, MSVC, coverage and ODR configurations.
