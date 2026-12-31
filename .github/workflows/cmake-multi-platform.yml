@@ -201,8 +201,7 @@ jobs:
               return ebf::StrEEBFResult[ebf::EEBFResOk] == nullptr;
           }
           EOF
-          cmake -S install-smoke -B install-smoke/build -G Ninja
-          -DCMAKE_PREFIX_PATH="${{ github.workspace }}/install"
+          cmake -S install-smoke -B install-smoke/build -G Ninja -DCMAKE_PREFIX_PATH="${{ github.workspace }}/install"
 
       - name: Build downstream consumer
         run: cmake --build install-smoke/build --parallel
