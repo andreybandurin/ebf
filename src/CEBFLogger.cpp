@@ -646,9 +646,10 @@ void CEBFThreadStreamBuffer::Flush() {
 }
 
 IEBFLogger* IEBFLogger::Create(EEBFLogSeverity aDefaultSeverity) {
-    IEBFLogger* ret = new CEBFLogger(aDefaultSeverity);
+    IEBFLogger* ret = nullptr;
 
     try {
+        ret = new CEBFLogger(aDefaultSeverity);
         if (ret) {
             auto res = ret->init();
 
