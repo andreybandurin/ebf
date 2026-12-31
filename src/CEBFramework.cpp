@@ -74,6 +74,19 @@ private:
 
 const char* EBF_COMPONENT_NAME = "EBF";
 
+/* Shared exported names for public result and task-priority enumerations. */
+char const* StrEEBFResult[EEBFResMax + 1] = {
+    "EEBFResOk",           "EEBFResNotSupported", "EEBFResIOError",
+    "EEBFResNetError",     "EEBFResBusy",         "EEBFResTimeout",
+    "EEBFResInvalidState", "EEBFResInvalidArgument",
+    "EEBFResNoMemory",     "EEBFResAccess",       "EEBFResNoEntity",
+    "EEBFResAlreadyExists", "EEBFResPending",     "EEBFResFatal",
+    "EEBFResLowPriority",  "EEBFResUnknown",      "EEBFResMax"};
+
+char const* StrEEBFTaskPriority[EEBFTaskPriMax + 1] = {
+    "EEBFTaskPriImmediately", "EEBFTaskPriHigh", "EEBFTaskPriNormal",
+    "EEBFTaskPriLow", "EEBFTaskPriIfPossible", "EEBFTaskPriMax"};
+
 const char* CEBFramework::StrEFWState[] = {"EFWStateNotInitialized",
                                            "EFWStateIniting",
                                            "EFWStateIdle",
