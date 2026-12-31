@@ -35,9 +35,10 @@ using namespace std;
 using namespace chrono;
 
 IEBFTimerMgr* IEBFTimerMgr::Create(IEBFrameworkInternal& aEBF) {
-    IEBFTimerMgr* ret = new CEBFTimerMgr(aEBF);
+    IEBFTimerMgr* ret = nullptr;
 
     try {
+        ret = new CEBFTimerMgr(aEBF);
         if (ret) {
             auto res = ret->init();
 
