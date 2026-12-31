@@ -157,6 +157,60 @@ jobs:
         if: matrix.run_tests
         run: ctest --test-dir build --output-on-failure
 
+
+  linux-install:
+    name: Linux install & downstream consumer
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build g++
+
+      - name: Configure EBF
+        run: >
+          cmake -S . -B build-install -G Ninja
+          -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_INSTALL_PREFIX=${{ github.workspace }}/install
+          -DEBF_BUILD_TESTS=OFF
+          -DEBF_BUILD_EXAMPLES=OFF
+
+      - name: Build EBF
+        run: cmake --build build-install --parallel
+
+      - name: Install EBF
+        run: cmake --install build-install
+
+      - name: Configure downstream consumer
+        run: |
+          mkdir -p install-smoke
+          cat > install-smoke/CMakeLists.txt <<'EOF'
+          cmake_minimum_required(VERSION 3.24)
+          project(ebf_install_smoke LANGUAGES CXX)
+          find_package(ebf CONFIG REQUIRED)
+          add_executable(ebf_install_smoke main.cpp)
+          target_link_libraries(ebf_install_smoke PRIVATE ebf::ebf)
+          EOF
+          cat > install-smoke/main.cpp <<'EOF'
+          #include <EBFGeneral.hpp>
+          int main()
+          {
+              return ebf::StrEEBFResult[ebf::EEBFResOk] == nullptr;
+          }
+          EOF
+          cmake -S install-smoke -B install-smoke/build -G Ninja
+          -DCMAKE_PREFIX_PATH="${{ github.workspace }}/install"
+
+      - name: Build downstream consumer
+        run: cmake --build install-smoke/build --parallel
+
+      - name: Run downstream consumer
+        run: |
+          LD_LIBRARY_PATH="${{ github.workspace }}/install/lib:${{ github.workspace }}/install/lib64" install-smoke/build/ebf_install_smoke
+
   windows-msvc:
     name: Windows MSVC (C++11 compile check)
     runs-on: windows-latest
@@ -176,3 +230,35 @@ jobs:
 
       - name: Build library and examples
         run: cmake --build build-msvc --config Release --parallel
+
+      - name: Install EBF
+        run: cmake --install build-msvc --config Release --prefix "$env:GITHUB_WORKSPACE\\install"
+
+      - name: Configure downstream consumer
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force install-smoke | Out-Null
+          @'
+          cmake_minimum_required(VERSION 3.24)
+          project(ebf_install_smoke LANGUAGES CXX)
+          find_package(ebf CONFIG REQUIRED)
+          add_executable(ebf_install_smoke main.cpp)
+          target_link_libraries(ebf_install_smoke PRIVATE ebf::ebf)
+          '@ | Set-Content install-smoke/CMakeLists.txt
+          @'
+          #include <EBFGeneral.hpp>
+          int main()
+          {
+              return ebf::StrEEBFResult[ebf::EEBFResOk] == nullptr;
+          }
+          '@ | Set-Content install-smoke/main.cpp
+          cmake -S install-smoke -B install-smoke/build -A x64 -DCMAKE_PREFIX_PATH="$env:GITHUB_WORKSPACE\\install"
+
+      - name: Build downstream consumer
+        run: cmake --build install-smoke/build --config Release --parallel
+
+      - name: Run downstream consumer
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:GITHUB_WORKSPACE\\install\\bin;$env:PATH"
+          & "$env:GITHUB_WORKSPACE\\install-smoke\\build\\Release\\ebf_install_smoke.exe"
