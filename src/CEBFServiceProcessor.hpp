@@ -52,7 +52,7 @@ protected:
 protected:
     CEBFShutdown mShutdown;
     std::unique_ptr<IEBFServiceEventConsumer> mServiceEventConsumer;
-    static const char* StrEEBFServiceEvent[];
+    static const char* StrServiceEvent(EEBFServiceEvent aEvent);
 };
 
 }  // namespace ebf
