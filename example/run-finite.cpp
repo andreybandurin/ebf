@@ -77,6 +77,9 @@ int main() {
         ebf->SendEvent(CRunEvent());
 
         runThread.join();
+
+        // Shut down EBF explicitly after both Run calls have returned.
+        ebf->Shutdown();
     }
 
     return result;
