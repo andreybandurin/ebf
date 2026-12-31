@@ -24,7 +24,7 @@
 
 namespace ebf {
 
-const char* CEBFServiceProcessor::StrServiceEvent(EEBFServiceEvent aEvent) {
+const char* CEBFServiceProcessor::strServiceEvent(EEBFServiceEvent aEvent) {
     static const char* const names[] = {
         "EEBFServiceEventCmdNope", "EEBFServiceEventCmdPause",
         "EEBFServiceEventCmdResume", "EEBFServiceEventCmdExit",
@@ -137,18 +137,18 @@ void CEBFServiceProcessor::HandleEvent(const CEBFServiceEvent& aEvent) {
         case EEBFServiceEventThreadRun:
         case EEBFServiceEventThreadFree:
             EBF_LOG_INFO("Command received: %s",
-                         StrServiceEvent(aEvent.Data()));
+                         strServiceEvent(aEvent.Data()));
             break;
 
         case EEBFServiceEventCmdExit:
             EBF_LOG_INFO("Command received: %s",
-                         StrServiceEvent(aEvent.Data()));
+                         strServiceEvent(aEvent.Data()));
             mEBF.Abort();
             break;
 
         case EEBFServiceEventMax:
             EBF_LOG_WARNING("Command received: %s",
-                            StrServiceEvent(aEvent.Data()));
+                            strServiceEvent(aEvent.Data()));
             break;
 
         default:
