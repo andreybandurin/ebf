@@ -85,3 +85,14 @@ VALIDATION STATUS
 - These changes address the MSVC errors and warnings listed in the reported
   build log. A fresh GitHub Actions MSVC build is still required to confirm
   compilation; no local MSVC build was available in this environment.
+
+
+7. MSVC DLL LINK AND VARIADIC LOGGING FOLLOW-UP
+- StrEEBFResult and StrEEBFTaskPriority are now immutable lookup tables
+  defined with internal linkage in EBFGeneral.hpp. Applications can index
+  these tables without importing global data symbols from ebf.dll.
+- Removed the former out-of-line table definitions from CEBFramework.cpp.
+  This resolves the MSVC example-link failures for StrEEBFResult.
+- CEBFWatchdog.cpp now passes it->Name().c_str() to the variadic logging
+  macro, avoiding MSVC C4840 for passing std::string through ellipsis.
+- A fresh MSVC CI run is required to validate the DLL link and warning fix.
