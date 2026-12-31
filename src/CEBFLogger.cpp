@@ -545,32 +545,31 @@ EEBFResult CEBFChannelBuffer::LogStream(const char* aComponent,
     if (!aComponent) {
         ret = EEBFResInvalidArgument;
     } else {
+        std::string message(aMessage);
+        while (!message.empty() && '\n' == message.back()) {
+            message.pop_back();
+        }
+        message += "\n";
 
-    std::string message(aMessage);
-    while (!message.empty() && '\n' == message.back()) {
-        message.pop_back();
-    }
-    message += "\n";
-
-    if (strcmp(aComponent, EBF_COMPONENT_NAME) == 0) {
-        message = CEBFLogHelper::CleanupLogStr(message);
-    }
-
-    const std::string prefix = CEBFLogHelper::Prefix(aComponent, aSeverity);
-
-    {
-        lock_guard<mutex> lock(mMtx);
-        (void)lock;
-
-        auto it = mComponentSeverity.find(std::string(aComponent));
-        if (it != mComponentSeverity.end()) {
-            allowedSeverity = it->second;
+        if (strcmp(aComponent, EBF_COMPONENT_NAME) == 0) {
+            message = CEBFLogHelper::CleanupLogStr(message);
         }
 
-        if (aSeverity >= allowedSeverity) {
-            ret = out(prefix + message);
+        const std::string prefix = CEBFLogHelper::Prefix(aComponent, aSeverity);
+
+        {
+            lock_guard<mutex> lock(mMtx);
+            (void)lock;
+
+            auto it = mComponentSeverity.find(std::string(aComponent));
+            if (it != mComponentSeverity.end()) {
+                allowedSeverity = it->second;
+            }
+
+            if (aSeverity >= allowedSeverity) {
+                ret = out(prefix + message);
+            }
         }
-    }
     }
 
     return ret;
