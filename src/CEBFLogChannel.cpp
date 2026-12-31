@@ -256,7 +256,7 @@ EEBFResult CEBFLogChannelUART::Out(const char* aStr) {
     if (mReady) {
         size_t remaining = strlen(aStr);
 
-#if defined(__WIN32) || defined(__WIN64)
+#if defined(_WIN32) || defined(_WIN64)
         HANDLE h = static_cast<HANDLE>(mHandle);
 
         while (remaining > 0) {
@@ -306,7 +306,7 @@ EEBFResult CEBFLogChannelUART::Out(const char* aStr) {
 }
 
 void CEBFLogChannelUART::close() {
-#if defined(__WIN32) || defined(__WIN64)
+#if defined(_WIN32) || defined(_WIN64)
     if (mHandle != INVALID_HANDLE_VALUE) {
         CloseHandle(static_cast<HANDLE>(mHandle));
         mHandle = INVALID_HANDLE_VALUE;
