@@ -24,7 +24,7 @@
 #include <signal.h>
 #include <unistd.h>
 #elif defined(_WIN32) || defined(_WIN64)
-#include <Processthreadsapi.h>
+#include <windows.h>
 #endif
 
 #include "CEBFLogger.hpp"
