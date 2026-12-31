@@ -3,7 +3,18 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
   project(example LANGUAGES CXX)
 endif()
 
-set(EXM_APP_NAMES async-task event log pause-resume run shutdown timer)
+set(EXM_APP_NAMES
+    async-task
+    event
+    log
+    pause-resume
+    run
+    run-finite
+    run-one-event
+    run-all-events
+    shutdown
+    timer
+)
 
 set(EXM_INCLUDES ${CMAKE_CURRENT_SOURCE_DIR})
 set(EXM_LIBRARIES ebf)
