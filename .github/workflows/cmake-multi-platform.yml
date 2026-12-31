@@ -232,7 +232,7 @@ jobs:
         run: cmake --build build-msvc --config Release --parallel
 
       - name: Install EBF
-        run: cmake --install build-msvc --config Release --prefix "$env:GITHUB_WORKSPACE\\install"
+        run: cmake --install build-msvc --config Release --prefix "$env:GITHUB_WORKSPACE//install"
 
       - name: Configure downstream consumer
         shell: pwsh
@@ -252,7 +252,7 @@ jobs:
               return ebf::StrEEBFResult[ebf::EEBFResOk] == nullptr;
           }
           '@ | Set-Content install-smoke/main.cpp
-          cmake -S install-smoke -B install-smoke/build -A x64 -DCMAKE_PREFIX_PATH="$env:GITHUB_WORKSPACE\\install"
+          cmake -S install-smoke -B install-smoke/build -A x64 -DCMAKE_PREFIX_PATH="$env:GITHUB_WORKSPACE//install"
 
       - name: Build downstream consumer
         run: cmake --build install-smoke/build --config Release --parallel
@@ -260,5 +260,5 @@ jobs:
       - name: Run downstream consumer
         shell: pwsh
         run: |
-          $env:PATH = "$env:GITHUB_WORKSPACE\\install\\bin;$env:PATH"
-          & "$env:GITHUB_WORKSPACE\\install-smoke\\build\\Release\\ebf_install_smoke.exe"
+          $env:PATH = "$env:GITHUB_WORKSPACE//install//bin;$env:PATH"
+          & "$env:GITHUB_WORKSPACE//install-smoke//build//Release//ebf_install_smoke.exe"
