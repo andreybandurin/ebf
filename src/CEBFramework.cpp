@@ -197,31 +197,38 @@ EEBFResult CEBFramework::Run(uint32_t aMainloopTimeoutMs) {
             runThreadExitGuard.Activate();
 
             while (!exit) {
-
                 /*
-                 * Atomically enter the running state only while the framework
-                 * is still idle. A concurrent Abort()/Pause() must not be
-                 * overwritten by an unconditional assignment to Runnng.
+                 * Enter the running state only from idle. Pause() and Abort()
+                 * may change the state concurrently, so never overwrite them.
                  */
-                EFWState expectedState = EFWStateIdle;
-                if (!mState.compare_exchange_strong(expectedState,
-                                                    EFWStateRunnng)) {
-                    if (expectedState == EFWStateClosed ||
-                        expectedState == EFWStatePaused) {
-                        EBF_LOG_INFO("State is %s, exit",
-                                     StrEFWState[(int)expectedState]);
-                        break;
+                EFWState state = mState.load();
+                if (state == EFWStateIdle) {
+                    EFWState expectedState = EFWStateIdle;
+                    if (mState.compare_exchange_strong(expectedState,
+                                                       EFWStateRunnng)) {
+                        state = EFWStateRunnng;
+                    } else {
+                        state = expectedState;
                     }
                 }
 
-                // Process the queued events (if any) either within the time
-                // slot or for the special main-loop timeout values.
-                if (EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN ==
-                        aMainloopTimeoutMs ||
-                    EBF_MAINLOOP_TIMEOUT_INFINITE == aMainloopTimeoutMs ||
-                    EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN ==
-                        aMainloopTimeoutMs ||
-                    getRemainingTime(aMainloopTimeoutMs, startTime) > 0) {
+                if (state == EFWStateClosed) {
+                    EBF_LOG_INFO("State is %s, exit", StrEFWState[(int)state]);
+                    break;
+                }
+
+                /*
+                 * A paused framework keeps the Run() loop alive but does not
+                 * process events. It still follows the normal wait/timeout
+                 * handling, even when events are waiting in the queue.
+                 */
+                if (state != EFWStatePaused &&
+                    (EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN ==
+                         aMainloopTimeoutMs ||
+                     EBF_MAINLOOP_TIMEOUT_INFINITE == aMainloopTimeoutMs ||
+                     EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN ==
+                         aMainloopTimeoutMs ||
+                     getRemainingTime(aMainloopTimeoutMs, startTime) > 0)) {
                     callWatched([this]() { mEventProcessor->Tick(); });
                 }
 
@@ -230,41 +237,23 @@ EEBFResult CEBFramework::Run(uint32_t aMainloopTimeoutMs) {
                  * Run() call. Check this before querying EventProcessor again:
                  * its shutdown wait may complete as soon as this Run() exits.
                  */
-                if (EFWStateClosed == mState) {
+                state = mState.load();
+                if (state == EFWStateClosed) {
                     exit = true;
                 } else {
-                    // Return after one/all events, or sleep until new work.
-                    exit = sleepThenExit(aMainloopTimeoutMs, startTime);
+                    // Paused mode must wait for Resume(), even with queued
+                    // events.
+                    exit = sleepThenExit(aMainloopTimeoutMs, startTime,
+                                         state == EFWStatePaused);
                 }
 
                 // Do not overwrite a concurrent Pause() or Abort() transition.
-                expectedState = EFWStateRunnng;
+                EFWState expectedState = EFWStateRunnng;
                 mState.compare_exchange_strong(expectedState, EFWStateIdle);
             }
         } else {
             EBF_LOG_ERROR("Cannot start Run() thread: %s",
                           StrEEBFResult[(int)ret]);
-        }
-    }
-
-    /*
-     * Shutdown runs only after the event loop has left its event handler.
-     * This preserves the existing Abort semantics and avoids starting the
-     * coordinated shutdown from inside the service-event callback.
-     */
-    /*
-     * Do not complete an empty coordinator: a later destructor-triggered
-     * shutdown must still be able to escalate the active policy once its
-     * participants have been registered.
-     */
-    if (mState == EFWStateClosed && mServiceProcessor &&
-        mServiceProcessor->HasShutdownParticipants() &&
-        ShutdownState() != EEBFShutdownStateCompleted) {
-        // Preserve a policy that may already have been requested externally.
-        EEBFResult shutdownResult = Shutdown(ShutdownPolicy());
-
-        if (ret == EEBFResOk) {
-            ret = shutdownResult;
         }
     }
 
@@ -710,6 +699,9 @@ EEBFResult CEBFramework::init() {
             ret = EEBFResNoMemory;
             break;
         }
+#ifdef EBF_ADD_LOG_CONSOLE_CHANNEL
+        mLogger->AddLogChannel(EEBFLogChannelConsole);
+#endif
 
         EBF_LOG_DEBUG_NA("Initing...");
         mEventProcessor.reset(IEBFEventProcessor::Create(*this));
@@ -847,9 +839,10 @@ uint32_t CEBFramework::getRemainingTime(
 }
 
 bool CEBFramework::sleepThenExit(uint32_t aMainloopTimeoutMs,
-                                 const steady_clock::time_point& aStartTime) {
+                                 const steady_clock::time_point& aStartTime,
+                                 bool aWaitEvenIfEvents) {
     bool ret = false;
-    bool sleep = NothingToDo();
+    bool sleep = aWaitEvenIfEvents || NothingToDo();
 
     if (sleep && EBF_MAINLOOP_TIMEOUT_INFINITE == aMainloopTimeoutMs) {
         unique_lock<mutex> lock(mSleepMtx);

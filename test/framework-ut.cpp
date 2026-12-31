@@ -1,0 +1,252 @@
+/*
+ * framework-ut.cpp - Unit tests for CEBFramework
+ * Copyright (C) 2026 Andrey Bandurin <Andrey.Bandurin@gmail.com>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://gnu.org>.
+ */
+
+#include <gmock/gmock.h>
+#include <gtest/gtest.h>
+
+#include <atomic>
+#include <chrono>
+#include <memory>
+#include <thread>
+
+#include "IEBFAsyncTask.hpp"
+#include "IEBFramework.hpp"
+#include "TEBFEvent.hpp"
+
+namespace {
+
+using namespace std;
+using namespace ebf;
+
+EBF_DECLARE_EVENT(CFrameworkTestEvent, IFrameworkTestEventConsumer)
+
+class FrameworkTestEventConsumer : public IFrameworkTestEventConsumer {
+public:
+    FrameworkTestEventConsumer() : mEventCount(0) {}
+
+    void HandleEvent(const CFrameworkTestEvent&) override { ++mEventCount; }
+
+    int EventCount() const { return mEventCount.load(); }
+
+private:
+    atomic<int> mEventCount;
+};
+
+class FrameworkTestAsyncTask : public IEBFAsyncTask {
+public:
+    FrameworkTestAsyncTask()
+        : IEBFAsyncTask("framework-ut-async-task", EEBFTaskPriNormal,
+                        EBF_NO_WATCHDOG)
+        , mExecuted(make_shared<atomic_bool>(false)) {}
+
+    EEBFResult Exec(IEBFramework&) override {
+        mExecuted->store(true);
+        return EEBFResOk;
+    }
+
+    shared_ptr<IEBFAsyncTask> Clone() const override {
+        return make_shared<FrameworkTestAsyncTask>(*this);
+    }
+
+    bool Executed() const { return mExecuted->load(); }
+
+private:
+    shared_ptr<atomic_bool> mExecuted;
+};
+
+class CEBFrameworkTest : public ::testing::Test {
+protected:
+    void SetUp() override {
+        mFramework.reset(IEBFramework::Create(EBF_MAINLOOP_TIMEOUT_INFINITE,
+                                              EBF_NO_WATCHDOG,
+                                              EEBFLogSeverityMax));
+        ASSERT_NE(nullptr, mFramework.get());
+    }
+
+    unique_ptr<IEBFramework> mFramework;
+};
+
+TEST_F(CEBFrameworkTest, CreateInitializesFramework) {
+    EXPECT_TRUE(mFramework->NothingToDo());
+    EXPECT_EQ(EEBFResOk, mFramework->Pause());
+    EXPECT_EQ(EEBFResOk, mFramework->Resume());
+}
+
+TEST(CEBFrameworkLifecycleTest, RepeatedCreateShutdownAndDestroy) {
+    // Each framework instance starts its own timer worker. Repeating the full
+    // lifecycle stresses the worker's transition from condition-variable wait
+    // to shutdown, including the notification-before-wait race.
+    for (int i = 0; i < 500; ++i) {
+        unique_ptr<IEBFramework> framework(
+            IEBFramework::Create(EBF_MAINLOOP_TIMEOUT_INFINITE, EBF_NO_WATCHDOG,
+                                 EEBFLogSeverityMax));
+        ASSERT_NE(nullptr, framework.get()) << "Iteration: " << i;
+        EXPECT_EQ(EEBFResOk, framework->Shutdown()) << "Iteration: " << i;
+        framework.reset();
+    }
+}
+
+TEST_F(CEBFrameworkTest, PauseAndResumeValidateStateTransitions) {
+    EXPECT_EQ(EEBFResOk, mFramework->Pause());
+    EXPECT_EQ(EEBFResInvalidState, mFramework->Pause());
+
+    EXPECT_EQ(EEBFResOk, mFramework->Resume());
+    EXPECT_EQ(EEBFResInvalidState, mFramework->Resume());
+}
+
+TEST_F(CEBFrameworkTest, PausedRunHonorsFiniteMainloopTimeout) {
+    FrameworkTestEventConsumer consumer;
+    ASSERT_EQ(EEBFResOk, mFramework->SubscribeConsumer(&consumer));
+
+    mFramework->SendEvent(CFrameworkTestEvent());
+    ASSERT_EQ(EEBFResOk, mFramework->Pause());
+
+    EXPECT_EQ(EEBFResOk, mFramework->Run(60));
+    EXPECT_EQ(0, consumer.EventCount());
+
+    EXPECT_EQ(EEBFResOk, mFramework->Resume());
+    EXPECT_EQ(EEBFResOk, mFramework->Run(EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN));
+    EXPECT_EQ(1, consumer.EventCount());
+}
+
+TEST_F(CEBFrameworkTest,
+       RunDoesNotProcessEventsWhilePausedAndResumesAfterResume) {
+    FrameworkTestEventConsumer consumer;
+    ASSERT_EQ(EEBFResOk, mFramework->SubscribeConsumer(&consumer));
+
+    // Queue work before Run() starts. Paused Run() must wait rather than
+    // repeatedly processing the queue or spinning while work is pending.
+    mFramework->SendEvent(CFrameworkTestEvent());
+    ASSERT_EQ(EEBFResOk, mFramework->Pause());
+
+    EEBFResult runResult = EEBFResUnknown;
+    thread runThread(
+        [&]() { runResult = mFramework->Run(EBF_MAINLOOP_TIMEOUT_INFINITE); });
+
+    this_thread::sleep_for(chrono::milliseconds(30));
+    EXPECT_EQ(0, consumer.EventCount());
+
+    EXPECT_EQ(EEBFResOk, mFramework->Resume());
+
+    const auto deadline = chrono::steady_clock::now() + chrono::seconds(2);
+    while (consumer.EventCount() == 0 &&
+           chrono::steady_clock::now() < deadline) {
+        this_thread::sleep_for(chrono::milliseconds(1));
+    }
+
+    EXPECT_EQ(1, consumer.EventCount());
+    EXPECT_EQ(EEBFResOk, mFramework->Abort());
+    runThread.join();
+    EXPECT_EQ(EEBFResOk, runResult);
+}
+
+TEST_F(CEBFrameworkTest, ConsumerSubscriptionValidatesArgumentsAndDuplicates) {
+    FrameworkTestEventConsumer consumer;
+
+    EXPECT_EQ(EEBFResInvalidArgument, mFramework->SubscribeConsumer(nullptr));
+    EXPECT_EQ(EEBFResOk, mFramework->SubscribeConsumer(&consumer));
+    EXPECT_EQ(EEBFResAlreadyExists, mFramework->SubscribeConsumer(&consumer));
+
+    EXPECT_EQ(EEBFResOk, mFramework->UnsubscribeConsumer(&consumer));
+    EXPECT_EQ(EEBFResInvalidArgument,
+              mFramework->UnsubscribeConsumer(&consumer));
+
+    // A removed consumer can be subscribed again before the next queue cleanup.
+    EXPECT_EQ(EEBFResOk, mFramework->SubscribeConsumer(&consumer));
+}
+
+TEST_F(CEBFrameworkTest, RunAllProcessesEveryQueuedEvent) {
+    FrameworkTestEventConsumer consumer;
+    ASSERT_EQ(EEBFResOk, mFramework->SubscribeConsumer(&consumer));
+
+    mFramework->SendEvent(CFrameworkTestEvent());
+    mFramework->SendEvent(CFrameworkTestEvent());
+    EXPECT_FALSE(mFramework->NothingToDo());
+
+    EXPECT_EQ(EEBFResOk, mFramework->Run(EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN));
+
+    EXPECT_EQ(2, consumer.EventCount());
+    EXPECT_TRUE(mFramework->NothingToDo());
+}
+
+TEST_F(CEBFrameworkTest, RunOneProcessesOnlyOneQueuedEvent) {
+    FrameworkTestEventConsumer consumer;
+    ASSERT_EQ(EEBFResOk, mFramework->SubscribeConsumer(&consumer));
+
+    mFramework->SendEvent(CFrameworkTestEvent());
+    mFramework->SendEvent(CFrameworkTestEvent());
+
+    EXPECT_EQ(EEBFResOk, mFramework->Run(EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN));
+
+    EXPECT_EQ(1, consumer.EventCount());
+    EXPECT_FALSE(mFramework->NothingToDo());
+
+    EXPECT_EQ(EEBFResOk, mFramework->Run(EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN));
+
+    EXPECT_EQ(2, consumer.EventCount());
+    EXPECT_TRUE(mFramework->NothingToDo());
+}
+
+TEST_F(CEBFrameworkTest, EventCanBeDeliveredToSpecificConsumer) {
+    FrameworkTestEventConsumer firstConsumer;
+    FrameworkTestEventConsumer secondConsumer;
+
+    ASSERT_EQ(EEBFResOk, mFramework->SubscribeConsumer(&firstConsumer));
+    ASSERT_EQ(EEBFResOk, mFramework->SubscribeConsumer(&secondConsumer));
+
+    mFramework->SendEvent(CFrameworkTestEvent(&secondConsumer));
+    EXPECT_EQ(EEBFResOk, mFramework->Run(EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN));
+
+    EXPECT_EQ(0, firstConsumer.EventCount());
+    EXPECT_EQ(1, secondConsumer.EventCount());
+}
+
+TEST_F(CEBFrameworkTest, TimerLifecycleReportsActiveAndMissingTimers) {
+    EXPECT_EQ(EEBFResOk, mFramework->StartTimer("framework-ut", 60000, 1));
+    EXPECT_TRUE(mFramework->IsTimerActive("framework-ut"));
+
+    EXPECT_EQ(EEBFResAlreadyExists,
+              mFramework->StartTimer("framework-ut", 60000, 1));
+
+    EXPECT_EQ(EEBFResOk, mFramework->RestartTimer("framework-ut", 60000, 1));
+    EXPECT_EQ(EEBFResOk, mFramework->StopTimer("framework-ut"));
+    EXPECT_FALSE(mFramework->IsTimerActive("framework-ut"));
+    EXPECT_EQ(EEBFResNoEntity, mFramework->StopTimer("framework-ut"));
+}
+
+TEST_F(CEBFrameworkTest, AsyncTaskIsExecutedAndDrainedDuringShutdown) {
+    FrameworkTestAsyncTask task;
+
+    EXPECT_EQ(EEBFResOk, mFramework->ExecAsyncTask(task));
+    EXPECT_EQ(EEBFResOk, mFramework->Shutdown());
+    EXPECT_TRUE(task.Executed());
+}
+
+TEST_F(CEBFrameworkTest, ShutdownIsIdempotentAndRejectsNewWork) {
+    EXPECT_EQ(EEBFResOk, mFramework->Shutdown());
+    EXPECT_EQ(EEBFResOk, mFramework->Shutdown());
+
+    FrameworkTestEventConsumer consumer;
+    EXPECT_EQ(EEBFResInvalidState, mFramework->SubscribeConsumer(&consumer));
+    EXPECT_EQ(EEBFResInvalidState,
+              mFramework->StartTimer("after-shutdown", 1000, 1));
+    EXPECT_EQ(EEBFResInvalidState,
+              mFramework->Run(EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN));
+}
+
+}  // namespace

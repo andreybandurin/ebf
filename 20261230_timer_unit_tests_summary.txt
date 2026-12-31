@@ -1,0 +1,36 @@
+EBF timer unit tests
+====================
+
+Branch: 20261229_ut_review_chatgpt
+Base revision: ecc823b9678492208c4d7dd51d0ad15eecdc2ed9
+
+Added
+-----
+- test/timer-ut.cpp: unit tests for CEBFTimer and CEBFTimerMgr.
+- CMakeLists.txt: registered timer-ut in TEST_APP_NAMES.
+
+CEBFTimer coverage
+------------------
+- Constructor state and initial deadline.
+- Finite repeat countdown and deactivation.
+- Infinite repeat behavior.
+- Restart updates timeout, repeat count, and deadline.
+- Zero-repeat inactive state.
+
+CEBFTimerMgr coverage
+---------------------
+- Start, duplicate-name rejection, stop, and unknown timer handling.
+- Restart of existing and unknown timers.
+- Expiration notification delivered through the framework event processor.
+- Shutdown preparation rejects new/restarted timers; shutdown completion is
+  awaited and finalized explicitly.
+
+The manager is instantiated independently through IEBFTimerMgr::Create().
+The framework is used only as the provider of IEBFrameworkInternal services
+and event delivery. The standalone manager is stopped before its framework
+dependency is destroyed.
+
+Validation
+----------
+The changes were committed to the existing review branch. Build and tests
+have not been run as part of this change; verify on Ubuntu and Windows.

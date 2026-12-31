@@ -61,7 +61,8 @@ public:
 
 protected:
     EEBFResult init() override;
-    void enqueueNextTask();
+    bool enqueueNextTask(
+        const std::shared_ptr<IEBFAsyncTask>& aTrackedTask = nullptr);
     EEBFResult applyShutdownPolicy(uint32_t aPolicy);
     void requestWorkerExit();
     void notifyShutdownCompletion();

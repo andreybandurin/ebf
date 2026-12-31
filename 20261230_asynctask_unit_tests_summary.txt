@@ -1,0 +1,53 @@
+Unit tests for CEBFAsyncTaskProcessor and CEBFAsyncTaskThread
+==============================================================
+
+Branch
+------
+20261229_ut_review_chatgpt
+
+Test target
+-----------
+asynctask-ut
+
+Source file
+-----------
+test/asynctask-ut.cpp
+
+Coverage
+--------
+CEBFAsyncTaskProcessor:
+- Executes a task and publishes its completion event through the framework.
+- Rejects a duplicate task while the original task is still running.
+- Accepts a batch of short-lived tasks, covering the fast-completion/admission
+  race in ExecAsyncTask().
+- Rejects new tasks after shutdown preparation.
+
+CEBFAsyncTaskThread:
+- Executes a task when the worker is controlled directly, returns to the Empty
+  state, and supports orderly RequestExit(), WaitForExit(), and Join().
+- Rejects a second task while the current task is running.
+
+Test support and lifecycle
+--------------------------
+- The tests instantiate IEBFAsyncTaskProcessor independently. The framework
+  supplies event delivery, watchdog, and shutdown-thread registration services.
+- CEBFAsyncTaskThread is instantiated directly for worker-level tests while
+  using the standalone processor for its completion callbacks.
+- Test tasks share synchronized state with the test thread, avoiding timing
+  assumptions when checking task start, completion, and release.
+- The standalone processor is shut down through its IEBFShutdownParticipant
+  phases and destroyed before the framework dependency.
+- Directly created workers are explicitly stopped and joined before fixture
+  teardown.
+
+Build integration
+-----------------
+- Added asynctask-ut to TEST_APP_NAMES in CMakeLists.txt.
+- The test target follows the existing GoogleTest/GoogleMock test setup.
+
+Validation
+----------
+The source and CMake changes have been committed to the branch. Build and test
+execution have not been performed in this environment. Please run asynctask-ut
+on Ubuntu and Windows, preferably repeatedly to exercise the asynchronous
+worker scheduling and fast-task admission paths.

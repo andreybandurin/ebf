@@ -137,7 +137,8 @@ protected:
         uint32_t aMainloopTimeoutMs,
         const std::chrono::steady_clock::time_point& startTime) const;
     bool sleepThenExit(uint32_t aMainloopTimeoutMs,
-                       const std::chrono::steady_clock::time_point& aStartTime);
+                       const std::chrono::steady_clock::time_point& aStartTime,
+                       bool aWaitEvenIfEvents = false);
 
 protected:
     std::atomic<EFWState> mState;
