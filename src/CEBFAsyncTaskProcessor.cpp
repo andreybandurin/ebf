@@ -583,7 +583,7 @@ bool CEBFAsyncTaskProcessor::enqueueNextTask(
                             EBF_LOG_DEBUG(
                                 "Cannot run %s async task, result: %s, remove "
                                 "it",
-                                task->Name().c_str(), StrEEBFResult[(int)res]);
+                                task->Name().c_str(), StrEEBFResult(res));
                             mActiveAsyncTask.pop_back();
                             mEBF.NotifyAsyncTaskCompleted(
                                 task->Name(),
