@@ -151,7 +151,8 @@ message(STATUS "EBF libraries: ${EBF_LIBRARIES}")
 
 include(GenerateExportHeader)
 add_library(${PROJECT_NAME} SHARED ${EBF_INCLUDE_FILES} ${EBF_SOURCE_FILES})
-generate_export_header(${PROJECT_NAME} EXPORT_MACRO_NAME EBF_EXPORT)
+generate_export_header(${PROJECT_NAME} EXPORT_MACRO_NAME EBF_EXPORT
+                           STATIC_DEFINE EBF_STATIC_DEFINE)
 target_include_directories(
   ${PROJECT_NAME}
   PUBLIC
@@ -256,6 +257,9 @@ if(EBF_BUILD_TESTS)
   # those tests against the shared library would require exporting internal
   # symbols and would accidentally turn implementation details into ABI.
   add_library(ebf_test_support STATIC ${EBF_SOURCE_FILES})
+  # The test support library is a static copy, so public declarations must
+  # not be marked dllimport when compiling it or its dependent test targets.
+  target_compile_definitions(ebf_test_support PUBLIC EBF_STATIC_DEFINE)
   target_include_directories(
     ebf_test_support
     PUBLIC ${EBF_PUBLIC_INCLUDES}
