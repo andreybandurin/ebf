@@ -71,7 +71,7 @@ public:
                    const std::string& aMessage);
 
 protected:
-    void out(const std::string& aStr);
+    EEBFResult out(const std::string& aStr);
     int overflow(int ch) override {
 
         if (ch == traits_type::eof()) {
@@ -87,7 +87,7 @@ protected:
         return ch;
     }
     int sync() override;
-    void flush();
+    EEBFResult flush();
 
 protected:
     CEBFLogger& mLogger;
