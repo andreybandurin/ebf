@@ -54,9 +54,16 @@ private:
     std::atomic_bool mRemoved;
 };
 
-const char* CEBFEventProcessor::StrEEPState[] = {
-    "EEPStateNotInitialized", "EEPStateIdle", "EEPStateEventProcessing",
-    "EEPStateMax"};
+const char* CEBFEventProcessor::StrState(EEPState aState) {
+    static const char* const names[] = {
+        "EEPStateNotInitialized", "EEPStateIdle", "EEPStateEventProcessing",
+        "EEPStateMax"};
+    static_assert(sizeof(names) / sizeof(names[0]) == EEPStateMax + 1,
+                  "EEPState name table size mismatch");
+    const int index = static_cast<int>(aState);
+    return (index >= 0 && index <= EEPStateMax) ? names[index]
+                                                : names[EEPStateMax];
+}
 
 IEBFEventProcessor* IEBFEventProcessor::Create(IEBFrameworkInternal& aEBF) {
     IEBFEventProcessor* ret = nullptr;
@@ -86,9 +93,6 @@ CEBFEventProcessor::CEBFEventProcessor(IEBFrameworkInternal& aParent)
     : IEBFEventProcessor(aParent)
     , mState(EEPStateNotInitialized)
     , mConsumerIt(mConsumerList.cend()) {
-    static_assert(
-        sizeof(StrEEPState) / sizeof(StrEEPState[0]) == EEPStateMax + 1,
-        "StrEEPState & EEPState size mismatch");
     EBF_TRACE_FUNC();
 }
 
@@ -276,8 +280,8 @@ void CEBFEventProcessor::Tick() {
     }
 
     if (old_state != mState) {
-        EBF_LOG_DEBUG("State %s => %s", StrEEPState[(int)old_state],
-                      StrEEPState[(int)mState]);
+        EBF_LOG_DEBUG("State %s => %s", StrState(old_state),
+                      StrState(mState));
     }
 }
 
@@ -378,7 +382,7 @@ EEBFResult CEBFEventProcessor::init() {
         EBF_LOG_DEBUG_NA("Initied");
     } else {
         ret = EEBFResInvalidState;
-        EBF_LOG_ERROR("Wrong state: %s!", StrEEPState[(int)mState]);
+        EBF_LOG_ERROR("Wrong state: %s!", StrState(mState));
     }
 
     return ret;
