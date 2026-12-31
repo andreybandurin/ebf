@@ -1,7 +1,7 @@
 EBF — REVIEW FIXES SUMMARY
 Date: 2026-12-31
-Branch: 20261231_export_lib
-Parent branch: 20261231_update_on_review
+Branch: 20261231_update_on_review
+Parent branch: dev
 Base: dev (6d012bd2b7e23864b30f24df10ed8cefaa43e7db)
 
 1. TIMER EXPIRATION
