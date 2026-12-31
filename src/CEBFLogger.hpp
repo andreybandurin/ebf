@@ -67,8 +67,8 @@ public:
     EEBFResult Log(const char* aFormat, va_list aArgs);
     EEBFResult Log(const char* aComponent, EEBFLogSeverity aSeverity,
                    const char* aFormat, va_list aArgs);
-    void LogStream(const char* aComponent, EEBFLogSeverity aSeverity,
-                   const std::string& aMessage);
+    EEBFResult LogStream(const char* aComponent, EEBFLogSeverity aSeverity,
+                         const std::string& aMessage);
 
 protected:
     EEBFResult out(const std::string& aStr);
@@ -109,7 +109,7 @@ protected:
     int sync() override;
 
 private:
-    void Flush();
+    EEBFResult Flush();
 
     CEBFLogger& mLogger;
     std::string mComponent;
@@ -196,8 +196,8 @@ protected:
 private:
     friend class CEBFThreadStreamBuffer;
     std::ostream& Stream(const char* aComponent, EEBFLogSeverity aSeverity);
-    void WriteStream(const char* aComponent, EEBFLogSeverity aSeverity,
-                     const std::string& aMessage);
+    EEBFResult WriteStream(const char* aComponent, EEBFLogSeverity aSeverity,
+                           const std::string& aMessage);
 
     std::mutex mThreadStreamMtx;
     std::map<std::thread::id, std::unique_ptr<CEBFThreadStream>> mThreadStreams;
