@@ -63,6 +63,9 @@ int main() {
         // Three events delivered to two consumers produce six callbacks.
         LOG_INFO_NA(*ebf, EXM_PROJECT_NAME,
                     "Expected result: three events and six HandleEvent calls");
+
+        // Complete the framework lifecycle before destroying its instance.
+        ebf->Shutdown();
     }
 
     return result;
