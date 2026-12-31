@@ -25,7 +25,7 @@
 
 namespace ebf {
 
-class IEBFLogChannel {
+class EBF_EXPORT IEBFLogChannel {
 public:
     IEBFLogChannel(EEBFLogChannel aType) : mType(aType) {}
     IEBFLogChannel(const IEBFLogChannel&) = delete;
@@ -58,7 +58,7 @@ private:
     static const char* StrEEBFLogChannel[];
 };
 
-class IEBFLogger : public std::ostream {
+class EBF_EXPORT IEBFLogger : public std::ostream {
 protected:
     IEBFLogger(std::streambuf* streamBuf) : std::ostream(streamBuf) {}
 
