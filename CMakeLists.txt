@@ -262,7 +262,7 @@ if(EBF_BUILD_TESTS)
     PRIVATE ${EBF_PRIVATE_INCLUDES})
   target_link_libraries(
     ebf_test_support
-    PUBLIC Threads::Threads
+    PUBLIC Threads::Threads ebf_coverage_link
     PRIVATE ${EBF_PRIVATE_LIBRARIES})
   if(EBF_LOG_LEVEL_ENUM)
     target_compile_definitions(
