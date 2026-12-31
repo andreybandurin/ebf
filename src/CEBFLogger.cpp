@@ -122,7 +122,7 @@ EEBFResult CEBFChannelBuffer::AddLogChannel(EEBFLogChannel aType) {
         mLogger.LogError(EBF_COMPONENT_NAME,
                          "%s: Cannot create log channel %s, error: %s!",
                          PRETTY_FUNCTION, IEBFLogChannel::StrType(aType),
-                         StrEEBFResult[(int)ret]);
+                         StrEEBFResult(ret));
     }
 
     return ret;
@@ -179,7 +179,7 @@ EEBFResult CEBFChannelBuffer::AddLogChannel(EEBFLogChannel aType,
         mLogger.LogError(EBF_COMPONENT_NAME,
                          "%s: Cannot create log channel %s, error: %s!",
                          PRETTY_FUNCTION, IEBFLogChannel::StrType(aType),
-                         StrEEBFResult[(int)ret]);
+                         StrEEBFResult(ret));
     }
 
     return ret;
@@ -239,7 +239,7 @@ EEBFResult CEBFChannelBuffer::AddLogChannel(EEBFLogChannel aType,
             EBF_COMPONENT_NAME,
             "%s: Cannot create log channel %s, file: %s, error: %s!",
             PRETTY_FUNCTION, IEBFLogChannel::StrType(aType), aFilePathname,
-            StrEEBFResult[(int)ret]);
+            StrEEBFResult(ret));
     }
 
     return ret;
@@ -299,7 +299,7 @@ EEBFResult CEBFChannelBuffer::AddLogChannel(EEBFLogChannel aType,
         mLogger.LogError(EBF_COMPONENT_NAME,
                          "%s: Cannot create log channel %s, error: %s!",
                          PRETTY_FUNCTION, IEBFLogChannel::StrType(aType),
-                         StrEEBFResult[(int)ret]);
+                         StrEEBFResult(ret));
     }
 
     return ret;
@@ -340,7 +340,7 @@ EEBFResult CEBFChannelBuffer::AddLogChannel(
         mLogger.LogError(
             EBF_COMPONENT_NAME, "%s: Cannot create log channel %s, error: %s!",
             PRETTY_FUNCTION, IEBFLogChannel::StrType(aChannel->Type()),
-            StrEEBFResult[(int)ret]);
+            StrEEBFResult(ret));
     }
 
     return ret;
@@ -378,7 +378,7 @@ EEBFResult CEBFChannelBuffer::RemoveLogChannel(EEBFLogChannel aType) {
         mLogger.LogError(EBF_COMPONENT_NAME,
                          "%s: Cannot remove log channel %s, error: %s!",
                          PRETTY_FUNCTION, IEBFLogChannel::StrType(aType),
-                         StrEEBFResult[(int)ret]);
+                         StrEEBFResult(ret));
     }
 
     return ret;
@@ -432,7 +432,7 @@ EEBFResult CEBFChannelBuffer::RemoveLogChannel(
         mLogger.LogError(EBF_COMPONENT_NAME,
                          "%s: Cannot remove log channel %s, error: %s!",
                          PRETTY_FUNCTION, IEBFLogChannel::StrType(aType),
-                         StrEEBFResult[(int)ret]);
+                         StrEEBFResult(ret));
     }
 
     return ret;
