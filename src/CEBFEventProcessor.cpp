@@ -54,7 +54,7 @@ private:
     std::atomic_bool mRemoved;
 };
 
-const char* CEBFEventProcessor::StrState(EEPState aState) {
+const char* CEBFEventProcessor::strState(EEPState aState) {
     static const char* const names[] = {
         "EEPStateNotInitialized", "EEPStateIdle", "EEPStateEventProcessing",
         "EEPStateMax"};
@@ -280,8 +280,8 @@ void CEBFEventProcessor::Tick() {
     }
 
     if (old_state != mState) {
-        EBF_LOG_DEBUG("State %s => %s", StrState(old_state),
-                      StrState(mState));
+        EBF_LOG_DEBUG("State %s => %s", strState(old_state),
+                      strState(mState));
     }
 }
 
@@ -382,7 +382,7 @@ EEBFResult CEBFEventProcessor::init() {
         EBF_LOG_DEBUG_NA("Initied");
     } else {
         ret = EEBFResInvalidState;
-        EBF_LOG_ERROR("Wrong state: %s!", StrState(mState));
+        EBF_LOG_ERROR("Wrong state: %s!", strState(mState));
     }
 
     return ret;
