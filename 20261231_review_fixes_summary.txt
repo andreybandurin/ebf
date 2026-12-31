@@ -64,3 +64,24 @@ VALIDATION STATUS
 - The code has not been built locally in this environment.
 - Please verify the complete workflow, especially Linux C++11, watchdog OFF,
   and Windows MSVC jobs, before merging.
+
+
+6. MSVC COMPATIBILITY FOLLOW-UP
+- CEBFAsyncTaskThread includes cxxabi.h and catches abi::__forced_unwind
+  only for GNU/POSIX builds. MSVC now uses the standard catch-all path while
+  POSIX deferred-cancellation unwind continues to propagate.
+- CEBFLogChannelUART constructor uses complete platform-specific initializer
+  lists. This avoids the preprocessor leaving a dangling comma before the
+  first member initializer on MSVC.
+- CEBFWatchdog includes windows.h instead of including
+  Processthreadsapi.h directly, ensuring Windows SDK target architecture
+  definitions are established before dependent declarations.
+- CEBFLogChannelCSVFile uses size_t for string lengths and offsets, avoiding
+  narrowing conversions reported by /W4.
+- CEBFramework::getRemainingTime compares elapsed time before subtracting,
+  avoiding signed/unsigned arithmetic and the C4244 warning.
+- Logger and timer timestamp formatting use bounded snprintf calls.
+  CEBFTimerMgr uses localtime_s on Windows and localtime_r on POSIX.
+- These changes address the MSVC errors and warnings listed in the reported
+  build log. A fresh GitHub Actions MSVC build is still required to confirm
+  compilation; no local MSVC build was available in this environment.
