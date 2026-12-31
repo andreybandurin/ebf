@@ -249,4 +249,18 @@ TEST_F(CEBFrameworkTest, ShutdownIsIdempotentAndRejectsNewWork) {
               mFramework->Run(EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN));
 }
 
+TEST(EBFGeneralTest, EnumNameLookupFunctionsReturnStableNames) {
+    EXPECT_STREQ("EEBFResOk", StrEEBFResult(EEBFResOk));
+    EXPECT_STREQ("EEBFResMax", StrEEBFResult(EEBFResMax));
+    EXPECT_STREQ("EEBFResMax",
+                 StrEEBFResult(static_cast<EEBFResult>(-1)));
+
+    EXPECT_STREQ("EEBFTaskPriNormal",
+                 StrEEBFTaskPriority(EEBFTaskPriNormal));
+    EXPECT_STREQ("EEBFTaskPriMax",
+                 StrEEBFTaskPriority(EEBFTaskPriMax));
+    EXPECT_STREQ("EEBFTaskPriMax",
+                 StrEEBFTaskPriority(static_cast<EEBFTaskPriority>(-1)));
+}
+
 }  // namespace
