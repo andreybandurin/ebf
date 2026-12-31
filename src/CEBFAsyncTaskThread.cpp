@@ -44,16 +44,20 @@ namespace ebf {
 
 using namespace std;
 
-const char* CEBFAsyncTaskThread::StrEATState[] = {
-    "EATStateEmpty",  "EATStateRunning", "EATStateActive",
-    "EATStateFailed", "EATStateExited",  "EATStateMax"};
+const char* CEBFAsyncTaskThread::StrState(EATState aState) {
+    static const char* const names[] = {
+        "EATStateEmpty", "EATStateRunning", "EATStateActive",
+        "EATStateFailed", "EATStateExited", "EATStateMax"};
+    static_assert(sizeof(names) / sizeof(names[0]) == EATStateMax + 1,
+                  "EATState name table size mismatch");
+    const int index = static_cast<int>(aState);
+    return (index >= 0 && index <= EATStateMax) ? names[index]
+                                                : names[EATStateMax];
+}
 
 CEBFAsyncTaskThread::CEBFAsyncTaskThread(IEBFrameworkInternal& aEBF,
                                          CEBFAsyncTaskProcessor& aProcessor)
     : mEBF(aEBF), mProcessor(aProcessor), mState(EATStateEmpty), mExit(false) {
-    static_assert(
-        sizeof(StrEATState) / sizeof(StrEATState[0]) == EATStateMax + 1,
-        "StrEATState & EEATState size mismatch");
     EBF_TRACE_FUNC();
     try {
         mThread = std::move(thread([this] { exec(); }));
@@ -315,7 +319,7 @@ EEBFResult CEBFAsyncTaskThread::Exec(
 
     if (mState != EATStateEmpty) {
         EBF_LOG_ERROR("Task state is %s, cannot set new task %s!",
-                      StrEATState[(int)mState], aTask->Name().c_str());
+                      StrState(mState), aTask->Name().c_str());
         ret = EEBFResInvalidState;
     } else {
 
@@ -327,7 +331,7 @@ EEBFResult CEBFAsyncTaskThread::Exec(
                 EBF_LOG_ERROR(
                     "Task state is %s but the task is not empty, cannot set "
                     "it!",
-                    StrEATState[(int)mState], aTask->Name().c_str());
+                    StrState(mState), aTask->Name().c_str());
             }
 
             mTask = aTask;
@@ -475,7 +479,7 @@ void CEBFAsyncTaskThread::exec() {
                 }
 
                 EBF_LOG_INFO("Task %s completed, result: %s",
-                             task->Name().c_str(), StrEEBFResult[(int)res]);
+                             task->Name().c_str(), StrEEBFResult(res));
                 if (!resEvent) {
                     resEvent = make_shared<CEBFAsyncTaskCompletedEvent>(
                         task->Name(), res);
@@ -496,10 +500,10 @@ void CEBFAsyncTaskThread::exec() {
                 if (task) {
                     EBF_LOG_ERROR("Cannot run task %s, wrong state: %s!",
                                   task->Name().c_str(),
-                                  StrEATState[(int)mState]);
+                                  StrState(mState));
                 } else {
                     EBF_LOG_ERROR("Cannot run task, wrong state: %s!",
-                                  StrEATState[(int)mState]);
+                                  StrState(mState));
                 }
             }
         }
