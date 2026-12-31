@@ -12,7 +12,7 @@ namespace ebf {
 class IEBFTaskEvent;
 class IEBFAsyncTaskEvent;
 
-class IEBFTaskEventConsumer : public IEBFEventConsumer {
+class EBF_EXPORT IEBFTaskEventConsumer : public IEBFEventConsumer {
 protected:
     IEBFTaskEventConsumer(const std::string& aType, const std::string& aName)
         : IEBFEventConsumer(aType), mName(aName) {}
@@ -36,7 +36,7 @@ protected:
     std::string mName;
 };
 
-class IEBFTaskEvent : public IEBFEvent {
+class EBF_EXPORT IEBFTaskEvent : public IEBFEvent {
 protected:
     IEBFTaskEvent(const std::string& aType, const std::string& aName)
         : IEBFEvent(aType), mName(aName) {}
@@ -71,7 +71,7 @@ inline void IEBFTaskEventConsumer::HandleEvent(const IEBFEvent& aEvent) {
     } catch (const std::bad_cast&) {}
 }
 
-class IEBFAsyncTaskEventConsumer : public IEBFTaskEventConsumer {
+class EBF_EXPORT IEBFAsyncTaskEventConsumer : public IEBFTaskEventConsumer {
 protected:
     IEBFAsyncTaskEventConsumer(const std::string& aType,
                                const std::string& aName)
@@ -91,7 +91,7 @@ public:
     virtual void HandleEvent(const IEBFAsyncTaskEvent&) = 0;
 };
 
-class IEBFAsyncTaskEvent : public IEBFTaskEvent {
+class EBF_EXPORT IEBFAsyncTaskEvent : public IEBFTaskEvent {
 protected:
     IEBFAsyncTaskEvent(const std::string& aType, const std::string& aName,
                        EEBFResult aResult)
