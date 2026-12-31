@@ -571,6 +571,7 @@ EEBFResult CEBFChannelBuffer::LogStream(const char* aComponent,
             ret = out(prefix + message);
         }
     }
+    }
 
     return ret;
 }
