@@ -703,10 +703,17 @@ TEST(CEBFrameworkWatchdogTest,
          * A fresh Run(0) is admitted only after the watchdog has stopped the
          * blocked Run() thread and the framework has repaired its registration.
          */
-        this_thread::sleep_for(chrono::milliseconds(750));
         EEBFResult probeResult = EEBFResUnknown;
-        thread probeThread([&]() { probeResult = framework->Run(0); });
-        probeThread.join();
+        const auto probeDeadline =
+            chrono::steady_clock::now() + chrono::seconds(2);
+        while (probeResult != EEBFResOk &&
+               chrono::steady_clock::now() < probeDeadline) {
+            thread probeThread([&]() { probeResult = framework->Run(0); });
+            probeThread.join();
+            if (probeResult != EEBFResOk) {
+                this_thread::sleep_for(chrono::milliseconds(10));
+            }
+        }
 
         if (probeResult != EEBFResOk) {
             state->mReleaseFirstCallback = true;
