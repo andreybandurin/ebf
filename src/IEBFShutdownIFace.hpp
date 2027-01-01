@@ -12,7 +12,7 @@
 #define IEBFSHUTDOWNIFACE_HPP_
 
 #include "EBFGeneral.hpp"
-#include "IEBFPlatformDependent.hpp"
+#include "CEBFPlatformDependent.hpp"
 
 namespace ebf {
 
