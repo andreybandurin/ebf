@@ -141,6 +141,7 @@ set(EBF_SOURCE_FILES
     src/CEBFEventProcessor.cpp
     src/CEBFramework.cpp
     src/CEBFLogChannel.cpp
+    src/CEBFPlatformDependent.cpp
     src/CEBFLogger.cpp
     src/CEBFServiceProcessor.cpp
     src/CEBFShutdown.cpp
