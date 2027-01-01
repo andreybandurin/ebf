@@ -55,10 +55,10 @@ CEBFWatcher::~CEBFWatcher() {
 }
 
 EEBFResult CEBFWatcher::WatchMe(const WatchdogKillHandler& aKillHandler) {
-    mKillHandler = aKillHandler;
     EEBFResult ret = EEBFResOk;
 
     if (!mIsWatched) {
+        mKillHandler = aKillHandler;
         /*
          * On Windows GetCurrentThread() is only a pseudo-handle. The platform
          * helper duplicates it so the watchdog thread can safely use it later.
@@ -89,6 +89,7 @@ EEBFResult CEBFWatcher::WatchMe(const WatchdogKillHandler& aKillHandler) {
                     "Watchdog %s activated, thread: %s", mName.c_str(),
                     nativeThreadHandleToString(mWatchedThread).c_str());
             } else {
+                mKillHandler = WatchdogKillHandler();
                 CEBFPlatformDependent::CloseNativeThreadHandle(threadHandle);
             }
         }
@@ -123,6 +124,7 @@ void CEBFWatcher::Unwatch() {
         mEBF.UnsubscribeConsumer(this);
 #endif
         mIsWatched = false;
+        mKillHandler = WatchdogKillHandler();
         CEBFPlatformDependent::CloseNativeThreadHandle(mWatchedThread);
         mWatchedThread = NativeThreadHandle();
     }
