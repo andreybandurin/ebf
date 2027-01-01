@@ -29,6 +29,7 @@
 #include "IEBFAsyncTask.hpp"
 #include "IEBFramework.hpp"
 #include "TEBFEvent.hpp"
+#include "TEBFAsyncTaskEvent.hpp"
 #include "TEBFTimerEvent.hpp"
 
 namespace {
@@ -139,6 +140,74 @@ public:
 
 private:
     int mEventCount;
+};
+
+struct FrameworkTestAsyncTaskResultData {
+    string mMessage;
+    uint32_t mProcessedItems;
+};
+
+EBF_DECLARE_ASYNC_TASK_DATA_EVENT(
+    CFrameworkTestAsyncTaskCompletedEvent,
+    IFrameworkTestAsyncTaskCompletedConsumer,
+    FrameworkTestAsyncTaskResultData)
+
+class FrameworkTestAsyncTaskCompletedConsumer
+    : public IFrameworkTestAsyncTaskCompletedConsumer {
+public:
+    FrameworkTestAsyncTaskCompletedConsumer()
+        : IFrameworkTestAsyncTaskCompletedConsumer(
+              "framework-ut-async-task-data")
+        , mEventCount(0)
+        , mResult(EEBFResUnknown)
+        , mProcessedItems(0) {}
+
+    void HandleEvent(
+        const CFrameworkTestAsyncTaskCompletedEvent& aEvent) override {
+        ++mEventCount;
+        mResult = aEvent.Result();
+        mMessage = aEvent.Data().mMessage;
+        mProcessedItems = aEvent.Data().mProcessedItems;
+    }
+
+    int EventCount() const { return mEventCount; }
+    EEBFResult Result() const { return mResult; }
+    const string& Message() const { return mMessage; }
+    uint32_t ProcessedItems() const { return mProcessedItems; }
+
+private:
+    int mEventCount;
+    EEBFResult mResult;
+    string mMessage;
+    uint32_t mProcessedItems;
+};
+
+class FrameworkTestAsyncTaskWithData : public IEBFAsyncTask {
+public:
+    FrameworkTestAsyncTaskWithData()
+        : IEBFAsyncTask("framework-ut-async-task-data", EEBFTaskPriNormal,
+                        EBF_NO_WATCHDOG)
+        , mExecuted(make_shared<atomic_bool>(false)) {}
+
+    EEBFResult Exec(IEBFramework&) override {
+        mExecuted->store(true);
+        return EEBFResOk;
+    }
+
+    shared_ptr<IEBFAsyncTask> Clone() const override {
+        return make_shared<FrameworkTestAsyncTaskWithData>(*this);
+    }
+
+    shared_ptr<IEBFAsyncTaskEvent> GetResult(EEBFResult aResult) const override {
+        FrameworkTestAsyncTaskResultData data = {"task result payload", 23u};
+        return make_shared<CFrameworkTestAsyncTaskCompletedEvent>(
+            Name(), aResult, data);
+    }
+
+    bool Executed() const { return mExecuted->load(); }
+
+private:
+    shared_ptr<atomic_bool> mExecuted;
 };
 
 class FrameworkTestAsyncTask : public IEBFAsyncTask {
@@ -428,6 +497,24 @@ TEST_F(CEBFrameworkTest, AsyncTaskIsExecutedAndDrainedDuringShutdown) {
     EXPECT_EQ(EEBFResOk, mFramework->ExecAsyncTask(task));
     EXPECT_EQ(EEBFResOk, mFramework->Shutdown());
     EXPECT_TRUE(task.Executed());
+}
+
+TEST_F(CEBFrameworkTest, AsyncTaskDeliversTypedResultDataThroughFramework) {
+    FrameworkTestAsyncTaskCompletedConsumer consumer;
+    ASSERT_EQ(EEBFResOk, mFramework->SubscribeConsumer(&consumer));
+
+    FrameworkTestAsyncTaskWithData task;
+    const EEBFResult submitResult = mFramework->ExecAsyncTask(task);
+    ASSERT_TRUE(submitResult == EEBFResOk || submitResult == EEBFResPending);
+
+    // Run() processes the completion event posted by the worker after Exec().
+    EXPECT_EQ(EEBFResOk, mFramework->Run(500));
+
+    EXPECT_TRUE(task.Executed());
+    ASSERT_EQ(1, consumer.EventCount());
+    EXPECT_EQ(EEBFResOk, consumer.Result());
+    EXPECT_EQ("task result payload", consumer.Message());
+    EXPECT_EQ(23u, consumer.ProcessedItems());
 }
 
 TEST_F(CEBFrameworkTest, ShutdownIsIdempotentAndRejectsNewWork) {
