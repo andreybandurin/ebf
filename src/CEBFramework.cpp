@@ -609,8 +609,9 @@ void CEBFramework::NotifyThreadFree() {
  * Internal watchdog facade. Keep the concrete watchdog private to the
  * framework and route all component requests through this interface.
  */
-EEBFResult CEBFramework::Watch(const std::string& aName, uint32_t aTimeoutMs) {
-    return mWatchdog->Watch(aName, aTimeoutMs);
+EEBFResult CEBFramework::Watch(const std::string& aName, uint32_t aTimeoutMs,
+                               const std::function<EEBFResult()>& aKillHandler) {
+    return mWatchdog->Watch(aName, aTimeoutMs, aKillHandler);
 }
 
 EEBFResult CEBFramework::CoolDown(NativeThreadHandle aThread) {
