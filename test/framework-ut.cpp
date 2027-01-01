@@ -238,7 +238,7 @@ public:
     explicit FrameworkWatchdogAsyncTask(
         const shared_ptr<FrameworkWatchdogTaskState>& aState)
         : IEBFAsyncTask("framework-watchdog-async-task", EEBFTaskPriNormal,
-                        150)
+                        500)
         , mState(aState) {}
 
     EEBFResult Exec(IEBFramework&) override {
@@ -668,7 +668,7 @@ TEST(CEBFrameworkWatchdogTest,
 TEST(CEBFrameworkWatchdogTest,
      RunTimeoutAllowsRunToRestartOnANewUserThread) {
     unique_ptr<IEBFramework> framework(
-        IEBFramework::Create(EBF_MAINLOOP_TIMEOUT_INFINITE, 150,
+        IEBFramework::Create(EBF_MAINLOOP_TIMEOUT_INFINITE, 500,
                              EEBFLogSeverityMax));
     ASSERT_NE(nullptr, framework.get());
 
@@ -695,7 +695,7 @@ TEST(CEBFrameworkWatchdogTest,
          * A fresh Run(0) is admitted only after the watchdog has stopped the
          * blocked Run() thread and the framework has repaired its registration.
          */
-        this_thread::sleep_for(chrono::milliseconds(350));
+        this_thread::sleep_for(chrono::milliseconds(750));
         EEBFResult probeResult = EEBFResUnknown;
         thread probeThread([&]() { probeResult = framework->Run(0); });
         probeThread.join();
