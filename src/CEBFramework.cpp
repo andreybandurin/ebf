@@ -367,7 +367,7 @@ EEBFResult CEBFramework::Exit() {
         if (EFWStateIdle == mState || EFWStateRunnng == mState ||
             EFWStatePaused == mState) {
             EBF_LOG_INFO_NA("Closing EBF requiest received");
-            SendEvent(EEBFServiceEventCmdExit);
+            ret = SendEvent(EEBFServiceEventCmdExit);
         } else {
             ret = EEBFResInvalidState;
         }
@@ -411,20 +411,27 @@ EEBFResult CEBFramework::UnsubscribeConsumer(IEBFEventConsumer* aConsumer) {
     return ret;
 }
 
-void CEBFramework::SendEvent(const IEBFEvent& aEvent) {
-    if (EFWStateNotInitialized == mState) {
+EEBFResult CEBFramework::SendEvent(const IEBFEvent& aEvent) {
+    EEBFResult ret = EEBFResOk;
+
+    if (EFWStateNotInitialized == mState || EFWStateIniting == mState) {
         if (mLogger) {
             EBF_LOG_ERROR("Wrong state: %s!", strState(mState));
         }
+        ret = EEBFResInvalidState;
     } else {
         EBF_TRACE_FUNC();
-        mEventProcessor->SendEvent(aEvent);
-        notify();
+        ret = mEventProcessor->SendEvent(aEvent);
+        if (ret == EEBFResOk) {
+            notify();
+        }
     }
+
+    return ret;
 }
 
-void CEBFramework::SendEvent(EEBFServiceEvent aCommand) {
-    SendEvent(CEBFServiceEvent{aCommand});
+EEBFResult CEBFramework::SendEvent(EEBFServiceEvent aCommand) {
+    return SendEvent(CEBFServiceEvent{aCommand});
 }
 
 EEBFResult CEBFramework::StartTimer(const char* aName, uint32_t aTimeoutMs,
