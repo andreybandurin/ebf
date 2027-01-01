@@ -298,7 +298,12 @@ public:
             while (!mState->mReleaseFirstCallback.load()) {
                 this_thread::sleep_for(chrono::milliseconds(1));
             }
-        } else {
+        } else if (callback >= 3) {
+            /*
+             * The event whose first callback was terminated remains queued.
+             * Run(0) replays it after recovery; the third callback is the
+             * separate application event sent to the restarted Run() thread.
+             */
             mState->mSecondCallbackProcessed = true;
         }
     }
