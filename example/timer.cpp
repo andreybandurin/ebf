@@ -14,7 +14,7 @@ using namespace chrono;
 class CTimerExpiredConsumer : public IEBFTimerExpiredEventConsumer {
 public:
     explicit CTimerExpiredConsumer(IEBFramework& aEBF)
-        : IEBFTimerExpiredEventConsumer("CEBFTimerExpiredEvent", "heartbeat")
+        : IEBFTimerExpiredEventConsumer("heartbeat")
         , mEBF(aEBF) {
         mEBF.SubscribeConsumer(this);
     }
