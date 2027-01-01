@@ -65,7 +65,8 @@ public:
     }
     const std::string& Name() const { return mName; }
 
-    EEBFResult WatchMe();
+    EEBFResult WatchMe(const WatchdogKillHandler& aKillHandler =
+                           WatchdogKillHandler());
     bool IsWatched() const { return mIsWatched; }
     bool IsCurrentThread() const {
         return CEBFPlatformDependent::IsCurrentNativeThread(mWatchedThread);
@@ -73,6 +74,9 @@ public:
     void CoolDown();
     void Unwatch();
     void AbortWatchedThread();
+    void SetKillHandler(const WatchdogKillHandler& aKillHandler) {
+        mKillHandler = aKillHandler;
+    }
 
 #ifdef EBF_CALL_WATCHDOG_DIRECTLY
     void HandleEvent(const CEBFTimerExpiredEvent& aEvent);
@@ -89,6 +93,7 @@ protected:
     const std::string mTimerName;
     uint32_t mTimeoutMs = EBF_NO_WATCHDOG;
     std::atomic_bool mIsWatched;
+    WatchdogKillHandler mKillHandler;
     NativeThreadHandle mWatchedThread = NativeThreadHandle();
 };
 
@@ -102,7 +107,9 @@ public:
     CEBFWatchdog& operator=(const CEBFWatchdog&) = delete;
     CEBFWatchdog& operator=(CEBFWatchdog&&) = delete;
 
-    EEBFResult Watch(const std::string& aName, uint32_t aTimeoutMs) override;
+    EEBFResult Watch(const std::string& aName, uint32_t aTimeoutMs,
+                     const WatchdogKillHandler& aKillHandler =
+                         WatchdogKillHandler()) override;
     EEBFResult CoolDown(
         NativeThreadHandle aThread = NativeThreadHandle()) override;
     EEBFResult CoolDown(const std::string& aName) override;
