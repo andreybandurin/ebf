@@ -281,17 +281,23 @@ void CEBFEventProcessor::Tick() {
                                   event->LogType().c_str(),
                                   consumer->LogType().c_str());
 
+#ifdef EBF_CALL_WATCHDOG_DIRECTLY
                     (void)mEBF.WatchRunThread();
+#endif
                     try {
                         consumer->HandleEvent(*event);
                     } catch (...) {
+#ifdef EBF_CALL_WATCHDOG_DIRECTLY
                         (void)mEBF.CoolDownRunThread();
+#endif
                         if (mUserCallbackActive.exchange(false)) {
                             mEBF.LeaveUserCallback();
                         }
                         throw;
                     }
+#ifdef EBF_CALL_WATCHDOG_DIRECTLY
                     (void)mEBF.CoolDownRunThread();
+#endif
                     if (mUserCallbackActive.exchange(false)) {
                         mEBF.LeaveUserCallback();
                     }
