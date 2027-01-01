@@ -569,7 +569,10 @@ TEST_F(CEBFrameworkTest, AsyncTaskDeliversTypedResultDataThroughFramework) {
 
     FrameworkTestAsyncTaskWithData task;
     const EEBFResult submitResult = mFramework->ExecAsyncTask(task);
-    ASSERT_TRUE(submitResult == EEBFResOk || submitResult == EEBFResPending);
+    EXPECT_TRUE(submitResult == EEBFResOk || submitResult == EEBFResPending);
+    if (submitResult != EEBFResOk && submitResult != EEBFResPending) {
+        taskState->mRelease = true;
+    }
 
     // Run() processes the completion event posted by the worker after Exec().
     EXPECT_EQ(EEBFResOk, mFramework->Run(500));
