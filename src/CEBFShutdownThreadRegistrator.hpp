@@ -20,7 +20,7 @@
 #define CEBFSHUTDOWNTHREADREGISTRATOR_H
 
 #include "EBFGeneral.hpp"
-#include "IEBFPlatformDependent.hpp"
+#include "CEBFPlatformDependent.hpp"
 
 namespace ebf {
 
