@@ -66,7 +66,7 @@ protected:
     };
 
     EEBFResult init() override;
-    void sendEvent(std::shared_ptr<IEBFEvent> aEvent);
+    EEBFResult sendEvent(std::shared_ptr<IEBFEvent> aEvent);
 
     /* Events processing internals  */
     IEBFEventConsumer* resetFirstConsumer();
