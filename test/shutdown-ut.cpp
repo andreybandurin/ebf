@@ -84,6 +84,33 @@ private:
     bool mFinished = false;
 };
 
+class BlockingShutdownEventConsumer : public IShutdownTestEventConsumer {
+public:
+    void HandleEvent(const CShutdownTestEvent&) override {
+        unique_lock<mutex> lock(mMtx);
+        mStarted = true;
+        mCnd.notify_all();
+        mCnd.wait(lock, [this]() { return mReleased; });
+    }
+
+    bool WaitStarted(milliseconds aTimeout = seconds(2)) {
+        unique_lock<mutex> lock(mMtx);
+        return mCnd.wait_for(lock, aTimeout, [this]() { return mStarted; });
+    }
+
+    void Release() {
+        lock_guard<mutex> lock(mMtx);
+        mReleased = true;
+        mCnd.notify_all();
+    }
+
+private:
+    mutex mMtx;
+    condition_variable mCnd;
+    bool mStarted = false;
+    bool mReleased = false;
+};
+
 class ShutdownTestAsyncTask : public IEBFAsyncTask {
 public:
     explicit ShutdownTestAsyncTask(const shared_ptr<ShutdownTestState>& aState)
@@ -164,6 +191,92 @@ TEST(CEBFShutdownImplicitTest, DestructorStopsActiveTimer) {
 
     framework.reset();
     SUCCEED();
+}
+
+TEST(CEBFShutdownImplicitTest, DestructorStopsRunThreadInIdleState) {
+    unique_ptr<IEBFramework> framework = createFramework();
+    ASSERT_NE(nullptr, framework.get());
+
+    EEBFResult runResult = EEBFResUnknown;
+    IEBFramework* frameworkPtr = framework.get();
+    thread runThread([&]() {
+        runResult = frameworkPtr->Run(EBF_MAINLOOP_TIMEOUT_INFINITE);
+    });
+
+    // Keep the framework alive until Run() has entered its wait loop.
+    this_thread::sleep_for(milliseconds(50));
+    framework.reset();
+    runThread.join();
+
+    EXPECT_EQ(EEBFResOk, runResult);
+}
+
+TEST(CEBFShutdownImplicitTest, DestructorStopsPausedRunWithQueuedEvents) {
+    unique_ptr<IEBFramework> framework = createFramework();
+    ASSERT_NE(nullptr, framework.get());
+
+    ShutdownTestEventConsumer consumer;
+    ASSERT_EQ(EEBFResOk, framework->SubscribeConsumer(&consumer));
+    ASSERT_EQ(EEBFResOk, framework->Pause());
+
+    EEBFResult runResult = EEBFResUnknown;
+    IEBFramework* frameworkPtr = framework.get();
+    thread runThread([&]() {
+        runResult = frameworkPtr->Run(EBF_MAINLOOP_TIMEOUT_INFINITE);
+    });
+
+    this_thread::sleep_for(milliseconds(50));
+    ASSERT_EQ(EEBFResOk, framework->SendEvent(CShutdownTestEvent()));
+    ASSERT_FALSE(framework->NothingToDo());
+
+    framework.reset();
+    runThread.join();
+
+    EXPECT_EQ(EEBFResOk, runResult);
+    EXPECT_EQ(0, consumer.EventCount());
+}
+
+TEST(CEBFShutdownImplicitTest, DestructorDrainsRunTimerAsyncTaskAndQueuedEvents) {
+    unique_ptr<IEBFramework> framework = createFramework();
+    ASSERT_NE(nullptr, framework.get());
+
+    BlockingShutdownEventConsumer blockingConsumer;
+    ShutdownTestEventConsumer queuedConsumer;
+    ASSERT_EQ(EEBFResOk, framework->SubscribeConsumer(&blockingConsumer));
+    ASSERT_EQ(EEBFResOk, framework->SubscribeConsumer(&queuedConsumer));
+    ASSERT_EQ(EEBFResOk, framework->StartTimer("shutdown-ut-run-timer", 60000, 1));
+
+    EEBFResult runResult = EEBFResUnknown;
+    IEBFramework* frameworkPtr = framework.get();
+    thread runThread([&]() {
+        runResult = frameworkPtr->Run(EBF_MAINLOOP_TIMEOUT_INFINITE);
+    });
+
+    ASSERT_EQ(EEBFResOk, framework->SendEvent(CShutdownTestEvent()));
+    ASSERT_TRUE(blockingConsumer.WaitStarted());
+
+    shared_ptr<ShutdownTestState> taskState = make_shared<ShutdownTestState>();
+    ShutdownTestAsyncTask task(taskState);
+    ASSERT_EQ(EEBFResOk, framework->ExecAsyncTask(task));
+    ASSERT_TRUE(taskState->WaitStarted());
+
+    // The active Run callback and AsyncTask are released independently while
+    // destruction waits for both execution contexts to leave the framework.
+    thread releaseThread([&]() {
+        this_thread::sleep_for(milliseconds(50));
+        blockingConsumer.Release();
+        taskState->Release();
+    });
+
+    ASSERT_EQ(EEBFResOk, framework->SendEvent(CShutdownTestEvent()));
+    framework.reset();
+
+    releaseThread.join();
+    runThread.join();
+
+    EXPECT_EQ(EEBFResOk, runResult);
+    EXPECT_TRUE(taskState->WaitFinished());
+    EXPECT_EQ(0, queuedConsumer.EventCount());
 }
 
 TEST(CEBFShutdownImplicitTest, DestructorDiscardsQueuedEvents) {
