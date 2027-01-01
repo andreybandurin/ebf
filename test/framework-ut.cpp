@@ -128,8 +128,7 @@ class FrameworkTestTimerExpiredConsumer
     : public IEBFTimerExpiredEventConsumer {
 public:
     FrameworkTestTimerExpiredConsumer()
-        : IEBFTimerExpiredEventConsumer("CEBFTimerExpiredEvent",
-                                        "framework-ut-timer")
+        : IEBFTimerExpiredEventConsumer("framework-ut-timer")
         , mEventCount(0) {}
 
     void HandleEvent(const CEBFTimerExpiredEvent&) override {
