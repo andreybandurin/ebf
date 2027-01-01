@@ -107,6 +107,27 @@ struct ConsumerShutdownState {
     EEBFResult mShutdownResult = EEBFResUnknown;
 };
 
+struct ShutdownPolicyState {
+    EEBFResult mInitialResult = EEBFResUnknown;
+    EEBFResult mWeakenedResult = EEBFResUnknown;
+};
+
+class ShutdownPolicyConsumer : public IShutdownTestEventConsumer {
+public:
+    ShutdownPolicyConsumer(IEBFramework& aFramework, ShutdownPolicyState& aState)
+        : mFramework(aFramework), mState(aState) {}
+
+    void HandleEvent(const CShutdownTestEvent&) override {
+        mState.mInitialResult =
+            mFramework.Shutdown(EBF_SF_CANCEL_PENDING_ASYNC_TASK);
+        mState.mWeakenedResult = mFramework.Shutdown(EBF_SF_NONE);
+    }
+
+private:
+    IEBFramework& mFramework;
+    ShutdownPolicyState& mState;
+};
+
 class ShutdownFromConsumer : public IShutdownTestEventConsumer {
 public:
     ShutdownFromConsumer(IEBFramework& aFramework,
@@ -253,11 +274,74 @@ TEST(CEBFShutdownImplicitTest, DestructorCompletesShutdownStartedByConsumer) {
     EXPECT_EQ(EEBFResPending, shutdownResult);
 }
 
+TEST(CEBFShutdownPolicyTest, RejectsUnknownPolicyFlags) {
+    unique_ptr<IEBFramework> framework = createFramework();
+    ASSERT_NE(nullptr, framework.get());
+
+    EXPECT_EQ(EEBFResInvalidArgument, framework->Shutdown(0x80000000u));
+}
+
+TEST(CEBFShutdownPolicyTest, RejectsPolicyWeakeningDuringShutdown) {
+    unique_ptr<IEBFramework> framework = createFramework();
+    ASSERT_NE(nullptr, framework.get());
+
+    ShutdownPolicyState state;
+    ShutdownPolicyConsumer consumer(*framework, state);
+    ASSERT_EQ(EEBFResOk, framework->SubscribeConsumer(&consumer));
+
+    EEBFResult runResult = EEBFResUnknown;
+    IEBFramework* frameworkPtr = framework.get();
+    thread runThread([&]() {
+        runResult = frameworkPtr->Run(EBF_MAINLOOP_TIMEOUT_INFINITE);
+    });
+
+    const EEBFResult sendResult = framework->SendEvent(CShutdownTestEvent());
+    if (sendResult != EEBFResOk) {
+        ADD_FAILURE() << "Cannot queue shutdown policy event";
+        framework->Abort();
+        runThread.join();
+        return;
+    }
+
+    runThread.join();
+    EXPECT_EQ(EEBFResOk, runResult);
+    EXPECT_EQ(EEBFResPending, state.mInitialResult);
+    EXPECT_EQ(EEBFResInvalidArgument, state.mWeakenedResult);
+    framework.reset();
+}
+
+TEST(CEBFShutdownConcurrencyTest, ConcurrentCallersWaitForSameCompletion) {
+    unique_ptr<IEBFramework> framework = createFramework();
+    ASSERT_NE(nullptr, framework.get());
+
+    shared_ptr<ShutdownTestState> state = make_shared<ShutdownTestState>();
+    ShutdownTestAsyncTask task(state);
+    ASSERT_EQ(EEBFResOk, framework->ExecAsyncTask(task));
+    ASSERT_TRUE(state->WaitStarted());
+
+    EEBFResult firstResult = EEBFResUnknown;
+    EEBFResult secondResult = EEBFResUnknown;
+    IEBFramework* frameworkPtr = framework.get();
+    thread firstShutdown([&]() { firstResult = frameworkPtr->Shutdown(); });
+    thread secondShutdown([&]() { secondResult = frameworkPtr->Shutdown(); });
+
+    this_thread::sleep_for(milliseconds(50));
+    state->Release();
+
+    firstShutdown.join();
+    secondShutdown.join();
+
+    EXPECT_EQ(EEBFResOk, firstResult);
+    EXPECT_EQ(EEBFResOk, secondResult);
+    framework.reset();
+}
+
 TEST(CEBFShutdownImplicitTest, DestructorAfterExplicitShutdownIsIdempotent) {
     unique_ptr<IEBFramework> framework = createFramework();
     ASSERT_NE(nullptr, framework.get());
 
     ASSERT_EQ(EEBFResOk, framework->Shutdown());
+    EXPECT_EQ(EEBFResOk, framework->Shutdown());
     framework.reset();
     SUCCEED();
 }
