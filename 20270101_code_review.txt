@@ -1,0 +1,132 @@
+EBF CODE REVIEW
+Date: 2027-01-01
+Branch: 20261231_examples
+Reviewed HEAD: d027fe62f7bd38f30eb007333c289f048ce0f1fb
+CI: GitHub Actions run #249 — success (9/9 jobs)
+
+Scope
+- Coordinated shutdown and its interaction with framework lifetime.
+- Run-thread and AsyncTask worker cancellation/registration.
+- CEBFPlatformDependent platform-specific operations.
+- Watchdog dispatch paths.
+- shutdown-ut coverage and relevant README contracts.
+
+Review method
+Source-level review of the exact HEAD listed above. CI #249 was checked and all
+nine jobs succeeded. No additional local build or test run was performed.
+No implementation code was changed. Findings are listed below.
+
+FINDINGS
+
+[HIGH] R1 — Run-thread shutdown policy flags are not implemented
+Files:
+- src/CEBFShutdown.cpp:748-771
+- src/CEBFEventProcessor.cpp:179-187, 227-229
+- src/CEBFramework.cpp:701-706
+- src/CEBFAsyncTaskProcessor.cpp:470-472
+- README.md:1016-1021
+
+The public policy includes EBF_SF_CANCEL_RUN_THREAD,
+EBF_SF_DETACH_CANCELLED_RUN and EBF_SF_KILL_CANCELLED_RUN. CEBFShutdown
+validates these flags and broadcasts policy changes to participants. However,
+CEBFEventProcessor::NotifyOnPolicyChange() is empty, and its StartShutdown()
+only calls Abort(). Abort wakes the Run loop but cannot interrupt a consumer
+callback that is already executing. The only participant that applies policy
+changes is CEBFAsyncTaskProcessor; its implementation acts on AsyncTask workers,
+not on the Run thread.
+
+The coordinator calls WaitForUserCallbacks() before entering the participant
+wait phase. Consequently, if a Run() consumer callback blocks indefinitely,
+Shutdown(EBF_SF_CANCEL_RUN_THREAD) still waits indefinitely; DETACH/KILL for
+the Run thread likewise have no effect. This contradicts the documented policy
+contract and can prevent shutdown completion.
+
+Recommended action: implement the Run-thread policy handling in the
+EventProcessor/framework lifecycle, including the corresponding detach/kill
+behavior, or remove/mark unsupported the Run-thread policy flags until that
+behavior exists. Add a test with a deliberately blocked Run() callback for
+each supported terminal policy.
+
+[MEDIUM] R2 — Windows native thread handle is duplicated twice during
+registration, leaking one handle per registered thread
+Files:
+- src/CEBFShutdownThreadRegistrator.cpp:25-29
+- src/CEBFShutdown.cpp:112-126
+- src/CEBFPlatformDependent.cpp:109-116
+
+CEBFShutdownThreadRegistrator initializes mThread by calling
+GetCurrentNativeThreadHandle(), then passes mThread to RegisterShutdownThread().
+RegisterShutdownThread() overwrites its output argument with another
+GetCurrentNativeThreadHandle() result. On Windows, each call duplicates the
+current thread handle with DuplicateHandle(). The first duplicate is
+overwritten without CloseHandle(), so each Run() registration and each
+AsyncTask worker registration leaks one kernel handle.
+
+Recommended action: default-initialize mThread in the registrator and let
+RegisterShutdownThread() populate it, or explicitly close the first handle
+before replacing it. Keep ownership of the handle unambiguous.
+
+[MEDIUM] R3 — Queued-watchdog configuration cannot detect a Run callback that
+stops making progress
+Files:
+- src/CEBFramework.cpp:541-556, 878-888
+- src/CEBFEventProcessor.cpp:231-329
+- src/CEBFWatchdog.cpp:155-170
+- src/CEBFPlatformDependent.cpp:65-80, 82-90
+
+With EBF_CALL_WATCHDOG_DIRECTLY disabled, timer expiration is not sent directly
+to the watchdog from NotifyTimerExpired(); it is published as an ordinary
+timer event. CEBFWatcher receives that event through EventProcessor consumer
+dispatch, which is performed by the Run() thread itself. If a user consumer
+blocks inside Tick(), the same Run() thread cannot dispatch the watchdog timer
+event, so the watchdog worker never receives the expiration notification and
+cannot invoke the kill handler.
+
+Additionally, the asynchronous POSIX cancellation mode is enabled in the
+EventProcessor callback path only under EBF_CALL_WATCHDOG_DIRECTLY. The
+queued-mode callWatched() wrapper arms the watchdog around Tick(), but does
+not enable asynchronous cancellation. Thus the queued configuration has no
+effective way to break a blocked Run callback.
+
+Recommended action: ensure timeout delivery and cancellation are independent
+of the Run() event-dispatch thread in both configurations, or explicitly
+document that queued mode does not protect against a blocked callback. Add a
+regression test that blocks a Run consumer past the watchdog timeout with
+EBF_CALL_WATCHDOG_DIRECTLY disabled.
+
+[MEDIUM] R4 — POSIX KillThread() replaces the process-wide SIGUSR1 handler and
+calls pthread_exit() from a signal handler
+File:
+- src/CEBFPlatformDependent.cpp:178-205
+
+KillThread() installs a SIGUSR1 handler with sigaction() and never restores
+the application's previous disposition. This silently reserves/overwrites a
+process-wide signal that may already be used by the embedding application.
+The handler calls pthread_exit() from asynchronous signal context; pthread_exit
+is not an async-signal-safe operation, so delivering this signal while the
+target thread is inside runtime/library code can cause undefined behavior or
+deadlock.
+
+Recommended action: avoid commandeering an application signal without an
+explicit documented reservation, and reconsider this termination mechanism.
+If retained, document the process-wide signal side effect and isolate signal
+installation/ownership; do not imply that calling pthread_exit() from a signal
+handler is generally safe.
+
+COVERAGE OBSERVATIONS
+
+- shutdown-ut adds useful coverage for implicit destruction, an active Run()
+  thread, queued events, timers, running AsyncTasks, consumer-initiated
+  shutdown, repeated/concurrent callers, and policy validation.
+- The tests do not exercise the functional effects of
+  EBF_SF_CANCEL_RUN_THREAD, EBF_SF_DETACH_CANCELLED_RUN or
+  EBF_SF_KILL_CANCELLED_RUN; R1 is therefore not caught by the current suite.
+- The suite does not exercise a blocked Run callback under the queued-watchdog
+  configuration; R3 is not caught by the current CI matrix.
+- CI #249 passed all nine jobs, including Linux Debug/Tests, Linux queued
+  watchdog, Linux Coverage, Windows MinGW Debug/Tests and Release, Windows
+  MSVC C++11 compile check, Linux C++11, ODR/ABI and install/downstream
+  consumer checks. Passing CI does not cover the untested runtime scenarios
+  described above.
+
+END OF REVIEW
