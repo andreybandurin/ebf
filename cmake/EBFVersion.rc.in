@@ -25,12 +25,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName",      "Andrey Bandurin\0"
             VALUE "FileDescription",  "Event Based Framework\0"
-            VALUE "FileVersion",      "@PROJECT_VERSION@.0\0"
+            VALUE "FileVersion",      "@PROJECT_VERSION@\0"
             VALUE "InternalName",     "ebf\0"
             VALUE "LegalCopyright",   "Copyright (C) 2027 Andrey Bandurin\0"
             VALUE "OriginalFilename", "ebf.dll\0"
             VALUE "ProductName",      "EBF\0"
-            VALUE "ProductVersion",   "@PROJECT_VERSION@.0\0"
+            VALUE "ProductVersion",   "@PROJECT_VERSION@\0"
         END
     END
     BLOCK "VarFileInfo"
