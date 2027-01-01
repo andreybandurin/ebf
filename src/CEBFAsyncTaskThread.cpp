@@ -19,17 +19,9 @@
 #if defined(__GNUC__) && defined(__unix__)
 #include <cxxabi.h>
 #endif
-#include <cstring>
 #include <mutex>
 
-#include "IEBFPlatformDependent.hpp"
-
-#if defined(_WIN32) || defined(_WIN64)
-#include <windows.h>
-#else
-#include <pthread.h>
-#include <signal.h>
-#endif
+#include "CEBFPlatformDependent.hpp"
 
 #include "CEBFAsyncTaskProcessor.hpp"
 #include "CEBFAsyncTaskThread.hpp"
@@ -70,14 +62,14 @@ CEBFAsyncTaskThread::CEBFAsyncTaskThread(IEBFrameworkInternal& aEBF,
     if (!mThread.joinable()) {
         mState = EATStateFailed;
     } else {
-        mNativeThreadHandle = getNativeThreadHandle(mThread);
+        mNativeThreadHandle = CEBFPlatformDependent::GetNativeThreadHandle(mThread);
     }
 }
 
 CEBFAsyncTaskThread::~CEBFAsyncTaskThread() {
     exit();
     Join();
-    closeNativeThreadHandle(mNativeThreadHandle);
+    CEBFPlatformDependent::CloseNativeThreadHandle(mNativeThreadHandle);
     mNativeThreadHandle = NativeThreadHandle();
 }
 
@@ -117,7 +109,7 @@ EEBFResult CEBFAsyncTaskThread::CancelRunning() {
         ret = (pthread_cancel(mNativeThreadHandle) == 0) ? EEBFResOk
                                                          : EEBFResIOError;
 #elif defined(_WIN32) || defined(_WIN64)
-        if (isValidNativeThreadHandle(mNativeThreadHandle)) {
+        if (CEBFPlatformDependent::IsValidNativeThreadHandle(mNativeThreadHandle)) {
             if (::CancelSynchronousIo(mNativeThreadHandle)) {
                 ret = EEBFResOk;
             } else if (::GetLastError() == ERROR_NOT_FOUND) {
@@ -133,76 +125,47 @@ EEBFResult CEBFAsyncTaskThread::CancelRunning() {
     return ret;
 }
 
-#if defined(__unix__)
-static void asyncTaskThreadExitHandler(int) {
-    pthread_exit(0);
-}
-#endif
-
 EEBFResult CEBFAsyncTaskThread::Kill() {
     lock_guard<mutex> nativeLock(mNativeThreadMtx);
     (void)nativeLock;
     EEBFResult ret = EEBFResNotSupported;
-
-#if defined(__unix__)
-    {
-        // Keep task state stable until the signal has been delivered.
-        lock_guard<mutex> taskLock(mTaskMtx);
-        (void)taskLock;
-        if ((mState == EATStateActive || mState == EATStateRunning) && mTask) {
-            struct sigaction actions;
-            memset(&actions, 0, sizeof(actions));
-            sigemptyset(&actions.sa_mask);
-            actions.sa_flags = 0;
-            actions.sa_handler = asyncTaskThreadExitHandler;
-            if (sigaction(SIGUSR1, &actions, NULL) == 0) {
-                ret = (pthread_kill(mNativeThreadHandle, SIGUSR1) == 0)
-                          ? EEBFResOk
-                          : EEBFResIOError;
-            } else {
-                ret = EEBFResIOError;
-            }
-        } else {
-            ret = EEBFResNoEntity;
-        }
-    }
-#elif defined(_WIN32) || defined(_WIN64)
     std::string taskName;
-    if (isValidNativeThreadHandle(mNativeThreadHandle)) {
+
+    if (CEBFPlatformDependent::IsValidNativeThreadHandle(mNativeThreadHandle)) {
         {
-            /*
-             * Hold the task mutex while terminating. The worker may otherwise
-             * be interrupted while owning it, leaving the task object locked.
-             */
+            /* Keep task state stable while the worker is being terminated. */
             lock_guard<mutex> taskLock(mTaskMtx);
             (void)taskLock;
-            if ((mState == EATStateActive || mState == EATStateRunning) &&
-                mTask) {
+            if ((mState == EATStateActive || mState == EATStateRunning) && mTask) {
                 taskName = mTask->Name();
+#if defined(_WIN32) || defined(_WIN64)
                 lock_guard<mutex> callbackLock(mCallbackMtx);
                 (void)callbackLock;
-                ret = ::TerminateThread(mNativeThreadHandle, 0)
-                          ? EEBFResOk
-                          : EEBFResIOError;
+#endif
+                ret = CEBFPlatformDependent::KillThread(mNativeThreadHandle);
+#if defined(_WIN32) || defined(_WIN64)
+                /* TerminateThread skips C++ destructors; release callback state. */
                 if (ret == EEBFResOk && mCallbackActive) {
                     mCallbackActive = false;
                     mEBF.LeaveUserCallback();
                 }
+#endif
             } else {
                 ret = EEBFResNoEntity;
             }
         }
+#if defined(_WIN32) || defined(_WIN64)
         if (ret == EEBFResOk) {
             mEBF.NotifyWatchdogDone(taskName);
             mEBF.UnregisterShutdownThread(mNativeThreadHandle);
-            closeNativeThreadHandle(mNativeThreadHandle);
+            CEBFPlatformDependent::CloseNativeThreadHandle(mNativeThreadHandle);
             mNativeThreadHandle = NativeThreadHandle();
             notifyThreadExited();
         }
+#endif
     } else {
         ret = EEBFResIOError;
     }
-#endif
     return ret;
 }
 
