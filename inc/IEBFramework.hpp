@@ -86,6 +86,10 @@ public:
 
     /*
      * Events
+     * SendEvent() clones and queues the event. EEBFResOk means that the
+     * event was accepted for asynchronous processing; EEBFResInvalidState
+     * means that the framework is not accepting events (for example, during
+     * shutdown).
      */
     virtual EEBFResult SendEvent(const IEBFEvent& aEvent) = 0;
 
