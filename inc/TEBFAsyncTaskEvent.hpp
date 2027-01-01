@@ -69,6 +69,8 @@ protected:
         EVENT& operator=(const EVENT&) = default;                       \
         EVENT& operator=(EVENT&&) = default;                            \
                                                                         \
+        /* Preserve the concrete event type and derived payload when EBF \\
+         * copies a completion notification into its event queue. */          \\
         std::shared_ptr<IEBFEvent> Clone() const override {             \
             return std::make_shared<EVENT>(*this);                      \
         }                                                               \
