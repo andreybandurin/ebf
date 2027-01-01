@@ -11,6 +11,7 @@
 #ifndef IEBFWATCHDOG_HPP_
 #define IEBFWATCHDOG_HPP_
 
+#include <functional>
 #include <string>
 #include <thread>
 
@@ -18,6 +19,8 @@
 #include "CEBFPlatformDependent.hpp"
 
 namespace ebf {
+
+typedef std::function<EEBFResult()> WatchdogKillHandler;
 
 class IEBFrameworkInternal;
 
@@ -37,7 +40,9 @@ public:
     IEBFWatchdog& operator=(IEBFWatchdog&&) = delete;
     virtual ~IEBFWatchdog() = default;
 
-    virtual EEBFResult Watch(const std::string& aName, uint32_t aTimeoutMs) = 0;
+    virtual EEBFResult Watch(const std::string& aName, uint32_t aTimeoutMs,
+                            const WatchdogKillHandler& aKillHandler =
+                                WatchdogKillHandler()) = 0;
     virtual EEBFResult CoolDown(NativeThreadHandle aThread) = 0;
     virtual EEBFResult CoolDown(const std::string& aName) = 0;
     virtual void NotifyWatchdogTimerExpired(const std::string& aName) = 0;
