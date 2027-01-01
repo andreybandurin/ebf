@@ -247,7 +247,7 @@ EEBFResult CEBFramework::Run(uint32_t aMainloopTimeoutMs) {
                      EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN ==
                          aMainloopTimeoutMs ||
                      getRemainingTime(aMainloopTimeoutMs, startTime) > 0)) {
-                    callWatched([this]() { mEventProcessor->Tick(); });
+                    mEventProcessor->Tick();
                 }
 
                 /*
