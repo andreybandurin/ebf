@@ -40,7 +40,7 @@ public:
     /* IEBFEventProcessor */
     EEBFResult NotifyRunThreadStarted() override;
     std::shared_ptr<CEBFShutdownWaitContext> NotifyRunThreadExited() override;
-    void ForceRunThreadExited() override;
+    std::shared_ptr<CEBFShutdownWaitContext> ForceRunThreadExited() override;
     void Tick() override;
 
     /* IEBFShutdownParticipant */
