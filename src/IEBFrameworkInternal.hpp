@@ -12,6 +12,7 @@
 #define IEBFRAMEWORKINTERNAL_H
 
 #include <chrono>
+#include <functional>
 #include <memory>
 #include <string>
 
@@ -49,7 +50,9 @@ public:
     virtual void WaitForUserCallbacks() = 0;
 
     /* Watchdog forwarding points. */
-    virtual EEBFResult Watch(const std::string& aName, uint32_t aTimeoutMs) = 0;
+    virtual EEBFResult Watch(const std::string& aName, uint32_t aTimeoutMs,
+                            const std::function<EEBFResult()>& aKillHandler =
+                                std::function<EEBFResult()>()) = 0;
     virtual EEBFResult CoolDown(NativeThreadHandle aThread) = 0;
     virtual EEBFResult CoolDown(const std::string& aName) = 0;
     virtual void NotifyWatchdogTimerExpired(const std::string& aName) = 0;
