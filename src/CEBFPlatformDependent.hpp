@@ -25,6 +25,9 @@ public:
     static void CloseNativeThreadHandle(NativeThreadHandle aHandle);
     static EEBFResult CancelThread(NativeThreadHandle aHandle);
     static EEBFResult KillThread(NativeThreadHandle aHandle);
+#if defined(__unix__) || defined(__APPLE__)
+    static void ThreadExitHandler(int aSignal);
+#endif
     static void LocalTime(const std::time_t& aTime, std::tm& aLocalTime);
     static EEBFResult OpenSerialPort(const std::string& aPortName, uint32_t aBaudRate, void*& aHandle, int& aDescriptor);
     static EEBFResult WriteSerialPort(void* aHandle, int aDescriptor, const char* aData, std::size_t aSize);
