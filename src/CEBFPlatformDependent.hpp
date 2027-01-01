@@ -31,8 +31,8 @@ namespace ebf {
 class CEBFPlatformDependent {
 public:
     struct ThreadCancellationState {
-        int type;
-        int state;
+        int mType;
+        int mState;
     };
 
 #if defined(_WIN32) || defined(_WIN64)
