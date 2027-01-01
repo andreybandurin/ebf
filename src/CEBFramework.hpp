@@ -111,7 +111,9 @@ public:
     void WaitForUserCallbacks() override;
 
     /* Internal watchdog facade; concrete watchdog stays private. */
-    EEBFResult Watch(const std::string& aName, uint32_t aTimeoutMs) override;
+    EEBFResult Watch(const std::string& aName, uint32_t aTimeoutMs,
+                     const std::function<EEBFResult()>& aKillHandler =
+                         std::function<EEBFResult()>()) override;
     EEBFResult CoolDown(NativeThreadHandle aThread) override;
     EEBFResult CoolDown(const std::string& aName) override;
     void NotifyWatchdogTimerExpired(const std::string& aName) override;
