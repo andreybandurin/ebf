@@ -196,6 +196,12 @@ jobs:
       - name: Build EBF
         run: cmake --build build-install --parallel
 
+      - name: Check shared-library version and SONAME
+        run: |
+          test -f build-install/libebf.so.1.0.0
+          test -L build-install/libebf.so.1
+          readelf -d build-install/libebf.so.1.0.0 | grep -F "Library soname: [libebf.so.1]"
+
       - name: Check shared-library exports
         run: |
           nm -D --defined-only build-install/libebf.so | c++filt > build-install/exports.txt
