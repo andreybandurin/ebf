@@ -68,6 +68,7 @@ EEBFResult CEBFWatcher::WatchMe(const WatchdogKillHandler& aKillHandler) {
         if (threadHandle == NativeThreadHandle()) {
             EBF_LOG_ERROR("Cannot obtain native handle for watcher %s",
                           mName.c_str());
+            mKillHandler = WatchdogKillHandler();
             ret = EEBFResIOError;
         } else {
 #ifndef EBF_CALL_WATCHDOG_DIRECTLY
