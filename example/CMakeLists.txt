@@ -15,6 +15,7 @@ set(EXM_APP_NAMES
     run-all-events
     shutdown
     timer
+    watchdog
 )
 
 set(EXM_INCLUDES ${CMAKE_CURRENT_SOURCE_DIR})
