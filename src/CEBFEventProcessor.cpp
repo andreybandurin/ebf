@@ -17,6 +17,10 @@
  *****************************************************************************/
 
 #include <algorithm>
+
+#if defined(__GNUC__) && defined(__unix__)
+#include <cxxabi.h>
+#endif
 #include <iostream>
 
 #include "CEBFEventProcessor.hpp"
@@ -289,6 +293,15 @@ void CEBFEventProcessor::Tick() {
 #endif
                     try {
                         consumer->HandleEvent(*event);
+#if defined(__GNUC__) && defined(__unix__)
+                    } catch (const __cxxabiv1::__forced_unwind&) {
+                        /*
+                         * The watchdog has already detached this Run thread
+                         * from its timer. Let the Run-thread exit guard release
+                         * callback state without re-entering the watchdog lock.
+                         */
+                        throw;
+#endif
                     } catch (...) {
 #ifdef EBF_CALL_WATCHDOG_DIRECTLY
                         CEBFPlatformDependent::SetDeferredCancellation();
