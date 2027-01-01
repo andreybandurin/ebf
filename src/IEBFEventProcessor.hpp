@@ -59,7 +59,7 @@ public:
     virtual EEBFResult SubscribeConsumer(IEBFEventConsumer* aConsumer) = 0;
     virtual EEBFResult UnsubscribeConsumer(IEBFEventConsumer* aConsumer) = 0;
 
-    virtual void SendEvent(const IEBFEvent& aEvent) = 0;
+    virtual EEBFResult SendEvent(const IEBFEvent& aEvent) = 0;
 
 protected:
     virtual EEBFResult init() = 0;
