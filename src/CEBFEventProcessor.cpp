@@ -306,23 +306,27 @@ void CEBFEventProcessor::Tick() {
 #ifdef EBF_CALL_WATCHDOG_DIRECTLY
                         CEBFPlatformDependent::SetDeferredCancellation();
                         (void)mEBF.CoolDownRunThread();
-                        CEBFPlatformDependent::RestoreCancellationState(
-                            cancellationState);
 #endif
                         if (mUserCallbackActive.exchange(false)) {
                             mEBF.LeaveUserCallback();
                         }
+#ifdef EBF_CALL_WATCHDOG_DIRECTLY
+                        CEBFPlatformDependent::RestoreCancellationState(
+                            cancellationState);
+#endif
                         throw;
                     }
 #ifdef EBF_CALL_WATCHDOG_DIRECTLY
                     CEBFPlatformDependent::SetDeferredCancellation();
                     (void)mEBF.CoolDownRunThread();
-                    CEBFPlatformDependent::RestoreCancellationState(
-                        cancellationState);
 #endif
                     if (mUserCallbackActive.exchange(false)) {
                         mEBF.LeaveUserCallback();
                     }
+#ifdef EBF_CALL_WATCHDOG_DIRECTLY
+                    CEBFPlatformDependent::RestoreCancellationState(
+                        cancellationState);
+#endif
                 }
             }
 
