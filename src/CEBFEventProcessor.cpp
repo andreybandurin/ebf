@@ -291,6 +291,7 @@ void CEBFEventProcessor::Tick() {
                         consumer->HandleEvent(*event);
                     } catch (...) {
 #ifdef EBF_CALL_WATCHDOG_DIRECTLY
+                        CEBFPlatformDependent::SetDeferredCancellation();
                         (void)mEBF.CoolDownRunThread();
                         CEBFPlatformDependent::RestoreCancellationState(
                             cancellationState);
@@ -301,6 +302,7 @@ void CEBFEventProcessor::Tick() {
                         throw;
                     }
 #ifdef EBF_CALL_WATCHDOG_DIRECTLY
+                    CEBFPlatformDependent::SetDeferredCancellation();
                     (void)mEBF.CoolDownRunThread();
                     CEBFPlatformDependent::RestoreCancellationState(
                         cancellationState);
