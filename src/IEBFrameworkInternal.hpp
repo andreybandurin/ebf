@@ -17,7 +17,7 @@
 
 #include "CEBFServiceEvent.hpp"
 #include "EBFGeneral.hpp"
-#include "IEBFPlatformDependent.hpp"
+#include "CEBFPlatformDependent.hpp"
 #include "IEBFramework.hpp"
 
 namespace ebf {
