@@ -129,18 +129,18 @@ TEST_F(CEBFWatchdogTest, DisabledTimeoutDoesNotCreateWatcher) {
 
 TEST_F(CEBFWatchdogTest, RejectsDuplicateActiveNameAndAllowsReactivation) {
     ASSERT_EQ(EEBFResOk, watch("watchdog-duplicate", 60000));
-    EXPECT_TRUE(mFramework->IsTimerActive("EBFWD watchdog-duplicate"));
+    EXPECT_TRUE(mFramework->IsTimerActive("_EBF:WD watchdog-duplicate"));
     EXPECT_EQ(EEBFResAlreadyExists,
               mWatchdog->Watch("watchdog-duplicate", 60000));
 
     ASSERT_EQ(EEBFResOk, coolDown("watchdog-duplicate"));
-    EXPECT_FALSE(mFramework->IsTimerActive("EBFWD watchdog-duplicate"));
+    EXPECT_FALSE(mFramework->IsTimerActive("_EBF:WD watchdog-duplicate"));
 
     // An inactive watcher with the same name is reused rather than duplicated.
     EXPECT_EQ(EEBFResOk, watch("watchdog-duplicate", 60000));
-    EXPECT_TRUE(mFramework->IsTimerActive("EBFWD watchdog-duplicate"));
+    EXPECT_TRUE(mFramework->IsTimerActive("_EBF:WD watchdog-duplicate"));
     ASSERT_EQ(EEBFResOk, mWatchdog->CoolDown(NativeThreadHandle()));
-    EXPECT_FALSE(mFramework->IsTimerActive("EBFWD watchdog-duplicate"));
+    EXPECT_FALSE(mFramework->IsTimerActive("_EBF:WD watchdog-duplicate"));
     mActiveWatcherName.clear();
 }
 
@@ -184,7 +184,7 @@ TEST_F(CEBFWatchdogTest, PendingExpirationDoesNotTerminateThreadAfterPrepare) {
 
     // The expiration is queued after preparation. It must be discarded by
     // the watchdog worker rather than terminating the watched test thread.
-    mWatchdog->NotifyWatchdogTimerExpired("EBFWD watchdog-expiration-after-prepare");
+    mWatchdog->NotifyWatchdogTimerExpired("_EBF:WD watchdog-expiration-after-prepare");
 
     ASSERT_EQ(EEBFResOk, mShutdownParticipant->StartShutdown());
 
@@ -244,7 +244,7 @@ TEST_F(CEBFWatcherTest,
     CEBFWatcher watcher(*mFrameworkInternal, "watcher-direct", 1000);
 
     EXPECT_EQ("watcher-direct", watcher.Name());
-    EXPECT_EQ("EBFWD watcher-direct", watcher.TimerName());
+    EXPECT_EQ("_EBF:WD watcher-direct", watcher.TimerName());
     EXPECT_FALSE(watcher.IsWatched());
 
     ASSERT_EQ(EEBFResOk, watcher.WatchMe());
