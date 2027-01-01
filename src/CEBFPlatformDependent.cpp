@@ -96,17 +96,22 @@ void CEBFPlatformDependent::CloseNativeThreadHandle(NativeThreadHandle handle) {
 }
 
 EEBFResult CEBFPlatformDependent::CancelThread(NativeThreadHandle handle) {
+    EEBFResult ret = EEBFResNotSupported;
 #if defined(__unix__) || defined(__APPLE__)
-    return pthread_cancel(handle) == 0 ? EEBFResOk : EEBFResIOError;
+    ret = pthread_cancel(handle) == 0 ? EEBFResOk : EEBFResIOError;
 #elif defined(_WIN32) || defined(_WIN64)
-    if (!IsValidNativeThreadHandle(handle)) return EEBFResIOError;
-    if (::CancelSynchronousIo(static_cast<HANDLE>(handle))) return EEBFResOk;
-    return ::GetLastError() == ERROR_NOT_FOUND ? EEBFResNotSupported
-                                               : EEBFResIOError;
+    if (!IsValidNativeThreadHandle(handle)) {
+        ret = EEBFResIOError;
+    } else if (::CancelSynchronousIo(static_cast<HANDLE>(handle))) {
+        ret = EEBFResOk;
+    } else {
+        ret = ::GetLastError() == ERROR_NOT_FOUND ? EEBFResNotSupported
+                                                  : EEBFResIOError;
+    }
 #else
     (void)handle;
-    return EEBFResNotSupported;
 #endif
+    return ret;
 }
 
 #if defined(__unix__) || defined(__APPLE__)
@@ -114,21 +119,29 @@ void CEBFPlatformDependent::ThreadExitHandler(int) { pthread_exit(0); }
 #endif
 
 EEBFResult CEBFPlatformDependent::KillThread(NativeThreadHandle handle) {
+    EEBFResult ret = EEBFResNotSupported;
 #if defined(__unix__) || defined(__APPLE__)
     struct sigaction action;
     std::memset(&action, 0, sizeof(action));
     sigemptyset(&action.sa_mask);
     action.sa_handler = CEBFPlatformDependent::ThreadExitHandler;
-    if (sigaction(SIGUSR1, &action, nullptr) != 0) return EEBFResIOError;
-    return pthread_kill(handle, SIGUSR1) == 0 ? EEBFResOk : EEBFResIOError;
+    if (sigaction(SIGUSR1, &action, nullptr) == 0) {
+        ret = pthread_kill(handle, SIGUSR1) == 0 ? EEBFResOk : EEBFResIOError;
+    } else {
+        ret = EEBFResIOError;
+    }
 #elif defined(_WIN32) || defined(_WIN64)
-    if (!IsValidNativeThreadHandle(handle)) return EEBFResIOError;
-    return ::TerminateThread(static_cast<HANDLE>(handle), 0)
-               ? EEBFResOk : EEBFResIOError;
+    if (!IsValidNativeThreadHandle(handle)) {
+        ret = EEBFResIOError;
+    } else {
+        ret = ::TerminateThread(static_cast<HANDLE>(handle), 0)
+                  ? EEBFResOk
+                  : EEBFResIOError;
+    }
 #else
     (void)handle;
-    return EEBFResNotSupported;
 #endif
+    return ret;
 }
 
 void CEBFPlatformDependent::LocalTime(const std::time_t& time,
@@ -143,131 +156,164 @@ void CEBFPlatformDependent::LocalTime(const std::time_t& time,
 EEBFResult CEBFPlatformDependent::OpenSerialPort(
     const std::string& portName, uint32_t baudRate, void*& handle,
     int& descriptor) {
+    EEBFResult ret = EEBFResOk;
 #if defined(_WIN32) || defined(_WIN64)
     std::string deviceName = portName;
-    if (deviceName.find("COM") == 0 && deviceName.size() > 4)
+    if (deviceName.find("COM") == 0 && deviceName.size() > 4) {
         deviceName = "\\\\.\\" + deviceName;
+    }
+
     HANDLE port = ::CreateFileA(deviceName.c_str(),
                                 GENERIC_READ | GENERIC_WRITE, 0, nullptr,
                                 OPEN_EXISTING, 0, nullptr);
-    if (port == INVALID_HANDLE_VALUE) return EEBFResIOError;
-    DCB dcb;
-    std::memset(&dcb, 0, sizeof(dcb));
-    dcb.DCBlength = sizeof(dcb);
-    if (!::GetCommState(port, &dcb)) {
-        ::CloseHandle(port);
-        return EEBFResIOError;
+    if (port == INVALID_HANDLE_VALUE) {
+        ret = EEBFResIOError;
+    } else {
+        DCB dcb;
+        std::memset(&dcb, 0, sizeof(dcb));
+        dcb.DCBlength = sizeof(dcb);
+        if (!::GetCommState(port, &dcb)) {
+            ret = EEBFResIOError;
+        } else {
+            dcb.BaudRate = baudRate;
+            dcb.ByteSize = 8;
+            dcb.Parity = NOPARITY;
+            dcb.StopBits = ONESTOPBIT;
+            dcb.fBinary = TRUE;
+            dcb.fParity = FALSE;
+            dcb.fOutxCtsFlow = FALSE;
+            dcb.fOutxDsrFlow = FALSE;
+            dcb.fDtrControl = DTR_CONTROL_DISABLE;
+            dcb.fRtsControl = RTS_CONTROL_DISABLE;
+            dcb.fOutX = FALSE;
+            dcb.fInX = FALSE;
+
+            COMMTIMEOUTS timeouts;
+            std::memset(&timeouts, 0, sizeof(timeouts));
+            timeouts.WriteTotalTimeoutConstant = 5000;
+            if (!::SetCommState(port, &dcb) ||
+                !::SetCommTimeouts(port, &timeouts)) {
+                ret = EEBFResIOError;
+            }
+        }
+
+        if (ret == EEBFResOk) {
+            ::PurgeComm(port, PURGE_RXCLEAR | PURGE_TXCLEAR);
+            handle = port;
+            descriptor = -1;
+        } else {
+            ::CloseHandle(port);
+        }
     }
-    dcb.BaudRate = baudRate;
-    dcb.ByteSize = 8;
-    dcb.Parity = NOPARITY;
-    dcb.StopBits = ONESTOPBIT;
-    dcb.fBinary = TRUE;
-    dcb.fParity = FALSE;
-    dcb.fOutxCtsFlow = FALSE;
-    dcb.fOutxDsrFlow = FALSE;
-    dcb.fDtrControl = DTR_CONTROL_DISABLE;
-    dcb.fRtsControl = RTS_CONTROL_DISABLE;
-    dcb.fOutX = FALSE;
-    dcb.fInX = FALSE;
-    COMMTIMEOUTS timeouts;
-    std::memset(&timeouts, 0, sizeof(timeouts));
-    timeouts.WriteTotalTimeoutConstant = 5000;
-    if (!::SetCommState(port, &dcb) ||
-        !::SetCommTimeouts(port, &timeouts)) {
-        ::CloseHandle(port);
-        return EEBFResIOError;
-    }
-    ::PurgeComm(port, PURGE_RXCLEAR | PURGE_TXCLEAR);
-    handle = port;
-    descriptor = -1;
-    return EEBFResOk;
 #elif defined(__unix__) || defined(__APPLE__)
     const int fd = ::open(portName.c_str(), O_RDWR | O_NOCTTY | O_SYNC);
-    if (fd < 0) return EEBFResIOError;
-    struct termios tty;
-    if (tcgetattr(fd, &tty) != 0) {
-        ::close(fd);
-        return EEBFResIOError;
-    }
-    speed_t speed = 0;
-    switch (baudRate) {
-        case 9600: speed = B9600; break;
-        case 19200: speed = B19200; break;
-        case 38400: speed = B38400; break;
-        case 57600: speed = B57600; break;
-        case 115200: speed = B115200; break;
+    if (fd < 0) {
+        ret = EEBFResIOError;
+    } else {
+        struct termios tty;
+        if (tcgetattr(fd, &tty) != 0) {
+            ret = EEBFResIOError;
+        }
+
+        speed_t speed = 0;
+        if (ret == EEBFResOk) {
+            switch (baudRate) {
+                case 9600: speed = B9600; break;
+                case 19200: speed = B19200; break;
+                case 38400: speed = B38400; break;
+                case 57600: speed = B57600; break;
+                case 115200: speed = B115200; break;
 #ifdef B230400
-        case 230400: speed = B230400; break;
+                case 230400: speed = B230400; break;
 #endif
-        default:
-            ::close(fd);
-            return EEBFResInvalidArgument;
-    }
-    if (cfsetispeed(&tty, speed) != 0 || cfsetospeed(&tty, speed) != 0) {
-        ::close(fd);
-        return EEBFResIOError;
-    }
-    tty.c_cflag &= ~CSIZE;
-    tty.c_cflag |= CS8;
-    tty.c_cflag &= ~PARENB;
-    tty.c_cflag &= ~CSTOPB;
+                default: ret = EEBFResInvalidArgument; break;
+            }
+        }
+
+        if (ret == EEBFResOk &&
+            (cfsetispeed(&tty, speed) != 0 ||
+             cfsetospeed(&tty, speed) != 0)) {
+            ret = EEBFResIOError;
+        }
+
+        if (ret == EEBFResOk) {
+            tty.c_cflag &= ~CSIZE;
+            tty.c_cflag |= CS8;
+            tty.c_cflag &= ~PARENB;
+            tty.c_cflag &= ~CSTOPB;
 #ifdef CRTSCTS
-    tty.c_cflag &= ~CRTSCTS;
+            tty.c_cflag &= ~CRTSCTS;
 #endif
-    tty.c_cflag |= CLOCAL | CREAD;
-    tty.c_iflag &= ~(IXON | IXOFF | IXANY);
-    tty.c_lflag &= ~(ICANON | ECHO | ECHOE | ISIG);
-    tty.c_oflag &= ~OPOST;
-    tty.c_cc[VMIN] = 0;
-    tty.c_cc[VTIME] = 0;
-    if (tcsetattr(fd, TCSANOW, &tty) != 0) {
-        ::close(fd);
-        return EEBFResIOError;
+            tty.c_cflag |= CLOCAL | CREAD;
+            tty.c_iflag &= ~(IXON | IXOFF | IXANY);
+            tty.c_lflag &= ~(ICANON | ECHO | ECHOE | ISIG);
+            tty.c_oflag &= ~OPOST;
+            tty.c_cc[VMIN] = 0;
+            tty.c_cc[VTIME] = 0;
+            if (tcsetattr(fd, TCSANOW, &tty) != 0) {
+                ret = EEBFResIOError;
+            }
+        }
+
+        if (ret == EEBFResOk) {
+            tcflush(fd, TCIOFLUSH);
+            handle = nullptr;
+            descriptor = fd;
+        } else {
+            ::close(fd);
+        }
     }
-    tcflush(fd, TCIOFLUSH);
-    handle = nullptr;
-    descriptor = fd;
-    return EEBFResOk;
 #else
-    (void)portName; (void)baudRate; (void)handle; (void)descriptor;
-    return EEBFResNotSupported;
+    (void)portName;
+    (void)baudRate;
+    (void)handle;
+    (void)descriptor;
+    ret = EEBFResNotSupported;
 #endif
+    return ret;
 }
 
 EEBFResult CEBFPlatformDependent::WriteSerialPort(
     void* handle, int descriptor, const char* data, std::size_t size) {
+    EEBFResult ret = EEBFResOk;
 #if defined(_WIN32) || defined(_WIN64)
     HANDLE port = static_cast<HANDLE>(handle);
     std::size_t remaining = size;
-    while (remaining > 0) {
+    while (remaining > 0 && ret == EEBFResOk) {
         DWORD written = 0;
         const DWORD chunk = static_cast<DWORD>(
             remaining > 0x7FFFFFFF ? 0x7FFFFFFF : remaining);
-        if (!::WriteFile(port, data, chunk, &written, nullptr) || written == 0)
-            return EEBFResIOError;
-        data += written;
-        remaining -= written;
+        if (!::WriteFile(port, data, chunk, &written, nullptr) || written == 0) {
+            ret = EEBFResIOError;
+        } else {
+            data += written;
+            remaining -= written;
+        }
     }
-    return EEBFResOk;
 #elif defined(__unix__) || defined(__APPLE__)
     (void)handle;
     std::size_t remaining = size;
-    while (remaining > 0) {
+    while (remaining > 0 && ret == EEBFResOk) {
         const ssize_t written = ::write(descriptor, data, remaining);
         if (written < 0) {
-            if (errno == EINTR) continue;
-            return EEBFResIOError;
+            if (errno != EINTR) {
+                ret = EEBFResIOError;
+            }
+        } else if (written == 0) {
+            ret = EEBFResIOError;
+        } else {
+            data += written;
+            remaining -= static_cast<std::size_t>(written);
         }
-        if (written == 0) return EEBFResIOError;
-        data += written;
-        remaining -= static_cast<std::size_t>(written);
     }
-    return EEBFResOk;
 #else
-    (void)handle; (void)descriptor; (void)data; (void)size;
-    return EEBFResNotSupported;
+    (void)handle;
+    (void)descriptor;
+    (void)data;
+    (void)size;
+    ret = EEBFResNotSupported;
 #endif
+    return ret;
 }
 
 void CEBFPlatformDependent::CloseSerialPort(void*& handle, int& descriptor) {
