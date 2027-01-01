@@ -50,6 +50,8 @@ public:
     virtual void WaitForUserCallbacks() = 0;
 
     /* Watchdog forwarding points. */
+    virtual EEBFResult WatchRunThread() = 0;
+    virtual EEBFResult CoolDownRunThread() = 0;
     virtual EEBFResult Watch(const std::string& aName, uint32_t aTimeoutMs,
                             const std::function<EEBFResult()>& aKillHandler =
                                 std::function<EEBFResult()>()) = 0;
