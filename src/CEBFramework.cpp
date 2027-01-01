@@ -57,11 +57,7 @@ public:
              * member call has returned, so the coordinator cannot destroy the
              * processor while that member function is still on the stack.
              */
-            std::shared_ptr<CEBFShutdownWaitContext> waitContext =
-                mProcessor->NotifyRunThreadExited();
-            if (waitContext) {
-                (void)waitContext->SetResult(EEBFResOk);
-            }
+            mProcessor->ForceRunThreadExited();
         }
     }
 
