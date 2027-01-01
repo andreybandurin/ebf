@@ -33,7 +33,7 @@
 
 namespace ebf {
 
-#define WATCHER_PREFIX "EBFWD "
+#define WATCHER_PREFIX "_EBF:WD "
 
 class CEBFWatchdog;
 class CEBFServiceEvent;
@@ -58,7 +58,7 @@ public:
     bool IsTimer(const std::string& aName) const { return mTimerName == aName; }
     const std::string& TimerName() const { return mTimerName; }
     bool operator==(const NativeThreadHandle& aHandler) const {
-        return sameNativeThread(mWatchedThread, aHandler);
+        return CEBFPlatformDependent::SameNativeThread(mWatchedThread, aHandler);
     }
     bool operator==(const CEBFTimerExpiredEvent& aEvent) const {
         return operator==(aEvent.Name());
@@ -68,7 +68,7 @@ public:
     EEBFResult WatchMe();
     bool IsWatched() const { return mIsWatched; }
     bool IsCurrentThread() const {
-        return isCurrentNativeThread(mWatchedThread);
+        return CEBFPlatformDependent::IsCurrentNativeThread(mWatchedThread);
     }
     void CoolDown();
     void Unwatch();
@@ -80,15 +80,8 @@ public:
     void HandleEvent(const CEBFTimerExpiredEvent& aEvent) override;
 #endif
 
-    /* Platform-dependent */
-    static NativeThreadHandle GetNativeHandle();
 
 protected:
-    /* Platform-dependent */
-    static void killWatchedThread(NativeThreadHandle aHandle);
-#ifdef __unix__
-    static void threadExitHandler(int);
-#endif
 
 protected:
     IEBFrameworkInternal& mEBF;
