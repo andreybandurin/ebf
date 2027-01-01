@@ -643,7 +643,7 @@ void CEBFramework::UnregisterShutdownThread(NativeThreadHandle aThread) {
     if (mServiceProcessor) {
         mServiceProcessor->UnregisterShutdownThread(aThread);
     } else {
-        closeNativeThreadHandle(aThread);
+        CEBFPlatformDependent::CloseNativeThreadHandle(aThread);
     }
 }
 
