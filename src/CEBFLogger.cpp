@@ -27,6 +27,7 @@
 
 #include "CEBFLogChannel.hpp"
 #include "CEBFLogger.hpp"
+#include "CEBFPlatformDependent.hpp"
 #include "IEBFrameworkInternal.hpp"
 
 namespace ebf {
@@ -838,11 +839,7 @@ string CEBFLogHelper::Prefix(char const* aComponent,
     uint32_t offset = 0;
     string ret(PREFIX_LEN, 0x20);
     tm localTm = {};
-#if defined(_WIN32) || defined(_WIN64)
-    localtime_s(&localTm, &tt);
-#elif defined(__unix__)
-    localtime_r(&tt, &localTm);
-#endif
+CEBFPlatformDependent::LocalTime(tt, localTm);
 
     /* Add timestamp w/ '\0' */
     strftime(&ret[offset], DATA_LEN + 1 + TIME_LEN + 1, "%d:%m:%Y %H:%M:%S",
