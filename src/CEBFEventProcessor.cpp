@@ -281,14 +281,17 @@ void CEBFEventProcessor::Tick() {
                                   event->LogType().c_str(),
                                   consumer->LogType().c_str());
 
+                    (void)mEBF.WatchRunThread();
                     try {
                         consumer->HandleEvent(*event);
                     } catch (...) {
+                        (void)mEBF.CoolDownRunThread();
                         if (mUserCallbackActive.exchange(false)) {
                             mEBF.LeaveUserCallback();
                         }
                         throw;
                     }
+                    (void)mEBF.CoolDownRunThread();
                     if (mUserCallbackActive.exchange(false)) {
                         mEBF.LeaveUserCallback();
                     }
