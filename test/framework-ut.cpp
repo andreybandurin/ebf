@@ -37,6 +37,37 @@ using namespace ebf;
 
 EBF_DECLARE_EVENT(CFrameworkTestEvent, IFrameworkTestEventConsumer)
 
+struct FrameworkTestOrderData {
+    uint32_t mOrderId;
+    string mStatus;
+};
+
+EBF_DECLARE_DATA_EVENT(CFrameworkTestOrderUpdatedEvent,
+                       IFrameworkTestOrderUpdatedConsumer,
+                       FrameworkTestOrderData)
+
+class FrameworkTestOrderUpdatedConsumer
+    : public IFrameworkTestOrderUpdatedConsumer {
+public:
+    FrameworkTestOrderUpdatedConsumer()
+        : mEventCount(0), mOrderId(0) {}
+
+    void HandleEvent(const CFrameworkTestOrderUpdatedEvent& aEvent) override {
+        mOrderId = aEvent.Data().mOrderId;
+        mStatus = aEvent.Data().mStatus;
+        ++mEventCount;
+    }
+
+    int EventCount() const { return mEventCount; }
+    uint32_t OrderId() const { return mOrderId; }
+    const string& Status() const { return mStatus; }
+
+private:
+    int mEventCount;
+    uint32_t mOrderId;
+    string mStatus;
+};
+
 class FrameworkTestEventConsumer : public IFrameworkTestEventConsumer {
 public:
     FrameworkTestEventConsumer() : mEventCount(0) {}
@@ -305,6 +336,22 @@ TEST_F(CEBFrameworkTest, RunOneProcessesOnlyOneQueuedEvent) {
 
     EXPECT_EQ(2, consumer.EventCount());
     EXPECT_TRUE(mFramework->NothingToDo());
+}
+
+TEST_F(CEBFrameworkTest, DataEventDeliversPayloadToConsumer) {
+    FrameworkTestOrderUpdatedConsumer consumer;
+    ASSERT_EQ(EEBFResOk, mFramework->SubscribeConsumer(&consumer));
+
+    EXPECT_EQ(EEBFResOk,
+              mFramework->SendEvent(
+                  CFrameworkTestOrderUpdatedEvent({42, "shipped"})));
+
+    EXPECT_EQ(EEBFResOk,
+              mFramework->Run(EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN));
+
+    ASSERT_EQ(1, consumer.EventCount());
+    EXPECT_EQ(42u, consumer.OrderId());
+    EXPECT_EQ("shipped", consumer.Status());
 }
 
 TEST_F(CEBFrameworkTest, EventCanBeDeliveredToSpecificConsumer) {
