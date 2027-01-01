@@ -30,12 +30,12 @@
 namespace ebf {
 class CEBFPlatformDependent {
 public:
-#if defined(_WIN32) || defined(_WIN64)
     struct ThreadCancellationState {
         int type;
         int state;
     };
 
+#if defined(_WIN32) || defined(_WIN64)
     typedef void* NativeThreadHandle;
 #else
     typedef pthread_t NativeThreadHandle;
