@@ -151,7 +151,7 @@ EEBFResult CEBFPlatformDependent::OpenSerialPort(
 #if defined(_WIN32) || defined(_WIN64)
     std::string deviceName = portName;
     if (deviceName.find("COM") == 0 && deviceName.size() > 4)
-        deviceName = "\\\\.\\\\" + deviceName;
+        deviceName = "\\\\.\\" + deviceName;
     HANDLE port = ::CreateFileA(deviceName.c_str(),
                                 GENERIC_READ | GENERIC_WRITE, 0, nullptr,
                                 OPEN_EXISTING, 0, nullptr);
