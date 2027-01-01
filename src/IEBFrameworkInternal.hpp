@@ -40,7 +40,7 @@ public:
 
     /* Extension of IEBFramework::SendEvent() */
     using IEBFramework::SendEvent;
-    virtual void SendEvent(EEBFServiceEvent aCommand) = 0;
+    virtual EEBFResult SendEvent(EEBFServiceEvent aCommand) = 0;
 
     /* User callback lifetime tracking shared by event and async-task workers.
      */
