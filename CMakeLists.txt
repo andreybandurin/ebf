@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(ebf LANGUAGES C CXX)
+project(ebf VERSION 1.0.0 LANGUAGES C CXX)
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
@@ -151,8 +151,33 @@ message(STATUS "EBF libraries: ${EBF_LIBRARIES}")
 
 include(GenerateExportHeader)
 add_library(${PROJECT_NAME} SHARED ${EBF_INCLUDE_FILES} ${EBF_SOURCE_FILES})
+set_target_properties(
+  ${PROJECT_NAME}
+  PROPERTIES
+    VERSION ${PROJECT_VERSION}
+    SOVERSION ${PROJECT_VERSION_MAJOR}
+)
+
+# Keep the Windows file version in sync with the CMake project version.
+if(WIN32)
+  configure_file(
+    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EBFVersion.rc.in"
+    "${CMAKE_CURRENT_BINARY_DIR}/EBFVersion.rc"
+    @ONLY
+  )
+  target_sources(${PROJECT_NAME} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/EBFVersion.rc")
+endif()
+
 generate_export_header(${PROJECT_NAME} EXPORT_MACRO_NAME EBF_EXPORT
                            STATIC_DEFINE EBF_STATIC_DEFINE)
+target_compile_definitions(
+  ${PROJECT_NAME}
+  PUBLIC
+    EBF_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}
+    EBF_VERSION_MINOR=${PROJECT_VERSION_MINOR}
+    EBF_VERSION_PATCH=${PROJECT_VERSION_PATCH}
+    EBF_VERSION_STRING="${PROJECT_VERSION}"
+)
 target_include_directories(
   ${PROJECT_NAME}
   PUBLIC
@@ -222,8 +247,16 @@ configure_package_config_file(
   INSTALL_DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/ebf"
 )
 
+write_basic_package_version_file(
+  "${CMAKE_CURRENT_BINARY_DIR}/ebfConfigVersion.cmake"
+  VERSION ${PROJECT_VERSION}
+  COMPATIBILITY SameMajorVersion
+)
+
 install(
-  FILES "${CMAKE_CURRENT_BINARY_DIR}/ebfConfig.cmake"
+  FILES
+    "${CMAKE_CURRENT_BINARY_DIR}/ebfConfig.cmake"
+    "${CMAKE_CURRENT_BINARY_DIR}/ebfConfigVersion.cmake"
   DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/ebf"
 )
 
@@ -259,7 +292,15 @@ if(EBF_BUILD_TESTS)
   add_library(ebf_test_support STATIC ${EBF_SOURCE_FILES})
   # The test support library is a static copy, so public declarations must
   # not be marked dllimport when compiling it or its dependent test targets.
-  target_compile_definitions(ebf_test_support PUBLIC EBF_STATIC_DEFINE)
+  target_compile_definitions(
+    ebf_test_support
+    PUBLIC
+      EBF_STATIC_DEFINE
+      EBF_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}
+      EBF_VERSION_MINOR=${PROJECT_VERSION_MINOR}
+      EBF_VERSION_PATCH=${PROJECT_VERSION_PATCH}
+      EBF_VERSION_STRING="${PROJECT_VERSION}"
+  )
   target_include_directories(
     ebf_test_support
     PUBLIC ${EBF_PUBLIC_INCLUDES}
