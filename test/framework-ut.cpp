@@ -569,10 +569,7 @@ TEST_F(CEBFrameworkTest, AsyncTaskDeliversTypedResultDataThroughFramework) {
 
     FrameworkTestAsyncTaskWithData task;
     const EEBFResult submitResult = mFramework->ExecAsyncTask(task);
-    EXPECT_TRUE(submitResult == EEBFResOk || submitResult == EEBFResPending);
-    if (submitResult != EEBFResOk && submitResult != EEBFResPending) {
-        taskState->mRelease = true;
-    }
+    ASSERT_TRUE(submitResult == EEBFResOk || submitResult == EEBFResPending);
 
     // Run() processes the completion event posted by the worker after Exec().
     EXPECT_EQ(EEBFResOk, mFramework->Run(500));
@@ -616,7 +613,10 @@ TEST(CEBFrameworkWatchdogTest,
 
     thread runThread([&framework]() { framework->Run(); });
     const EEBFResult submitResult = framework->ExecAsyncTask(task);
-    ASSERT_TRUE(submitResult == EEBFResOk || submitResult == EEBFResPending);
+    EXPECT_TRUE(submitResult == EEBFResOk || submitResult == EEBFResPending);
+    if (submitResult != EEBFResOk && submitResult != EEBFResPending) {
+        taskState->mRelease = true;
+    }
 
     const auto startDeadline = chrono::steady_clock::now() + chrono::seconds(2);
     while (!taskState->mStarted.load() &&
