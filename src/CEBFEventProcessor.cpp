@@ -294,7 +294,7 @@ void CEBFEventProcessor::Tick() {
                     try {
                         consumer->HandleEvent(*event);
 #if defined(__GNUC__) && defined(__unix__)
-                    } catch (const __cxxabiv1::__forced_unwind&) {
+                    } catch (__cxxabiv1::__forced_unwind&) {
                         /*
                          * The watchdog has already detached this Run thread
                          * from its timer. Let the Run-thread exit guard release
