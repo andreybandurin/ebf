@@ -50,6 +50,7 @@ public:
     static EEBFResult KillThread(NativeThreadHandle aHandle);
     static EEBFResult TerminateThread(NativeThreadHandle aHandle);
     static ThreadCancellationState EnableAsynchronousCancellation();
+    static void SetDeferredCancellation();
     static void RestoreCancellationState(
         const ThreadCancellationState& aState);
 #if defined(__unix__) || defined(__APPLE__)
