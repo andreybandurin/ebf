@@ -131,6 +131,18 @@ CEBFEventProcessor::NotifyRunThreadExited() {
     return ret;
 }
 
+void CEBFEventProcessor::ForceRunThreadExited() {
+    /* TerminateThread bypasses the Run() stack guards on Windows. */
+    if (mUserCallbackActive.exchange(false)) {
+        mEBF.LeaveUserCallback();
+    }
+    mState = EEPStateIdle;
+    std::shared_ptr<CEBFShutdownWaitContext> context = NotifyRunThreadExited();
+    if (context) {
+        (void)context->SetResult(EEBFResOk);
+    }
+}
+
 EEBFResult CEBFEventProcessor::PrepareShutdown(uint32_t) {
     {
         lock_guard<mutex> lock(mShutdownMtx);
@@ -257,6 +269,7 @@ void CEBFEventProcessor::Tick() {
 
                     if (!mShutdownPrepared) {
                         mEBF.EnterUserCallback();
+                        mUserCallbackActive = true;
                         callbackAdmitted = true;
                     }
                 }
@@ -269,10 +282,14 @@ void CEBFEventProcessor::Tick() {
                     try {
                         consumer->HandleEvent(*event);
                     } catch (...) {
-                        mEBF.LeaveUserCallback();
+                        if (mUserCallbackActive.exchange(false)) {
+                            mEBF.LeaveUserCallback();
+                        }
                         throw;
                     }
-                    mEBF.LeaveUserCallback();
+                    if (mUserCallbackActive.exchange(false)) {
+                        mEBF.LeaveUserCallback();
+                    }
                 }
             }
 
