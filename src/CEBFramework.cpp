@@ -57,7 +57,11 @@ public:
              * member call has returned, so the coordinator cannot destroy the
              * processor while that member function is still on the stack.
              */
-            mProcessor->ForceRunThreadExited();
+            std::shared_ptr<CEBFShutdownWaitContext> waitContext =
+                mProcessor->ForceRunThreadExited();
+            if (waitContext) {
+                (void)waitContext->SetResult(EEBFResOk);
+            }
         }
     }
 
@@ -839,9 +843,13 @@ void CEBFramework::callWatched(const function<void()>& aLambda) {
                           CEBFPlatformDependent::KillThread(*runThreadHandle);
 #if defined(_WIN32) || defined(_WIN64)
                       if (result == EEBFResOk) {
-                          mEventProcessor->ForceRunThreadExited();
+                          std::shared_ptr<CEBFShutdownWaitContext> waitContext =
+                              mEventProcessor->ForceRunThreadExited();
                           mState = EFWStateIdle;
                           UnregisterShutdownThread(*runThreadHandle);
+                          if (waitContext) {
+                              (void)waitContext->SetResult(EEBFResOk);
+                          }
                       }
 #endif
                       return result;
