@@ -98,6 +98,15 @@ private:
     EEBFResult mResultToReturn = EEBFResOk;
 };
 
+struct AsyncTaskResultData {
+    string mMessage;
+    uint32_t mProcessedItems;
+};
+
+EBF_DECLARE_ASYNC_TASK_DATA_EVENT(CAsyncTaskTestDataEvent,
+                                  IAsyncTaskTestDataEventConsumer,
+                                  AsyncTaskResultData)
+
 class TestAsyncTask : public IEBFAsyncTask {
 public:
     TestAsyncTask(const string& aName, const shared_ptr<AsyncTaskState>& aState,
@@ -263,6 +272,23 @@ TEST_F(CEBFAsyncTaskTest, ProcessorExecutesTaskAndPublishesCompletion) {
     EXPECT_GE(consumer.EventCount(), 1);
     EXPECT_EQ("processor-completion", consumer.LastName());
     EXPECT_EQ(EEBFResOk, consumer.LastResult());
+}
+
+TEST_F(CEBFAsyncTaskTest, AsyncTaskDataEventClonePreservesTypedPayload) {
+    AsyncTaskResultData data = {"processed", 17u};
+    CAsyncTaskTestDataEvent event("data-event-task", EEBFResOk, data);
+
+    shared_ptr<IEBFEvent> clonedEvent = event.Clone();
+    ASSERT_NE(nullptr, clonedEvent.get());
+
+    const CAsyncTaskTestDataEvent* cloned =
+        dynamic_cast<const CAsyncTaskTestDataEvent*>(clonedEvent.get());
+    ASSERT_NE(nullptr, cloned);
+
+    EXPECT_EQ("data-event-task", cloned->Name());
+    EXPECT_EQ(EEBFResOk, cloned->Result());
+    EXPECT_EQ("processed", cloned->Data().mMessage);
+    EXPECT_EQ(17u, cloned->Data().mProcessedItems);
 }
 
 TEST_F(CEBFAsyncTaskTest, ProcessorRejectsDuplicateTaskWhileItIsRunning) {
