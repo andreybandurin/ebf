@@ -62,6 +62,44 @@ CEBFPlatformDependent::GetNativeThreadHandle(std::thread& thread) {
 #endif
 }
 
+EEBFResult CEBFPlatformDependent::TerminateThread(
+    NativeThreadHandle aHandle) {
+    EEBFResult ret = EEBFResIOError;
+#if defined(_WIN32) || defined(_WIN64)
+    if (::TerminateThread(static_cast<HANDLE>(aHandle), 0)) {
+        ret = EEBFResOk;
+    }
+#elif defined(__unix__)
+    if (pthread_cancel(aHandle) == 0) {
+        ret = EEBFResOk;
+    }
+#else
+    ret = EEBFResNotSupported;
+#endif
+    return ret;
+}
+
+CEBFPlatformDependent::ThreadCancellationState
+CEBFPlatformDependent::EnableAsynchronousCancellation() {
+    ThreadCancellationState previous = {0, 0};
+#if defined(__unix__)
+    (void)pthread_setcancelstate(PTHREAD_CANCEL_ENABLE, &previous.state);
+    (void)pthread_setcanceltype(PTHREAD_CANCEL_ASYNCHRONOUS, &previous.type);
+#endif
+    return previous;
+}
+
+void CEBFPlatformDependent::RestoreCancellationState(
+    const ThreadCancellationState& aState) {
+#if defined(__unix__)
+    (void)pthread_setcanceltype(aState.type, nullptr);
+    (void)pthread_setcancelstate(aState.state, nullptr);
+#else
+    (void)aState;
+#endif
+}
+
+
 CEBFPlatformDependent::NativeThreadHandle
 CEBFPlatformDependent::GetCurrentNativeThreadHandle() {
 #if defined(_WIN32) || defined(_WIN64)
