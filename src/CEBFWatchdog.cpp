@@ -17,15 +17,7 @@
  *****************************************************************************/
 
 #include <algorithm>
-#include <cstring>
 #include <iostream>
-
-#if defined(__unix__)
-#include <signal.h>
-#include <unistd.h>
-#elif defined(_WIN32) || defined(_WIN64)
-#include <windows.h>
-#endif
 
 #include "CEBFLogger.hpp"
 #include "CEBFWatchdog.hpp"
@@ -70,7 +62,7 @@ EEBFResult CEBFWatcher::WatchMe() {
          * On Windows GetCurrentThread() is only a pseudo-handle. The platform
          * helper duplicates it so the watchdog thread can safely use it later.
          */
-        NativeThreadHandle threadHandle = GetNativeHandle();
+        NativeThreadHandle threadHandle = CEBFPlatformDependent::GetCurrentNativeThreadHandle();
 
         if (threadHandle == NativeThreadHandle()) {
             EBF_LOG_ERROR("Cannot obtain native handle for watcher %s",
@@ -96,7 +88,7 @@ EEBFResult CEBFWatcher::WatchMe() {
                     "Watchdog %s activated, thread: %s", mName.c_str(),
                     nativeThreadHandleToString(mWatchedThread).c_str());
             } else {
-                closeNativeThreadHandle(threadHandle);
+                CEBFPlatformDependent::CloseNativeThreadHandle(threadHandle);
             }
         }
     } else {
@@ -107,15 +99,15 @@ EEBFResult CEBFWatcher::WatchMe() {
 }
 
 void CEBFWatcher::CoolDown() {
-    if (mIsWatched && isCurrentNativeThread(mWatchedThread)) {
+    if (mIsWatched && CEBFPlatformDependent::IsCurrentNativeThread(mWatchedThread)) {
         EBF_LOG_TRACE("Watchdog %s deactivated, thread: %s", mName.c_str(),
                       nativeThreadHandleToString(mWatchedThread).c_str());
-(void)mEBF.StopTimer(mTimerName.c_str());
+        (void)mEBF.StopTimer(mTimerName.c_str());
 #ifndef EBF_CALL_WATCHDOG_DIRECTLY
         mEBF.UnsubscribeConsumer(this);
 #endif
         mIsWatched = false;
-        closeNativeThreadHandle(mWatchedThread);
+        CEBFPlatformDependent::CloseNativeThreadHandle(mWatchedThread);
         mWatchedThread = NativeThreadHandle();
     }
 }
@@ -124,12 +116,12 @@ void CEBFWatcher::Unwatch() {
     if (mIsWatched) {
         EBF_LOG_TRACE("Watcher %s detached from thread %s", mName.c_str(),
                       nativeThreadHandleToString(mWatchedThread).c_str());
-(void)mEBF.StopTimer(mTimerName.c_str());
+        (void)mEBF.StopTimer(mTimerName.c_str());
 #ifndef EBF_CALL_WATCHDOG_DIRECTLY
         mEBF.UnsubscribeConsumer(this);
 #endif
         mIsWatched = false;
-        closeNativeThreadHandle(mWatchedThread);
+        CEBFPlatformDependent::CloseNativeThreadHandle(mWatchedThread);
         mWatchedThread = NativeThreadHandle();
     }
 }
@@ -138,13 +130,13 @@ void CEBFWatcher::AbortWatchedThread() {
     if (mIsWatched) {
         EBF_LOG_INFO("Kill %s thread: %s", mName.c_str(),
                      nativeThreadHandleToString(mWatchedThread).c_str());
-(void)mEBF.StopTimer(mTimerName.c_str());
+        (void)mEBF.StopTimer(mTimerName.c_str());
 #ifndef EBF_CALL_WATCHDOG_DIRECTLY
         mEBF.UnsubscribeConsumer(this);
 #endif
         mIsWatched = false;
-        killWatchedThread(mWatchedThread);
-        closeNativeThreadHandle(mWatchedThread);
+        (void)CEBFPlatformDependent::KillThread(mWatchedThread);
+        CEBFPlatformDependent::CloseNativeThreadHandle(mWatchedThread);
         mWatchedThread = NativeThreadHandle();
         //        mEBF.NotifyWatchdogDone(mName);
     }
@@ -168,38 +160,6 @@ void CEBFWatcher::HandleEvent(const CEBFTimerExpiredEvent& aEvent) {
     }
 }
 
-#ifdef __unix__
-NativeThreadHandle CEBFWatcher::GetNativeHandle() {
-    return getCurrentNativeThreadHandle();
-}
-
-void CEBFWatcher::killWatchedThread(NativeThreadHandle aHandle) {
-    struct sigaction actions;
-
-    memset(&actions, 0, sizeof(actions));
-    sigemptyset(&(actions.sa_mask));
-    actions.sa_flags = 0;
-    actions.sa_handler = threadExitHandler;
-    sigaction(SIGUSR1, &actions, NULL);
-
-    pthread_kill(aHandle, SIGUSR1);
-    pthread_detach(aHandle);
-}
-
-void CEBFWatcher::threadExitHandler(int) {
-    pthread_exit(0);
-}
-#elif defined(_WIN32) || defined(_WIN64)
-NativeThreadHandle CEBFWatcher::GetNativeHandle() {
-    return getCurrentNativeThreadHandle();
-}
-
-void CEBFWatcher::killWatchedThread(NativeThreadHandle aHandle) {
-    ::TerminateThread(aHandle, static_cast<DWORD>(0));
-}
-#else
-#error "Unsupported operating system"
-#endif
 
 IEBFWatchdog* IEBFWatchdog::Create(IEBFrameworkInternal& aEBF) {
     IEBFWatchdog* ret = nullptr;
