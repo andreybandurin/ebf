@@ -1,144 +1,78 @@
 #include <chrono>
-#include <list>
 #include <thread>
 
 #include "IEBFLogger.hpp"
 #include "IEBFramework.hpp"
 #include "TEBFTimerEvent.hpp"
 
-#if defined(_WIN32) || defined(_WIN64)
-// clang-format off
-#include <windows.h>
-#include <mmsystem.h>
-// clang-format on
-#endif
-
 using namespace ebf;
 using namespace std;
 using namespace chrono;
 
-/*
- * CTimerStartedConsumer is intended to be notified upon CEBFTimerStartedEvent
- * event. Appropriate HandleEvent function is declared as pure-virtual in
- * CEBFTimerStartedEventConsumer and is implemented here in
- * CTimerStartedConsumer. HandleEvent() method is called by IEBFramework::Run()
- * upon CEBFTimerStartedEvent. Restriction: CTimerStartedConsumer::HandleEvent
- * must not perform long-term operations. Members: const std::string& Type()
- * const: returns name of the related event class virtual const std::string
- * LogType() const: returns extended name of the relatyed event class (use it
- * for logging) virtual void HandleEvent(const CEBFTimerStartedEvent&): handles
- * CEBFTimerStartedEvent event and log it.
- *
- * CTimerExpiredConsumer does actually the same for CEBFTimerExpiredEvent
- *
- * Classes names don't obey to any restriction and are up to the user
- */
-
-class CTimerStartedConsumer : public IEBFTimerStartedEventConsumer {
+// Receives expiration notifications for the "heartbeat" timer.
+// HandleEvent() is called by the EBF event-processing thread.
+class CTimerExpiredConsumer : public IEBFTimerExpiredEventConsumer {
 public:
-    CTimerStartedConsumer(IEBFramework& aEBF, const std::string& aName)
-        : IEBFTimerStartedEventConsumer(aName), mEBF(aEBF) {
+    explicit CTimerExpiredConsumer(IEBFramework& aEBF)
+        : IEBFTimerExpiredEventConsumer("CEBFTimerExpiredEvent", "heartbeat")
+        , mEBF(aEBF) {
         mEBF.SubscribeConsumer(this);
     }
-    virtual ~CTimerStartedConsumer() { mEBF.UnsubscribeConsumer(this); }
 
-    void HandleEvent(const CEBFTimerStartedEvent& aEvent) override {
-        LOG_INFO(mEBF, EXM_PROJECT_NAME, "Timer %s started",
+    virtual ~CTimerExpiredConsumer() {
+        mEBF.UnsubscribeConsumer(this);
+    }
+
+    void HandleEvent(const CEBFTimerExpiredEvent& aEvent) override {
+        LOG_INFO(mEBF, EXM_PROJECT_NAME, "Timer %s expired",
                  aEvent.LogType().c_str());
     }
 
-protected:
-    IEBFramework& mEBF;
-};
-
-class CTimerExpiredConsumer : public IEBFTimerExpiredEventConsumer {
-public:
-    CTimerExpiredConsumer(IEBFramework& aEBF, const std::string& aName)
-        : IEBFTimerExpiredEventConsumer(aName), mEBF(aEBF) {
-        mEBF.SubscribeConsumer(this);
-    }
-    virtual ~CTimerExpiredConsumer() { mEBF.UnsubscribeConsumer(this); }
-
-    void HandleEvent(const CEBFTimerExpiredEvent& aEvent) override {
-        static uint32_t t2ExpirationCounter = 0;
-
-        if (Name() == "T2") {
-            if (2 == ++t2ExpirationCounter) {
-                // According to the example logic the main thread completed its
-                // task (the lates event is the 2nd Expired event for 'T2"
-                // timer) and therefore Run() can complete as well.
-                // Note: call of Exit() method inside of a method called by
-                // Run() is safe as well as the calling it from everythere
-                LOG_INFO(mEBF, EXM_PROJECT_NAME,
-                         "Timer %s expired 2nd time, exit!",
-                         aEvent.LogType().c_str());
-                mEBF.Exit();
-            } else {
-                LOG_INFO(mEBF, EXM_PROJECT_NAME, "Timer %s expired 1st time",
-                         aEvent.LogType().c_str());
-            }
-        } else {
-            LOG_INFO(mEBF, EXM_PROJECT_NAME, "Timer %s expired",
-                     aEvent.LogType().c_str());
-        }
-    }
-
-protected:
+private:
     IEBFramework& mEBF;
 };
 
 int main() {
-    {
-#if defined(_WIN32) || defined(_WIN64)
-        timeBeginPeriod(1);
-#endif
-        // Create EBF
-        shared_ptr<IEBFramework> ebf(IEBFramework::Create());
+    shared_ptr<IEBFramework> ebf(IEBFramework::Create());
 
-        if (!ebf) {
-            cout << "Cannot create EBF!" << endl;
-        } else {
-            // Add logging to cout
-            ebf->Logger().AddLogChannel(EEBFLogChannelConsole);
-            LOG_INFO(*ebf, EXM_PROJECT_NAME, "Start %s app...",
-                     EXM_PROJECT_NAME);
+    if (!ebf) {
+        cout << "Cannot create EBF!" << endl;
+    } else {
+        ebf->Logger().AddLogChannel(EEBFLogChannelConsole);
+        LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Start timer example");
 
-            // We call Run() without additional parameters; in this case Run()
-            // is blocking so a dedicated thread is required
-            shared_ptr<thread> runThread = make_shared<thread>([&ebf]() {
+        {
+            // The consumer is subscribed before the event loop starts and
+            // remains alive until Run() has finished processing events.
+            CTimerExpiredConsumer consumer(*ebf);
+
+            // Run() uses its default arguments and blocks until Exit().
+            thread runThread([&ebf]() {
                 LOG_INFO_NA(*ebf, EXM_PROJECT_NAME,
                             "Running EBF processing...");
                 ebf->Run();
-                LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Exit EBF processing");
+                LOG_INFO_NA(*ebf, EXM_PROJECT_NAME,
+                            "Exit EBF processing");
             });
 
-            // Consumers list. No more actions are planned for the consumers;
-            // just instance creation of each one is enough
-            LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Create consumers");
-            list<shared_ptr<IEBFEventConsumer>> consumers{
-                make_shared<CTimerStartedConsumer>(*ebf, "T1"),
-                make_shared<CTimerStartedConsumer>(*ebf, "T2"),
-                make_shared<CTimerExpiredConsumer>(*ebf, "T1"),
-                make_shared<CTimerExpiredConsumer>(*ebf, "T2")};
-            (void)consumers;
+            // Fire the timer three times, 500 ms apart.
+            ebf->StartTimer("heartbeat", 500, 3);
 
-            // Start timer T1, repeat: once, timeout: 400 ms
-            LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Start timer T1, once, 400 ms");
-            ebf->StartTimer("T1", 400, 1);
-            // Start timer T1, repeat: twice, timeout: 300 ms
-            LOG_INFO_NA(*ebf, EXM_PROJECT_NAME,
-                        "Start timer T1, twice, 300 ms");
-            ebf->StartTimer("T2", 300, 2);
+            // Demonstration-only wait: all timer notifications are processed
+            // by the Run() thread. Two seconds provide a margin over the
+            // expected 1.5 seconds for three expirations.
+            this_thread::sleep_for(seconds(2));
 
-            runThread->join();
-            LOG_INFO((*ebf), EXM_PROJECT_NAME, "Close %s app...",
-                     EXM_PROJECT_NAME);
+            // Stop the event loop from the main thread after the expected
+            // timer notifications have had enough time to be processed.
+            ebf->Exit();
+            runThread.join();
         }
-    }
 
-#if defined(_WIN32) || defined(_WIN64)
-    timeEndPeriod(1);
-#endif
+        LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Shutdown EBF");
+        ebf->Shutdown();
+        LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Timer example completed");
+    }
 
     return 0;
 }
