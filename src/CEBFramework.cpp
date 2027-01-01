@@ -821,47 +821,54 @@ void CEBFramework::notify() {
     mSleepCnd.notify_one();
 }
 
-void CEBFramework::callWatched(const function<void()>& aLambda) {
-    if (aLambda) {
-        if (mDefaultMainloopWatchdogTimeoutMs != EBF_NO_WATCHDOG) {
-            /*
-             * Keep an owned native handle for the forced-termination callback.
-             * It also lets the Windows path remove the Run() thread from the
-             * shutdown registry because TerminateThread skips its RAII guard.
-             */
-            std::shared_ptr<NativeThreadHandle> runThreadHandle(
-                new NativeThreadHandle(
-                    CEBFPlatformDependent::GetCurrentNativeThreadHandle()),
-                [](NativeThreadHandle* handle) {
-                    CEBFPlatformDependent::CloseNativeThreadHandle(*handle);
-                    delete handle;
-                });
+EEBFResult CEBFramework::WatchRunThread() {
+    EEBFResult ret = EEBFResOk;
 
-            Watch(EBF_MAIN_THREAD_NAME, mDefaultMainloopWatchdogTimeoutMs,
-                  [this, runThreadHandle]() {
-                      EEBFResult result =
-                          CEBFPlatformDependent::KillThread(*runThreadHandle);
+    if (mDefaultMainloopWatchdogTimeoutMs != EBF_NO_WATCHDOG) {
+        /*
+         * Keep an owned native handle for the forced-termination callback.
+         * The watchdog is armed only while user callback code is executing,
+         * never while the event processor owns its internal locks.
+         */
+        std::shared_ptr<NativeThreadHandle> runThreadHandle(
+            new NativeThreadHandle(
+                CEBFPlatformDependent::GetCurrentNativeThreadHandle()),
+            [](NativeThreadHandle* handle) {
+                CEBFPlatformDependent::CloseNativeThreadHandle(*handle);
+                delete handle;
+            });
+
+        ret = Watch(EBF_MAIN_THREAD_NAME, mDefaultMainloopWatchdogTimeoutMs,
+                    [this, runThreadHandle]() {
+                        EEBFResult killResult =
+                            CEBFPlatformDependent::KillThread(*runThreadHandle);
 #if defined(_WIN32) || defined(_WIN64)
-                      if (result == EEBFResOk) {
-                          std::shared_ptr<CEBFShutdownWaitContext> waitContext =
-                              mEventProcessor->ForceRunThreadExited();
-                          mState = EFWStateIdle;
-                          UnregisterShutdownThread(*runThreadHandle);
-                          if (waitContext) {
-                              (void)waitContext->SetResult(EEBFResOk);
-                          }
-                      }
+                        if (killResult == EEBFResOk) {
+                            std::shared_ptr<CEBFShutdownWaitContext> waitContext =
+                                mEventProcessor->ForceRunThreadExited();
+                            mState = EFWStateIdle;
+                            UnregisterShutdownThread(*runThreadHandle);
+                            if (waitContext) {
+                                (void)waitContext->SetResult(EEBFResOk);
+                            }
+                        }
 #endif
-                      return result;
-                  });
-        }
-        aLambda();
-        if (mDefaultMainloopWatchdogTimeoutMs != EBF_NO_WATCHDOG) {
-            CoolDown(EBF_MAIN_THREAD_NAME);
-        }
+                        return killResult;
+                    });
     }
+
+    return ret;
 }
 
+EEBFResult CEBFramework::CoolDownRunThread() {
+    EEBFResult ret = EEBFResOk;
+
+    if (mDefaultMainloopWatchdogTimeoutMs != EBF_NO_WATCHDOG) {
+        ret = CoolDown(EBF_MAIN_THREAD_NAME);
+    }
+
+    return ret;
+}
 uint32_t CEBFramework::getRemainingTime(
     uint32_t aMainloopTimeoutMs,
     const steady_clock::time_point& startTime) const {
