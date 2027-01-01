@@ -51,7 +51,7 @@ public:
     virtual EEBFResult NotifyRunThreadStarted() = 0;
     virtual std::shared_ptr<CEBFShutdownWaitContext>
     NotifyRunThreadExited() = 0;
-    virtual void ForceRunThreadExited() = 0;
+    virtual std::shared_ptr<CEBFShutdownWaitContext> ForceRunThreadExited() = 0;
 
     virtual void Tick() = 0;
     virtual bool IsEventProcessingInProgress() const = 0;
