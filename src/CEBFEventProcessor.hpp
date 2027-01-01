@@ -55,7 +55,7 @@ public:
     EEBFResult SubscribeConsumer(IEBFEventConsumer* aConsumer) override;
     EEBFResult UnsubscribeConsumer(IEBFEventConsumer* aConsumer) override;
 
-    void SendEvent(const IEBFEvent& aEvent) override;
+    EEBFResult SendEvent(const IEBFEvent& aEvent) override;
 
 protected:
     enum EEPState {
