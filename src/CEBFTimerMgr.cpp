@@ -23,6 +23,7 @@
 #include <chrono>
 
 #include "CEBFLogger.hpp"
+#include "CEBFPlatformDependent.hpp"
 #include "CEBFTimerMgr.hpp"
 #include "IEBFServiceProcessor.hpp"
 #include "IEBFTimerEvent.hpp"
@@ -374,11 +375,7 @@ void CEBFTimerMgr::checkAndSendEvent() {
                         duration_cast<system_clock::duration>(end - now);
                     auto tt = system_clock::to_time_t(systemEnd);
                     tm localTm = {};
-#if defined(_WIN32) || defined(_WIN64)
-                    localtime_s(&localTm, &tt);
-#else
-                    localtime_r(&tt, &localTm);
-#endif
+CEBFPlatformDependent::LocalTime(tt, localTm);
                     auto ms = duration_cast<milliseconds>(
                                   systemEnd.time_since_epoch()) %
                               1000;
