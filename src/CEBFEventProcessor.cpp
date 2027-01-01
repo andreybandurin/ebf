@@ -133,7 +133,11 @@ CEBFEventProcessor::NotifyRunThreadExited() {
 
 std::shared_ptr<CEBFShutdownWaitContext>
 CEBFEventProcessor::ForceRunThreadExited() {
-    /* TerminateThread bypasses the Run() stack guards on Windows. */
+    /*
+     * Reset run and callback state whenever the Run() thread leaves. On
+     * Windows the watchdog invokes this explicitly because TerminateThread
+     * bypasses the thread's C++ stack guards.
+     */
     if (mUserCallbackActive.exchange(false)) {
         mEBF.LeaveUserCallback();
     }
