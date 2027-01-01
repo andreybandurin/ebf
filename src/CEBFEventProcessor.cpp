@@ -131,16 +131,14 @@ CEBFEventProcessor::NotifyRunThreadExited() {
     return ret;
 }
 
-void CEBFEventProcessor::ForceRunThreadExited() {
+std::shared_ptr<CEBFShutdownWaitContext>
+CEBFEventProcessor::ForceRunThreadExited() {
     /* TerminateThread bypasses the Run() stack guards on Windows. */
     if (mUserCallbackActive.exchange(false)) {
         mEBF.LeaveUserCallback();
     }
     mState = EEPStateIdle;
-    std::shared_ptr<CEBFShutdownWaitContext> context = NotifyRunThreadExited();
-    if (context) {
-        (void)context->SetResult(EEBFResOk);
-    }
+    return NotifyRunThreadExited();
 }
 
 EEBFResult CEBFEventProcessor::PrepareShutdown(uint32_t) {
