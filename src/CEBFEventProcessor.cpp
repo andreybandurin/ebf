@@ -369,8 +369,8 @@ EEBFResult CEBFEventProcessor::UnsubscribeConsumer(
     return ret;
 }
 
-void CEBFEventProcessor::SendEvent(const IEBFEvent& aEvent) {
-    sendEvent(aEvent.Clone());
+EEBFResult CEBFEventProcessor::SendEvent(const IEBFEvent& aEvent) {
+    return sendEvent(aEvent.Clone());
 }
 
 EEBFResult CEBFEventProcessor::init() {
@@ -388,18 +388,23 @@ EEBFResult CEBFEventProcessor::init() {
     return ret;
 }
 
-void CEBFEventProcessor::sendEvent(shared_ptr<IEBFEvent> aEvent) {
+EEBFResult CEBFEventProcessor::sendEvent(shared_ptr<IEBFEvent> aEvent) {
+    EEBFResult ret = EEBFResOk;
     lock_guard<mutex> lock(mEventMtx);
     (void)lock;
 
     if (mShutdownPrepared) {
-        EBF_LOG_TRACE("Discard event %s: shutdown is in progress",
-                      aEvent->LogType().c_str());
+        EBF_LOG_TRACE_NA("Discard event: shutdown is in progress");
+        ret = EEBFResInvalidState;
+    } else if (!aEvent) {
+        ret = EEBFResNoMemory;
     } else {
         EBF_LOG_DEBUG("Event %s received, enqueue. Total events: %u",
                       aEvent->LogType().c_str(), mEventQueue.size() + 1);
         mEventQueue.push(aEvent);
     }
+
+    return ret;
 }
 
 IEBFEventConsumer* CEBFEventProcessor::resetFirstConsumer() {
