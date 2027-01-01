@@ -31,6 +31,11 @@ namespace ebf {
 class CEBFPlatformDependent {
 public:
 #if defined(_WIN32) || defined(_WIN64)
+    struct ThreadCancellationState {
+        int type;
+        int state;
+    };
+
     typedef void* NativeThreadHandle;
 #else
     typedef pthread_t NativeThreadHandle;
@@ -43,6 +48,10 @@ public:
     static void CloseNativeThreadHandle(NativeThreadHandle aHandle);
     static EEBFResult CancelThread(NativeThreadHandle aHandle);
     static EEBFResult KillThread(NativeThreadHandle aHandle);
+    static EEBFResult TerminateThread(NativeThreadHandle aHandle);
+    static ThreadCancellationState EnableAsynchronousCancellation();
+    static void RestoreCancellationState(
+        const ThreadCancellationState& aState);
 #if defined(__unix__) || defined(__APPLE__)
     static void ThreadExitHandler(int aSignal);
 #endif
