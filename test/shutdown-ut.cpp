@@ -226,8 +226,14 @@ TEST(CEBFShutdownImplicitTest, DestructorStopsPausedRunWithQueuedEvents) {
     });
 
     this_thread::sleep_for(milliseconds(50));
-    ASSERT_EQ(EEBFResOk, framework->SendEvent(CShutdownTestEvent()));
-    ASSERT_FALSE(framework->NothingToDo());
+    const EEBFResult sendResult = framework->SendEvent(CShutdownTestEvent());
+    if (sendResult != EEBFResOk) {
+        ADD_FAILURE() << "Cannot queue event while Run() is paused";
+        framework->Abort();
+        runThread.join();
+        return;
+    }
+    EXPECT_FALSE(framework->NothingToDo());
 
     framework.reset();
     runThread.join();
@@ -252,13 +258,26 @@ TEST(CEBFShutdownImplicitTest, DestructorDrainsRunTimerAsyncTaskAndQueuedEvents)
         runResult = frameworkPtr->Run(EBF_MAINLOOP_TIMEOUT_INFINITE);
     });
 
-    ASSERT_EQ(EEBFResOk, framework->SendEvent(CShutdownTestEvent()));
-    ASSERT_TRUE(blockingConsumer.WaitStarted());
+    const EEBFResult firstSendResult =
+        framework->SendEvent(CShutdownTestEvent());
+    if (firstSendResult != EEBFResOk ||
+        !blockingConsumer.WaitStarted()) {
+        ADD_FAILURE() << "Run() did not enter the blocking consumer";
+        framework->Abort();
+        runThread.join();
+        return;
+    }
 
     shared_ptr<ShutdownTestState> taskState = make_shared<ShutdownTestState>();
     ShutdownTestAsyncTask task(taskState);
-    ASSERT_EQ(EEBFResOk, framework->ExecAsyncTask(task));
-    ASSERT_TRUE(taskState->WaitStarted());
+    const EEBFResult taskResult = framework->ExecAsyncTask(task);
+    if (taskResult != EEBFResOk || !taskState->WaitStarted()) {
+        ADD_FAILURE() << "AsyncTask did not start";
+        blockingConsumer.Release();
+        framework->Abort();
+        runThread.join();
+        return;
+    }
 
     // The active Run callback and AsyncTask are released independently while
     // destruction waits for both execution contexts to leave the framework.
@@ -268,7 +287,11 @@ TEST(CEBFShutdownImplicitTest, DestructorDrainsRunTimerAsyncTaskAndQueuedEvents)
         taskState->Release();
     });
 
-    ASSERT_EQ(EEBFResOk, framework->SendEvent(CShutdownTestEvent()));
+    const EEBFResult queuedSendResult =
+        framework->SendEvent(CShutdownTestEvent());
+    if (queuedSendResult != EEBFResOk) {
+        ADD_FAILURE() << "Cannot queue event behind active Run callback";
+    }
     framework.reset();
 
     releaseThread.join();
