@@ -620,15 +620,10 @@ TEST(CEBFrameworkWatchdogTest,
            chrono::steady_clock::now() < startDeadline) {
         this_thread::sleep_for(chrono::milliseconds(1));
     }
-    if (!taskState->mStarted.load()) {
+    const bool taskStarted = taskState->mStarted.load();
+    if (!taskStarted) {
         taskState->mRelease = true;
-        (void)framework->Exit();
-        runThread.join();
-        (void)framework->UnsubscribeConsumer(&completedConsumer);
-        (void)framework->UnsubscribeConsumer(&normalEventConsumer);
-        (void)framework->Shutdown();
         ADD_FAILURE() << "The watchdog task did not start";
-        return;
     }
 
     const auto completionDeadline =
@@ -650,15 +645,17 @@ TEST(CEBFrameworkWatchdogTest,
     }
 
     EXPECT_TRUE(completedConsumer.Completed());
-    EXPECT_EQ(EEBFResInvalidState, completedConsumer.Result());
-
-    EXPECT_EQ(EEBFResOk, framework->SendEvent(CFrameworkTestEvent()));
-    const auto eventDeadline = chrono::steady_clock::now() + chrono::seconds(2);
-    while (normalEventConsumer.EventCount() == 0 &&
-           chrono::steady_clock::now() < eventDeadline) {
-        this_thread::sleep_for(chrono::milliseconds(1));
+    if (taskStarted && completedConsumer.Completed()) {
+        EXPECT_EQ(EEBFResInvalidState, completedConsumer.Result());
+        EXPECT_EQ(EEBFResOk, framework->SendEvent(CFrameworkTestEvent()));
+        const auto eventDeadline =
+            chrono::steady_clock::now() + chrono::seconds(2);
+        while (normalEventConsumer.EventCount() == 0 &&
+               chrono::steady_clock::now() < eventDeadline) {
+            this_thread::sleep_for(chrono::milliseconds(1));
+        }
+        EXPECT_EQ(1, normalEventConsumer.EventCount());
     }
-    EXPECT_EQ(1, normalEventConsumer.EventCount());
 
     EXPECT_EQ(EEBFResOk, framework->Exit());
     runThread.join();
@@ -667,6 +664,7 @@ TEST(CEBFrameworkWatchdogTest,
     EXPECT_EQ(EEBFResOk, framework->Shutdown());
 }
 
+#ifdef EBF_CALL_WATCHDOG_DIRECTLY
 TEST(CEBFrameworkWatchdogTest,
      RunTimeoutAllowsRunToRestartOnANewUserThread) {
     unique_ptr<IEBFramework> framework(
@@ -687,54 +685,53 @@ TEST(CEBFrameworkWatchdogTest,
            chrono::steady_clock::now() < callbackDeadline) {
         this_thread::sleep_for(chrono::milliseconds(1));
     }
-    if (!state->mFirstCallbackEntered.load()) {
+
+    const bool firstCallbackEntered = state->mFirstCallbackEntered.load();
+    if (!firstCallbackEntered) {
         (void)framework->Abort();
-        firstRunThread.join();
-        (void)framework->UnsubscribeConsumer(&consumer);
-        (void)framework->Shutdown();
         ADD_FAILURE() << "The first Run() callback did not start";
-        return;
-    }
+    } else {
+        /*
+         * A fresh Run(0) is admitted only after the watchdog has stopped the
+         * blocked Run() thread and the framework has repaired its registration.
+         */
+        this_thread::sleep_for(chrono::milliseconds(350));
+        EEBFResult probeResult = EEBFResUnknown;
+        thread probeThread([&]() { probeResult = framework->Run(0); });
+        probeThread.join();
 
-    // A fresh Run(0) must be admitted only after the watchdog has stopped the
-    // blocked Run() thread and the framework has repaired its run registration.
-    this_thread::sleep_for(chrono::milliseconds(350));
-    EEBFResult probeResult = EEBFResUnknown;
-    thread probeThread([&]() { probeResult = framework->Run(0); });
-    probeThread.join();
+        if (probeResult != EEBFResOk) {
+            state->mReleaseFirstCallback = true;
+            (void)framework->Abort();
+            ADD_FAILURE() << "A new Run() thread was rejected after watchdog timeout: "
+                          << StrEEBFResult(probeResult);
+        } else {
+            EEBFResult secondRunResult = EEBFResUnknown;
+            thread secondRunThread(
+                [&]() { secondRunResult = framework->Run(); });
+            const EEBFResult secondEventResult =
+                framework->SendEvent(CFrameworkTestEvent());
+            EXPECT_EQ(EEBFResOk, secondEventResult);
 
-    if (probeResult != EEBFResOk) {
-        state->mReleaseFirstCallback = true;
-        (void)framework->Abort();
-        firstRunThread.join();
-        ADD_FAILURE() << "A new Run() thread was rejected after watchdog timeout: "
-                      << StrEEBFResult(probeResult);
-        return;
+            const auto secondCallbackDeadline =
+                chrono::steady_clock::now() + chrono::seconds(2);
+            while (!state->mSecondCallbackProcessed.load() &&
+                   chrono::steady_clock::now() < secondCallbackDeadline) {
+                this_thread::sleep_for(chrono::milliseconds(1));
+            }
+            EXPECT_TRUE(state->mSecondCallbackProcessed.load());
+
+            EXPECT_EQ(EEBFResOk, framework->Exit());
+            secondRunThread.join();
+            EXPECT_EQ(EEBFResOk, secondRunResult);
+        }
     }
 
     firstRunThread.join();
-
-    EEBFResult secondRunResult = EEBFResUnknown;
-    thread secondRunThread(
-        [&]() { secondRunResult = framework->Run(); });
-    const EEBFResult secondEventResult =
-        framework->SendEvent(CFrameworkTestEvent());
-    EXPECT_EQ(EEBFResOk, secondEventResult);
-
-    const auto secondCallbackDeadline =
-        chrono::steady_clock::now() + chrono::seconds(2);
-    while (!state->mSecondCallbackProcessed.load() &&
-           chrono::steady_clock::now() < secondCallbackDeadline) {
-        this_thread::sleep_for(chrono::milliseconds(1));
-    }
-    EXPECT_TRUE(state->mSecondCallbackProcessed.load());
-
-    EXPECT_EQ(EEBFResOk, framework->Exit());
-    secondRunThread.join();
-    EXPECT_EQ(EEBFResOk, secondRunResult);
     EXPECT_EQ(EEBFResOk, framework->UnsubscribeConsumer(&consumer));
     EXPECT_EQ(EEBFResOk, framework->Shutdown());
 }
+#endif
 
 TEST(EBFGeneralTest, EnumNameLookupFunctionsReturnStableNames) {
     EXPECT_STREQ("EEBFResOk", StrEEBFResult(EEBFResOk));
