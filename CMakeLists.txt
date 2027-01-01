@@ -278,6 +278,7 @@ if(EBF_BUILD_TESTS)
 
   set(TEST_APP_NAMES
       logger-ut framework-ut eventprocessor-ut timer-ut asynctask-ut watchdog-ut
+      shutdown-ut
   )
 
   # Unit tests intentionally link a static copy of the implementation.
