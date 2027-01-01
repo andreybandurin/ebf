@@ -4,9 +4,6 @@
 #include <fstream>
 #include <mutex>
 #include <typeinfo>
-#if defined(_WIN32) || defined(_WIN64)
-#include <windows.h>
-#endif
 
 #include "IEBFLogger.hpp"
 
@@ -81,20 +78,11 @@ protected:
 class CEBFLogChannelUART : public IEBFLogChannel {
 public:
     CEBFLogChannelUART(const std::string& aPortName, uint32_t aBaudRate)
-#if defined(_WIN32) || defined(_WIN64)
         : IEBFLogChannel(EEBFLogChannelUART)
         , mPortName(aPortName)
         , mBaudRate(aBaudRate)
-        , mHandle(INVALID_HANDLE_VALUE){}
-#elif defined(__unix__) || defined(__APPLE__)
-        : IEBFLogChannel(EEBFLogChannelUART)
-        , mPortName(aPortName)
-        , mBaudRate(aBaudRate)
-        , mFd(-1) {
-    }
-#else
-#error "Unsupported operating system"
-#endif
+        , mHandle(nullptr)
+        , mFd(-1) {}
         virtual ~CEBFLogChannelUART() {
         close();
     }
@@ -127,13 +115,8 @@ protected:
 protected:
     std::string mPortName;
     uint32_t mBaudRate = 0;
-#if defined(_WIN32) || defined(_WIN64)
     void* mHandle = nullptr;
-#elif defined(__unix__) || defined(__APPLE__)
-    int mFd = 0;
-#else
-#error "Unsupported operating system"
-#endif
+    int mFd = -1;
 };
 
 }  // namespace ebf
