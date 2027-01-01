@@ -61,7 +61,7 @@ public:
         return CEBFPlatformDependent::SameNativeThread(mWatchedThread, aHandler);
     }
     bool operator==(const CEBFTimerExpiredEvent& aEvent) const {
-        return operator==(aEvent.Name());
+        return IsTimer(aEvent.Name());
     }
     const std::string& Name() const { return mName; }
 
