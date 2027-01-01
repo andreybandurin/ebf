@@ -282,6 +282,9 @@ void CEBFEventProcessor::Tick() {
                                   consumer->LogType().c_str());
 
 #ifdef EBF_CALL_WATCHDOG_DIRECTLY
+                    const CEBFPlatformDependent::ThreadCancellationState
+                        cancellationState =
+                            CEBFPlatformDependent::EnableAsynchronousCancellation();
                     (void)mEBF.WatchRunThread();
 #endif
                     try {
@@ -289,6 +292,8 @@ void CEBFEventProcessor::Tick() {
                     } catch (...) {
 #ifdef EBF_CALL_WATCHDOG_DIRECTLY
                         (void)mEBF.CoolDownRunThread();
+                        CEBFPlatformDependent::RestoreCancellationState(
+                            cancellationState);
 #endif
                         if (mUserCallbackActive.exchange(false)) {
                             mEBF.LeaveUserCallback();
@@ -297,6 +302,8 @@ void CEBFEventProcessor::Tick() {
                     }
 #ifdef EBF_CALL_WATCHDOG_DIRECTLY
                     (void)mEBF.CoolDownRunThread();
+                    CEBFPlatformDependent::RestoreCancellationState(
+                        cancellationState);
 #endif
                     if (mUserCallbackActive.exchange(false)) {
                         mEBF.LeaveUserCallback();
