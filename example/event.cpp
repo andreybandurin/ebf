@@ -1,218 +1,101 @@
-#include <chrono>
-#include <condition_variable>
-#include <functional>
+/*
+ * event.cpp - Basic event delivery example
+ * Copyright (C) 2026 Andrey Bandurin <Andrey.Bandurin@gmail.com>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://gnu.org>.
+ */
+
+#include <memory>
+#include <string>
 #include <thread>
-#include <vector>
 
 #include "IEBFLogger.hpp"
 #include "IEBFramework.hpp"
 #include "TEBFEvent.hpp"
 
-#if defined(_WIN32) || defined(_WIN64)
-// clang-format off
-#include <windows.h>
-#include <mmsystem.h>
-// clang-format on
-#endif
-
 using namespace ebf;
 using namespace std;
-using namespace chrono;
 
-/*
- * Macros:
- *  EBF_DECLARE_EVENT ( CEventNNN, IEventNNNConsumer )
- *  EBF_DECLARE_DATA_EVENT ( CDataEventNNN, IDataEventNNNConsumer, TData )
- *
- * These macros define user-specific events along w/ its cnosumers classes
- *
- * CEventNNN class is provided to be sent by appropriate IEBFramework::SendEvent
- * method. CEventNNN classes are self-sufficient; please avoid any usage of
- * CEventNNN-derived classes for EBF.
- * Members:
- *  const std::string& Type() const: returns name of the class
- *  virtual const std::string LogType() const: returns extended name of the
- * class (use it for logging)
- *  const IEBFEventConsumer* Consumer() const: returns const pointer to consumer
- * that has been provided while the event creation (if any). This mechanism is
- * intended to deliver the event for the specified consumer only.
- *
- * CDataEventNNN class is an extantion of CEvent to pass data against with the
- * event It has the same behavior, restriction and appropriate consumer as
- * CEvent ones. The passed data have type TData; macro doesn't declare this type
- * so it must be defined before.
- * Additional memners:
- *  TData& Data(): returns lvalue-reference to the event data
- *  const TData& Data() const: returns const reference to the event data
- *
- * IEventNNNConsumer is intended to be notified upon CEvent1 event.
- * Appropriate HandleEvent function is declared as pure-virtual in
- * IEventNNNConsumer and must be implemented by the user in a derived class.
- * HandleEvent method is called by IEBFramework::Run() upon CEvent1.
- * Restriction:
- * CEvent1Consumer::HandleEvent must not perform long-term operations
- * Members:
- *  const std::string& Type() const: returns name of the related event class
- *  virtual const std::string LogType() const: returns extended name of the
- * relatyed event class (use it for logging)
- *  virtual void HandleEvent(const CEventNNN&) = 0: pure-virtual method to be
- * implemented in a derived class to process the related CEventNNN event
- *
- * Classes names don't obey to any restriction and are up to the user
- *
- * See example events declaration below.
- * Please specify event and its consumer class name in EBF_DECLARE_EVENT
- * Please specify event, its consumer and data class name in
- * EBF_DECLARE_DATA_EVENT. TData type must have a (possible implecit) copy
- * constructor. That means, in particular, most built-in types can serve as
- * TData
- */
-
-// Example event data declaration
-struct EXMData {
-    string mString;
-    uint32_t mUint32;
+// Application data carried by the event. The event owns a copy of this value.
+struct OrderData {
+    uint32_t mOrderId;
+    string mStatus;
 };
 
-// Example events declaration
-EBF_DECLARE_EVENT(CEvent1, IEvent1Consumer)
-EBF_DECLARE_DATA_EVENT(CDataEvent2, IDataEvent2Consumer, std::string)
-EBF_DECLARE_DATA_EVENT(CDataEvent3, IDataEvent3Consumer, EXMData)
+// Declare the event type and its matching consumer interface.
+EBF_DECLARE_DATA_EVENT(COrderUpdatedEvent, IOrderUpdatedEventConsumer, OrderData)
 
-// Implement consumer class for CEvent1
-class CEvent1Consumer : public IEvent1Consumer {
+// A component interested in order updates subscribes during construction
+// and unsubscribes before it is destroyed.
+class COrderUpdatedConsumer : public IOrderUpdatedEventConsumer {
 public:
-    // Provide EBF& and the name of consumerfor logging inside
-    // It's not required by EBF and intended here for the example needs
-    CEvent1Consumer(IEBFramework& aEBF, const string& aConsumer)
-        : mEBF(aEBF), mConsumerName(aConsumer) {
-        // Auto subscribe the consumer
+    explicit COrderUpdatedConsumer(IEBFramework& aEBF) : mEBF(aEBF) {
         mEBF.SubscribeConsumer(this);
     }
-    virtual ~CEvent1Consumer() {
-        // Auto unsubscribe the consumer
+
+    virtual ~COrderUpdatedConsumer() {
         mEBF.UnsubscribeConsumer(this);
     }
 
-    // CEvent1 processing is here
-    void HandleEvent(const CEvent1& aEvent) override {
-        LOG_INFO(mEBF, EXM_PROJECT_NAME, "Consumer: %s, event %s received",
-                 mConsumerName.c_str(), aEvent.LogType().c_str());
+    void HandleEvent(const COrderUpdatedEvent& aEvent) override {
+        const OrderData& data = aEvent.Data();
+        LOG_INFO(mEBF, EXM_PROJECT_NAME,
+                 "Order %u status changed to '%s'",
+                 data.mOrderId, data.mStatus.c_str());
     }
 
-protected:
-    IEBFramework& mEBF;
-    const string mConsumerName;
-};
-
-// Implement consumer class for CDataEvent2
-class CDataEvent2Consumer : public IDataEvent2Consumer {
-public:
-    CDataEvent2Consumer(IEBFramework& aEBF) : mEBF(aEBF) {
-        mEBF.SubscribeConsumer(this);
-    }
-    virtual ~CDataEvent2Consumer() { mEBF.UnsubscribeConsumer(this); }
-
-    void HandleEvent(const CDataEvent2& aEvent) override {
-        LOG_INFO(mEBF, EXM_PROJECT_NAME, "Event %s received, data: %s",
-                 aEvent.LogType().c_str(), aEvent.Data().c_str());
-    }
-
-protected:
-    IEBFramework& mEBF;
-};
-
-// Implement consumer class for CDataEvent3
-class CDataEvent3Consumer : public IDataEvent3Consumer {
-public:
-    CDataEvent3Consumer(IEBFramework& aEBF) : mEBF(aEBF) {
-        mEBF.SubscribeConsumer(this);
-    }
-    virtual ~CDataEvent3Consumer() { mEBF.UnsubscribeConsumer(this); }
-
-    void HandleEvent(const CDataEvent3& aEvent) override {
-        LOG_INFO(mEBF, EXM_PROJECT_NAME, "Event %s received, data: { %s, %d }",
-                 aEvent.LogType().c_str(), aEvent.Data().mString.c_str(),
-                 aEvent.Data().mUint32);
-    }
-
-protected:
+private:
     IEBFramework& mEBF;
 };
 
 int main() {
-    {
-#if defined(_WIN32) || defined(_WIN64)
-        timeBeginPeriod(1);
-#endif
-        // Create EBF
-        shared_ptr<IEBFramework> ebf(IEBFramework::Create());
+    unique_ptr<IEBFramework> ebf(IEBFramework::Create());
 
-        if (!ebf) {
-            cout << "Cannot create EBF!" << endl;
-        } else {
-            // Add logging to cout
-            ebf->Logger().AddLogChannel(EEBFLogChannelConsole);
-            LOG_INFO(*ebf, EXM_PROJECT_NAME, "Start %s app...",
-                     EXM_PROJECT_NAME);
-
-            // We call Run() without additional parameters; in this case Run()
-            // is blocking so a dedicated thread is required
-            shared_ptr<thread> runThread = make_shared<thread>([&ebf]() {
-                LOG_INFO_NA(*ebf, EXM_PROJECT_NAME,
-                            "Running EBF processing...");
-                ebf->Run();
-                LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Exit EBF processing");
-            });
-
-            // Consumers list. No more actions are planned for the consumers;
-            // just instance creation of each one is enough Note: we create 2
-            // instance of CEvent1 consumer to demostrate every one receives the
-            // event
-            LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Create consumers");
-            vector<shared_ptr<IEBFEventConsumer>> consumers{
-                make_shared<CEvent1Consumer>(*ebf, "First"),
-                make_shared<CEvent1Consumer>(*ebf, "Second"),
-                make_shared<CDataEvent2Consumer>(*ebf),
-                make_shared<CDataEvent3Consumer>(*ebf)};
-            (void)consumers;
-
-            // Send CEvent1. Both 'First' and 'Second' consumers will receive
-            // this event
-            LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Send CEvent1 to everyone");
-            ebf->SendEvent(CEvent1());
-
-            // Send one more CEvent1 - for 'Second' consumer only. Specify it as
-            // the argument for CEvent1 ctor
-            LOG_INFO_NA(*ebf, EXM_PROJECT_NAME,
-                        "Send CEvent1 to 'Second' consumer only");
-            ebf->SendEvent(CEvent1(
-                dynamic_pointer_cast<const CEvent1Consumer>(consumers[1])
-                    .get()));
-
-            // Send data events
-            LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Send CDataEvent2");
-            ebf->SendEvent(CDataEvent2("Data2"));
-            LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Send CDataEvent3");
-            ebf->SendEvent(CDataEvent3({"Data3", 48}));
-
-            // We completed; call IEBFramework::Exit()
-            // According to EBF implementation Exit() adds ServiceCmdExit event
-            // to the end of the events queue so we're garantee all the events
-            // have been processed before Exit()
-            LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Exit");
-            ebf->Exit();
-
-            // Waiting for the dedicate thread complete
-            runThread->join();
-            LOG_INFO(*ebf, EXM_PROJECT_NAME, "Close %s app...",
-                     EXM_PROJECT_NAME);
-        }
+    if (!ebf) {
+        return 1;
     }
 
-#if defined(_WIN32) || defined(_WIN64)
-    timeEndPeriod(1);
-#endif
+    ebf->Logger().AddLogChannel(EEBFLogChannelConsole);
+    LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Start order notification example");
+
+    // The consumer must outlive the Run thread because it remains subscribed
+    // while events are being dispatched.
+    COrderUpdatedConsumer consumer(*ebf);
+
+    // Run() with default arguments is the normal application event loop.
+    // It blocks, so it runs on a dedicated thread while the main thread
+    // performs application work and eventually requests Exit().
+    thread runThread([&ebf]() {
+        LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Start event processing");
+        ebf->Run();
+        LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Event processing stopped");
+    });
+
+    // SendEvent copies the event into the framework queue. The Run thread
+    // later dispatches it and calls HandleEvent() on the subscribed consumer.
+    LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Send order update");
+    ebf->SendEvent(COrderUpdatedEvent({42, "shipped"}));
+
+    // Exit queues the shutdown request after already queued events, allowing
+    // the event loop to drain the order update before Run() returns.
+    LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Request event loop exit");
+    ebf->Exit();
+    runThread.join();
+
+    // Shutdown is the standard framework lifecycle step before destruction.
+    ebf->Shutdown();
+    LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Order notification example completed");
 
     return 0;
 }
