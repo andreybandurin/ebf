@@ -25,7 +25,7 @@ namespace ebf {
 CEBFShutdownThreadRegistrator::CEBFShutdownThreadRegistrator(
     IEBFrameworkInternal& aEBF)
     : mEBF(aEBF)
-    , mThread(getCurrentNativeThreadHandle())
+    , mThread(CEBFPlatformDependent::GetCurrentNativeThreadHandle())
     , mResult(mEBF.RegisterShutdownThread(mThread)) {}
 
 CEBFShutdownThreadRegistrator::~CEBFShutdownThreadRegistrator() {
