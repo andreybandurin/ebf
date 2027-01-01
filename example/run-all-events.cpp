@@ -18,15 +18,13 @@ public:
         mEBF.SubscribeConsumer(this);
     }
 
-    ~CRunEventConsumer() override {
-        mEBF.UnsubscribeConsumer(this);
-    }
+    ~CRunEventConsumer() override { mEBF.UnsubscribeConsumer(this); }
 
     void HandleEvent(const CRunEvent&) override {
         ++sCallCount;
         LOG_INFO(mEBF, EXM_PROJECT_NAME,
-                 "%s received event; HandleEvent call #%u",
-                 mName.c_str(), sCallCount);
+                 "%s received event; HandleEvent call #%u", mName.c_str(),
+                 sCallCount);
     }
 
 private:

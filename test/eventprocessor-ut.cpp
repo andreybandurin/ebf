@@ -131,8 +131,7 @@ TEST_F(CEBFEventProcessorTest, EventIsDeliveredToEverySubscribedConsumer) {
     ASSERT_EQ(EEBFResOk, mProcessor->SubscribeConsumer(&firstConsumer));
     ASSERT_EQ(EEBFResOk, mProcessor->SubscribeConsumer(&secondConsumer));
 
-    EXPECT_EQ(EEBFResOk,
-              mProcessor->SendEvent(CEventProcessorTestEvent()));
+    EXPECT_EQ(EEBFResOk, mProcessor->SendEvent(CEventProcessorTestEvent()));
     EXPECT_FALSE(mProcessor->NothingToDo());
 
     // One Tick() invokes one consumer. A following Tick() advances to the
@@ -185,8 +184,7 @@ TEST_F(CEBFEventProcessorTest, DataEventPreservesItsPayload) {
 }
 
 TEST_F(CEBFEventProcessorTest, EventWithoutConsumersIsDiscarded) {
-    EXPECT_EQ(EEBFResOk,
-              mProcessor->SendEvent(CEventProcessorTestEvent()));
+    EXPECT_EQ(EEBFResOk, mProcessor->SendEvent(CEventProcessorTestEvent()));
 
     EXPECT_FALSE(mProcessor->NothingToDo());
     mProcessor->Tick();
@@ -223,8 +221,7 @@ TEST_F(CEBFEventProcessorTest,
     ASSERT_EQ(EEBFResOk, mProcessor->UnsubscribeConsumer(&consumer));
     EXPECT_EQ(EEBFResOk, mProcessor->SubscribeConsumer(&consumer));
 
-    EXPECT_EQ(EEBFResOk,
-              mProcessor->SendEvent(CEventProcessorTestEvent()));
+    EXPECT_EQ(EEBFResOk, mProcessor->SendEvent(CEventProcessorTestEvent()));
     mProcessor->Tick();
     mProcessor->Tick();
 
@@ -239,8 +236,7 @@ TEST_F(CEBFEventProcessorTest, ConsumerCanUnsubscribeItselfDuringCallback) {
     ASSERT_EQ(EEBFResOk, mProcessor->SubscribeConsumer(&firstConsumer));
     ASSERT_EQ(EEBFResOk, mProcessor->SubscribeConsumer(&secondConsumer));
 
-    EXPECT_EQ(EEBFResOk,
-              mProcessor->SendEvent(CEventProcessorTestEvent()));
+    EXPECT_EQ(EEBFResOk, mProcessor->SendEvent(CEventProcessorTestEvent()));
     mProcessor->Tick();
 
     EXPECT_EQ(1, firstConsumer.EventCount());
@@ -253,8 +249,7 @@ TEST_F(CEBFEventProcessorTest, ConsumerCanUnsubscribeItselfDuringCallback) {
     mProcessor->Tick();
     EXPECT_TRUE(mProcessor->NothingToDo());
 
-    EXPECT_EQ(EEBFResOk,
-              mProcessor->SendEvent(CEventProcessorTestEvent()));
+    EXPECT_EQ(EEBFResOk, mProcessor->SendEvent(CEventProcessorTestEvent()));
     mProcessor->Tick();
     mProcessor->Tick();
 
@@ -292,8 +287,7 @@ TEST_F(CEBFEventProcessorTest, PrepareShutdownClearsQueueAndRejectsNewWork) {
     EventProcessorTestEventConsumer consumer;
     ASSERT_EQ(EEBFResOk, mProcessor->SubscribeConsumer(&consumer));
 
-    EXPECT_EQ(EEBFResOk,
-              mProcessor->SendEvent(CEventProcessorTestEvent()));
+    EXPECT_EQ(EEBFResOk, mProcessor->SendEvent(CEventProcessorTestEvent()));
     EXPECT_FALSE(mProcessor->NothingToDo());
 
     EXPECT_EQ(EEBFResOk, mShutdownParticipant->PrepareShutdown(EBF_SF_NONE));

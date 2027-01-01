@@ -19,14 +19,12 @@ public:
         mEBF.SubscribeConsumer(this);
     }
 
-    ~CRunEventConsumer() override {
-        mEBF.UnsubscribeConsumer(this);
-    }
+    ~CRunEventConsumer() override { mEBF.UnsubscribeConsumer(this); }
 
     void HandleEvent(const CRunEvent&) override {
         ++mCallCount;
-        LOG_INFO(mEBF, EXM_PROJECT_NAME,
-                 "Event received; HandleEvent call #%u", mCallCount);
+        LOG_INFO(mEBF, EXM_PROJECT_NAME, "Event received; HandleEvent call #%u",
+                 mCallCount);
     }
 
 private:
@@ -54,7 +52,8 @@ int main() {
             LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "First Run(1000) started");
             ebf->Run(1000);
             const long long elapsed =
-                duration_cast<milliseconds>(steady_clock::now() - start).count();
+                duration_cast<milliseconds>(steady_clock::now() - start)
+                    .count();
             LOG_INFO(*ebf, EXM_PROJECT_NAME,
                      "First Run(1000) returned after %lld ms", elapsed);
 
@@ -66,7 +65,8 @@ int main() {
             LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Second Run(100) started");
             ebf->Run(100);
             const long long secondElapsed =
-                duration_cast<milliseconds>(steady_clock::now() - start).count();
+                duration_cast<milliseconds>(steady_clock::now() - start)
+                    .count();
             LOG_INFO(*ebf, EXM_PROJECT_NAME,
                      "Second Run(100) returned after %lld ms", secondElapsed);
         });

@@ -10,17 +10,13 @@ using namespace ebf;
 using namespace std;
 using namespace chrono;
 
-EBF_DECLARE_EVENT(CPauseResumeFiniteEvent,
-                  IPauseResumeFiniteEventConsumer)
+EBF_DECLARE_EVENT(CPauseResumeFiniteEvent, IPauseResumeFiniteEventConsumer)
 
-class CPauseResumeFiniteEventConsumer
-    : public IPauseResumeFiniteEventConsumer {
+class CPauseResumeFiniteEventConsumer : public IPauseResumeFiniteEventConsumer {
 public:
     CPauseResumeFiniteEventConsumer() : mEventCount(0) {}
 
-    void HandleEvent(const CPauseResumeFiniteEvent&) override {
-        ++mEventCount;
-    }
+    void HandleEvent(const CPauseResumeFiniteEvent&) override { ++mEventCount; }
 
     unsigned int EventCount() const { return mEventCount; }
 
@@ -50,11 +46,11 @@ int main() {
             duration_cast<milliseconds>(steady_clock::now() - firstRunStart)
                 .count();
 
-        LOG_INFO(*ebf, EXM_PROJECT_NAME,
-                 "Run(500) while paused returned %s after %lld ms; callbacks: %u",
-                 StrEEBFResult(firstRunResult),
-                 static_cast<long long>(firstRunDuration),
-                 consumer.EventCount());
+        LOG_INFO(
+            *ebf, EXM_PROJECT_NAME,
+            "Run(500) while paused returned %s after %lld ms; callbacks: %u",
+            StrEEBFResult(firstRunResult),
+            static_cast<long long>(firstRunDuration), consumer.EventCount());
 
         if (firstRunResult != EEBFResOk || consumer.EventCount() != 0) {
             result = 1;
@@ -70,11 +66,11 @@ int main() {
             duration_cast<milliseconds>(steady_clock::now() - secondRunStart)
                 .count();
 
-        LOG_INFO(*ebf, EXM_PROJECT_NAME,
-                 "Run(100) after Resume returned %s after %lld ms; callbacks: %u",
-                 StrEEBFResult(secondRunResult),
-                 static_cast<long long>(secondRunDuration),
-                 consumer.EventCount());
+        LOG_INFO(
+            *ebf, EXM_PROJECT_NAME,
+            "Run(100) after Resume returned %s after %lld ms; callbacks: %u",
+            StrEEBFResult(secondRunResult),
+            static_cast<long long>(secondRunDuration), consumer.EventCount());
 
         if (secondRunResult != EEBFResOk || consumer.EventCount() != 1) {
             result = 1;

@@ -19,9 +19,7 @@ public:
         mEBF.SubscribeConsumer(this);
     }
 
-    ~CRunEventConsumer() override {
-        mEBF.UnsubscribeConsumer(this);
-    }
+    ~CRunEventConsumer() override { mEBF.UnsubscribeConsumer(this); }
 
     void HandleEvent(const CRunEvent&) override {
         ++mCallCount;
@@ -60,8 +58,7 @@ int main() {
         // while the framework dispatches them on its Run thread.
         for (unsigned int i = 1; i <= 3; ++i) {
             this_thread::sleep_for(milliseconds(100));
-            LOG_INFO(*ebf, EXM_PROJECT_NAME,
-                     "Application sends event #%u", i);
+            LOG_INFO(*ebf, EXM_PROJECT_NAME, "Application sends event #%u", i);
             ebf->SendEvent(CRunEvent());
         }
 

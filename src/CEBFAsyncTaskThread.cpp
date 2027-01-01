@@ -45,9 +45,9 @@ namespace ebf {
 using namespace std;
 
 const char* CEBFAsyncTaskThread::strState(EATState aState) {
-    static const char* const names[] = {
-        "EATStateEmpty", "EATStateRunning", "EATStateActive",
-        "EATStateFailed", "EATStateExited", "EATStateMax"};
+    static const char* const names[] = {"EATStateEmpty",  "EATStateRunning",
+                                        "EATStateActive", "EATStateFailed",
+                                        "EATStateExited", "EATStateMax"};
     static_assert(sizeof(names) / sizeof(names[0]) == EATStateMax + 1,
                   "EATState name table size mismatch");
     const int index = static_cast<int>(aState);
@@ -499,8 +499,7 @@ void CEBFAsyncTaskThread::exec() {
             } else {
                 if (task) {
                     EBF_LOG_ERROR("Cannot run task %s, wrong state: %s!",
-                                  task->Name().c_str(),
-                                  strState(mState));
+                                  task->Name().c_str(), strState(mState));
                 } else {
                     EBF_LOG_ERROR("Cannot run task, wrong state: %s!",
                                   strState(mState));

@@ -34,7 +34,8 @@ struct OrderData {
 };
 
 // Declare the event type and its matching consumer interface.
-EBF_DECLARE_DATA_EVENT(COrderUpdatedEvent, IOrderUpdatedEventConsumer, OrderData)
+EBF_DECLARE_DATA_EVENT(COrderUpdatedEvent, IOrderUpdatedEventConsumer,
+                       OrderData)
 
 // A component interested in order updates subscribes during construction
 // and unsubscribes before it is destroyed.
@@ -44,14 +45,11 @@ public:
         mEBF.SubscribeConsumer(this);
     }
 
-    virtual ~COrderUpdatedConsumer() {
-        mEBF.UnsubscribeConsumer(this);
-    }
+    virtual ~COrderUpdatedConsumer() { mEBF.UnsubscribeConsumer(this); }
 
     void HandleEvent(const COrderUpdatedEvent& aEvent) override {
         const OrderData& data = aEvent.Data();
-        LOG_INFO(mEBF, EXM_PROJECT_NAME,
-                 "Order %u status changed to '%s'",
+        LOG_INFO(mEBF, EXM_PROJECT_NAME, "Order %u status changed to '%s'",
                  data.mOrderId, data.mStatus.c_str());
     }
 
@@ -67,8 +65,7 @@ int main() {
         result = 1;
     } else {
         ebf->Logger().AddLogChannel(EEBFLogChannelConsole);
-        LOG_INFO_NA(*ebf, EXM_PROJECT_NAME,
-                    "Start order notification example");
+        LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Start order notification example");
 
         {
             // The consumer must outlive the Run thread because it remains
@@ -77,7 +74,8 @@ int main() {
 
             // Run() with default arguments is the normal application event
             // loop. It blocks, so it runs on a dedicated thread while the
-            // main thread performs application work and eventually calls Exit().
+            // main thread performs application work and eventually calls
+            // Exit().
             thread runThread([&ebf]() {
                 LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Start event processing");
                 ebf->Run();

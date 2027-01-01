@@ -20,17 +20,17 @@
 #include <gtest/gtest.h>
 
 #include <atomic>
-#include <cstdint>
 #include <chrono>
 #include <condition_variable>
+#include <cstdint>
 #include <memory>
 #include <mutex>
 #include <thread>
 
 #include "IEBFAsyncTask.hpp"
 #include "IEBFramework.hpp"
-#include "TEBFEvent.hpp"
 #include "TEBFAsyncTaskEvent.hpp"
+#include "TEBFEvent.hpp"
 #include "TEBFTimerEvent.hpp"
 
 namespace {
@@ -52,8 +52,7 @@ EBF_DECLARE_DATA_EVENT(CFrameworkTestOrderUpdatedEvent,
 class FrameworkTestOrderUpdatedConsumer
     : public IFrameworkTestOrderUpdatedConsumer {
 public:
-    FrameworkTestOrderUpdatedConsumer()
-        : mEventCount(0), mOrderId(0) {}
+    FrameworkTestOrderUpdatedConsumer() : mEventCount(0), mOrderId(0) {}
 
     void HandleEvent(const CFrameworkTestOrderUpdatedEvent& aEvent) override {
         mOrderId = aEvent.Data().mOrderId;
@@ -126,16 +125,12 @@ private:
     bool mPauseOnEvent;
 };
 
-class FrameworkTestTimerExpiredConsumer
-    : public IEBFTimerExpiredEventConsumer {
+class FrameworkTestTimerExpiredConsumer : public IEBFTimerExpiredEventConsumer {
 public:
     FrameworkTestTimerExpiredConsumer()
-        : IEBFTimerExpiredEventConsumer("framework-ut-timer")
-        , mEventCount(0) {}
+        : IEBFTimerExpiredEventConsumer("framework-ut-timer"), mEventCount(0) {}
 
-    void HandleEvent(const CEBFTimerExpiredEvent&) override {
-        ++mEventCount;
-    }
+    void HandleEvent(const CEBFTimerExpiredEvent&) override { ++mEventCount; }
 
     int EventCount() const { return mEventCount; }
 
@@ -148,10 +143,9 @@ struct FrameworkTestAsyncTaskResultData {
     uint32_t mProcessedItems;
 };
 
-EBF_DECLARE_ASYNC_TASK_DATA_EVENT(
-    CFrameworkTestAsyncTaskCompletedEvent,
-    IFrameworkTestAsyncTaskCompletedConsumer,
-    FrameworkTestAsyncTaskResultData)
+EBF_DECLARE_ASYNC_TASK_DATA_EVENT(CFrameworkTestAsyncTaskCompletedEvent,
+                                  IFrameworkTestAsyncTaskCompletedConsumer,
+                                  FrameworkTestAsyncTaskResultData)
 
 class FrameworkTestAsyncTaskCompletedConsumer
     : public IFrameworkTestAsyncTaskCompletedConsumer {
@@ -199,7 +193,8 @@ public:
         return make_shared<FrameworkTestAsyncTaskWithData>(*this);
     }
 
-    shared_ptr<IEBFAsyncTaskEvent> GetResult(EEBFResult aResult) const override {
+    shared_ptr<IEBFAsyncTaskEvent> GetResult(
+        EEBFResult aResult) const override {
         FrameworkTestAsyncTaskResultData data = {"task result payload", 23u};
         return make_shared<CFrameworkTestAsyncTaskCompletedEvent>(
             Name(), aResult, data);
@@ -277,8 +272,7 @@ TEST_F(CEBFrameworkTest, PausedRunHonorsFiniteMainloopTimeout) {
     FrameworkTestEventConsumer consumer;
     ASSERT_EQ(EEBFResOk, mFramework->SubscribeConsumer(&consumer));
 
-    EXPECT_EQ(EEBFResOk,
-              mFramework->SendEvent(CFrameworkTestEvent()));
+    EXPECT_EQ(EEBFResOk, mFramework->SendEvent(CFrameworkTestEvent()));
     ASSERT_EQ(EEBFResOk, mFramework->Pause());
 
     EXPECT_EQ(EEBFResOk, mFramework->Run(60));
@@ -296,8 +290,7 @@ TEST_F(CEBFrameworkTest,
 
     // Queue work before Run() starts. Paused Run() must wait rather than
     // repeatedly processing the queue or spinning while work is pending.
-    EXPECT_EQ(EEBFResOk,
-              mFramework->SendEvent(CFrameworkTestEvent()));
+    EXPECT_EQ(EEBFResOk, mFramework->SendEvent(CFrameworkTestEvent()));
     ASSERT_EQ(EEBFResOk, mFramework->Pause());
 
     EEBFResult runResult = EEBFResUnknown;
@@ -331,12 +324,10 @@ TEST_F(CEBFrameworkTest,
     ASSERT_EQ(EEBFResOk, mFramework->SubscribeConsumer(&secondConsumer));
 
     EEBFResult runResult = EEBFResUnknown;
-    thread runThread([&]() {
-        runResult = mFramework->Run(EBF_MAINLOOP_TIMEOUT_INFINITE);
-    });
+    thread runThread(
+        [&]() { runResult = mFramework->Run(EBF_MAINLOOP_TIMEOUT_INFINITE); });
 
-    EXPECT_EQ(EEBFResOk,
-              mFramework->SendEvent(CFrameworkTestEvent()));
+    EXPECT_EQ(EEBFResOk, mFramework->SendEvent(CFrameworkTestEvent()));
 
     bool firstCallbackSeen = false;
     {
@@ -401,10 +392,8 @@ TEST_F(CEBFrameworkTest, RunAllProcessesEveryQueuedEvent) {
     FrameworkTestEventConsumer consumer;
     ASSERT_EQ(EEBFResOk, mFramework->SubscribeConsumer(&consumer));
 
-    EXPECT_EQ(EEBFResOk,
-              mFramework->SendEvent(CFrameworkTestEvent()));
-    EXPECT_EQ(EEBFResOk,
-              mFramework->SendEvent(CFrameworkTestEvent()));
+    EXPECT_EQ(EEBFResOk, mFramework->SendEvent(CFrameworkTestEvent()));
+    EXPECT_EQ(EEBFResOk, mFramework->SendEvent(CFrameworkTestEvent()));
     EXPECT_FALSE(mFramework->NothingToDo());
 
     EXPECT_EQ(EEBFResOk, mFramework->Run(EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN));
@@ -417,10 +406,8 @@ TEST_F(CEBFrameworkTest, RunOneProcessesOnlyOneQueuedEvent) {
     FrameworkTestEventConsumer consumer;
     ASSERT_EQ(EEBFResOk, mFramework->SubscribeConsumer(&consumer));
 
-    EXPECT_EQ(EEBFResOk,
-              mFramework->SendEvent(CFrameworkTestEvent()));
-    EXPECT_EQ(EEBFResOk,
-              mFramework->SendEvent(CFrameworkTestEvent()));
+    EXPECT_EQ(EEBFResOk, mFramework->SendEvent(CFrameworkTestEvent()));
+    EXPECT_EQ(EEBFResOk, mFramework->SendEvent(CFrameworkTestEvent()));
 
     EXPECT_EQ(EEBFResOk, mFramework->Run(EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN));
 
@@ -437,12 +424,10 @@ TEST_F(CEBFrameworkTest, DataEventDeliversPayloadToConsumer) {
     FrameworkTestOrderUpdatedConsumer consumer;
     ASSERT_EQ(EEBFResOk, mFramework->SubscribeConsumer(&consumer));
 
-    EXPECT_EQ(EEBFResOk,
-              mFramework->SendEvent(
-                  CFrameworkTestOrderUpdatedEvent({42, "shipped"})));
+    EXPECT_EQ(EEBFResOk, mFramework->SendEvent(
+                             CFrameworkTestOrderUpdatedEvent({42, "shipped"})));
 
-    EXPECT_EQ(EEBFResOk,
-              mFramework->Run(EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN));
+    EXPECT_EQ(EEBFResOk, mFramework->Run(EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN));
 
     ASSERT_EQ(1, consumer.EventCount());
     EXPECT_EQ(42u, consumer.OrderId());
@@ -481,8 +466,7 @@ TEST_F(CEBFrameworkTest, TimerExpirationIsDeliveredAndFiniteRepeatStops) {
     FrameworkTestTimerExpiredConsumer consumer;
     ASSERT_EQ(EEBFResOk, mFramework->SubscribeConsumer(&consumer));
 
-    EXPECT_EQ(EEBFResOk,
-              mFramework->StartTimer("framework-ut-timer", 10, 2));
+    EXPECT_EQ(EEBFResOk, mFramework->StartTimer("framework-ut-timer", 10, 2));
 
     // The finite Run() timeout leaves enough time for both expirations,
     // while ensuring that the test does not wait indefinitely.
@@ -535,13 +519,10 @@ TEST_F(CEBFrameworkTest, ShutdownIsIdempotentAndRejectsNewWork) {
 TEST(EBFGeneralTest, EnumNameLookupFunctionsReturnStableNames) {
     EXPECT_STREQ("EEBFResOk", StrEEBFResult(EEBFResOk));
     EXPECT_STREQ("EEBFResMax", StrEEBFResult(EEBFResMax));
-    EXPECT_STREQ("EEBFResMax",
-                 StrEEBFResult(static_cast<EEBFResult>(-1)));
+    EXPECT_STREQ("EEBFResMax", StrEEBFResult(static_cast<EEBFResult>(-1)));
 
-    EXPECT_STREQ("EEBFTaskPriNormal",
-                 StrEEBFTaskPriority(EEBFTaskPriNormal));
-    EXPECT_STREQ("EEBFTaskPriMax",
-                 StrEEBFTaskPriority(EEBFTaskPriMax));
+    EXPECT_STREQ("EEBFTaskPriNormal", StrEEBFTaskPriority(EEBFTaskPriNormal));
+    EXPECT_STREQ("EEBFTaskPriMax", StrEEBFTaskPriority(EEBFTaskPriMax));
     EXPECT_STREQ("EEBFTaskPriMax",
                  StrEEBFTaskPriority(static_cast<EEBFTaskPriority>(-1)));
 }

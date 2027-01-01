@@ -80,34 +80,41 @@ const char* EBF_COMPONENT_NAME = "EBF";
  */
 const char* StrEEBFResult(EEBFResult aResult) {
     static const char* const names[] = {
-        "EEBFResOk", "EEBFResNotSupported", "EEBFResIOError",
-        "EEBFResNetError", "EEBFResBusy", "EEBFResTimeout",
-        "EEBFResInvalidState", "EEBFResInvalidArgument", "EEBFResNoMemory",
-        "EEBFResAccess", "EEBFResNoEntity", "EEBFResAlreadyExists",
-        "EEBFResPending", "EEBFResFatal", "EEBFResLowPriority",
-        "EEBFResUnknown", "EEBFResMax"};
+        "EEBFResOk",           "EEBFResNotSupported",
+        "EEBFResIOError",      "EEBFResNetError",
+        "EEBFResBusy",         "EEBFResTimeout",
+        "EEBFResInvalidState", "EEBFResInvalidArgument",
+        "EEBFResNoMemory",     "EEBFResAccess",
+        "EEBFResNoEntity",     "EEBFResAlreadyExists",
+        "EEBFResPending",      "EEBFResFatal",
+        "EEBFResLowPriority",  "EEBFResUnknown",
+        "EEBFResMax"};
     static_assert(sizeof(names) / sizeof(names[0]) == EEBFResMax + 1,
                   "EEBFResult name table size mismatch");
     const int index = static_cast<int>(aResult);
     return (index >= 0 && index <= EEBFResMax) ? names[index]
-                                                : names[EEBFResMax];
+                                               : names[EEBFResMax];
 }
 
 const char* StrEEBFTaskPriority(EEBFTaskPriority aPriority) {
     static const char* const names[] = {
-        "EEBFTaskPriImmediately", "EEBFTaskPriHigh", "EEBFTaskPriNormal",
-        "EEBFTaskPriLow", "EEBFTaskPriIfPossible", "EEBFTaskPriMax"};
+        "EEBFTaskPriImmediately", "EEBFTaskPriHigh",       "EEBFTaskPriNormal",
+        "EEBFTaskPriLow",         "EEBFTaskPriIfPossible", "EEBFTaskPriMax"};
     static_assert(sizeof(names) / sizeof(names[0]) == EEBFTaskPriMax + 1,
                   "EEBFTaskPriority name table size mismatch");
     const int index = static_cast<int>(aPriority);
     return (index >= 0 && index <= EEBFTaskPriMax) ? names[index]
-                                                    : names[EEBFTaskPriMax];
+                                                   : names[EEBFTaskPriMax];
 }
 
 const char* CEBFramework::strState(EFWState aState) {
-    static const char* const names[] = {
-        "EFWStateNotInitialized", "EFWStateIniting", "EFWStateIdle",
-        "EFWStateRunnng", "EFWStatePaused", "EFWStateClosed", "EFWStateMax"};
+    static const char* const names[] = {"EFWStateNotInitialized",
+                                        "EFWStateIniting",
+                                        "EFWStateIdle",
+                                        "EFWStateRunnng",
+                                        "EFWStatePaused",
+                                        "EFWStateClosed",
+                                        "EFWStateMax"};
     static_assert(sizeof(names) / sizeof(names[0]) == EFWStateMax + 1,
                   "EFWState name table size mismatch");
     const int index = static_cast<int>(aState);
@@ -152,8 +159,7 @@ CEBFramework::CEBFramework(uint32_t aDefaultMainloopTimeoutMs,
                            EEBFLogSeverity aDefaultSeverity)
     : IEBFrameworkInternal(aDefaultMainloopTimeoutMs, aDefaultWatchdogTimeoutMs)
     , mState(EFWStateNotInitialized)
-    , mDefaultSeverity(aDefaultSeverity) {
-}
+    , mDefaultSeverity(aDefaultSeverity) {}
 
 CEBFramework::~CEBFramework() {
     EBF_TRACE_FUNC();
@@ -264,8 +270,7 @@ EEBFResult CEBFramework::Run(uint32_t aMainloopTimeoutMs) {
                 mState.compare_exchange_strong(expectedState, EFWStateIdle);
             }
         } else {
-            EBF_LOG_ERROR("Cannot start Run() thread: %s",
-                          StrEEBFResult(ret));
+            EBF_LOG_ERROR("Cannot start Run() thread: %s", StrEEBFResult(ret));
         }
     }
 
@@ -290,9 +295,8 @@ EEBFResult CEBFramework::Pause() {
         }
 
         if (old_state != mState) {
-            EBF_LOG_INFO("State %s => %s, result: %s",
-                         strState(old_state), strState(mState),
-                         StrEEBFResult(ret));
+            EBF_LOG_INFO("State %s => %s, result: %s", strState(old_state),
+                         strState(mState), StrEEBFResult(ret));
         }
     }
 
@@ -317,9 +321,8 @@ EEBFResult CEBFramework::Resume() {
         }
 
         if (old_state != mState) {
-            EBF_LOG_INFO("State %s => %s, result: %s",
-                         strState(old_state), strState(mState),
-                         StrEEBFResult(ret));
+            EBF_LOG_INFO("State %s => %s, result: %s", strState(old_state),
+                         strState(mState), StrEEBFResult(ret));
         }
     }
 
@@ -345,9 +348,8 @@ EEBFResult CEBFramework::Abort() {
         }
 
         if (old_state != mState) {
-            EBF_LOG_INFO("State %s => %s, result: %s",
-                         strState(old_state), strState(mState),
-                         StrEEBFResult(ret));
+            EBF_LOG_INFO("State %s => %s, result: %s", strState(old_state),
+                         strState(mState), StrEEBFResult(ret));
         }
     }
 
@@ -373,9 +375,8 @@ EEBFResult CEBFramework::Exit() {
         }
 
         if (old_state != mState) {
-            EBF_LOG_INFO("State %s => %s, result: %s",
-                         strState(old_state), strState(mState),
-                         StrEEBFResult(ret));
+            EBF_LOG_INFO("State %s => %s, result: %s", strState(old_state),
+                         strState(mState), StrEEBFResult(ret));
         }
     }
 
@@ -835,8 +836,7 @@ uint32_t CEBFramework::getRemainingTime(
     uint32_t aMainloopTimeoutMs,
     const steady_clock::time_point& startTime) const {
     auto now(steady_clock::now());
-    const auto elapsed =
-        duration_cast<milliseconds>(now - startTime).count();
+    const auto elapsed = duration_cast<milliseconds>(now - startTime).count();
     uint32_t ret = 0;
 
     /* Compare before subtracting to avoid signed/unsigned underflow. */

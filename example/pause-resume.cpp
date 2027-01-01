@@ -23,15 +23,12 @@ struct CPauseResumeState {
 
 class CPauseResumeEventConsumer : public IPauseResumeEventConsumer {
 public:
-    CPauseResumeEventConsumer(IEBFramework& aEBF,
-                              CPauseResumeState& aState)
+    CPauseResumeEventConsumer(IEBFramework& aEBF, CPauseResumeState& aState)
         : mEBF(aEBF), mState(aState) {
         mEBF.SubscribeConsumer(this);
     }
 
-    ~CPauseResumeEventConsumer() override {
-        mEBF.UnsubscribeConsumer(this);
-    }
+    ~CPauseResumeEventConsumer() override { mEBF.UnsubscribeConsumer(this); }
 
     void HandleEvent(const CPauseResumeEvent&) override {
         bool pauseRequested = false;
@@ -55,8 +52,7 @@ public:
             }
             ++mState.EventCount;
             LOG_INFO(mEBF, EXM_PROJECT_NAME,
-                     "Event handled; total callbacks: %u",
-                     mState.EventCount);
+                     "Event handled; total callbacks: %u", mState.EventCount);
         }
         mState.Cnd.notify_all();
 
@@ -64,9 +60,8 @@ public:
             // Hold this callback until the application thread has queued work
             // and called Resume(). This barrier is for demonstration only.
             unique_lock<mutex> lock(mState.Mtx);
-            mState.Cnd.wait(lock, [this]() {
-                return mState.ContinueFirstCallback;
-            });
+            mState.Cnd.wait(lock,
+                            [this]() { return mState.ContinueFirstCallback; });
         }
     }
 

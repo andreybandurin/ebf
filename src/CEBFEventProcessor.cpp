@@ -280,8 +280,7 @@ void CEBFEventProcessor::Tick() {
     }
 
     if (old_state != mState) {
-        EBF_LOG_DEBUG("State %s => %s", strState(old_state),
-                      strState(mState));
+        EBF_LOG_DEBUG("State %s => %s", strState(old_state), strState(mState));
     }
 }
 

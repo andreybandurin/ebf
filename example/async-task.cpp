@@ -50,11 +50,12 @@ public:
 
     // GetResult() is called after Exec(). Return a typed event to deliver
     // application-specific result data through the regular EBF event queue.
-    shared_ptr<IEBFAsyncTaskEvent> GetResult(EEBFResult aResult) const override {
+    shared_ptr<IEBFAsyncTaskEvent> GetResult(
+        EEBFResult aResult) const override {
         AsyncTaskResultData data = {
             "Application data processed by the asynchronous task", 25u};
-        return make_shared<CApplicationAsyncTaskCompletedEvent>(
-            Name(), aResult, data);
+        return make_shared<CApplicationAsyncTaskCompletedEvent>(Name(), aResult,
+                                                                data);
     }
 };
 
@@ -75,8 +76,7 @@ public:
         const CApplicationAsyncTaskCompletedEvent& aEvent) override {
         LOG_INFO(mEBF, EXM_PROJECT_NAME,
                  "Task completed: result=%s, processed=%u items, message='%s'",
-                 StrEEBFResult(aEvent.Result()),
-                 aEvent.Data().mProcessedItems,
+                 StrEEBFResult(aEvent.Result()), aEvent.Data().mProcessedItems,
                  aEvent.Data().mMessage.c_str());
     }
 
@@ -107,14 +107,15 @@ int main() {
 
             const EEBFResult submitResult =
                 ebf->ExecAsyncTask(CApplicationAsyncTask());
-            const bool accepted = submitResult == EEBFResOk ||
-                                  submitResult == EEBFResPending;
+            const bool accepted =
+                submitResult == EEBFResOk || submitResult == EEBFResPending;
 
             LOG_INFO(*ebf, EXM_PROJECT_NAME, "Task submission: %s",
                      StrEEBFResult(submitResult));
 
             // Demonstration wait only: Exec() takes about one second, and the
-            // extra margin lets Run() deliver the completion event before Exit().
+            // extra margin lets Run() deliver the completion event before
+            // Exit().
             this_thread::sleep_for(milliseconds(1500));
 
             // Exit() drains events queued before its internal exit request.

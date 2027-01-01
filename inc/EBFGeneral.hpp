@@ -120,7 +120,8 @@ enum EEBFTaskPriority {
     EEBFTaskPriMax
 };
 
-/* Return stable names for public enumeration values without exporting data arrays. */
+/* Return stable names for public enumeration values without exporting data
+ * arrays. */
 EBF_EXPORT const char* StrEEBFResult(EEBFResult aResult);
 EBF_EXPORT const char* StrEEBFTaskPriority(EEBFTaskPriority aPriority);
 extern EBF_EXPORT char const* EBF_COMPONENT_NAME;

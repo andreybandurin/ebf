@@ -27,9 +27,8 @@ int main() {
 
         // A component has its own severity threshold. Messages below this
         // level are filtered out before they reach the output channels.
-        EEBFResult severityResult =
-            ebf->Logger().SetComponentSeverity(EXM_PROJECT_NAME,
-                                               EEBFLogSeverityInfo);
+        EEBFResult severityResult = ebf->Logger().SetComponentSeverity(
+            EXM_PROJECT_NAME, EEBFLogSeverityInfo);
 
         if (consoleResult != EEBFResOk || fileResult != EEBFResOk ||
             severityResult != EEBFResOk) {
@@ -39,12 +38,13 @@ int main() {
             // printf-style logging is convenient when a message contains
             // values that need formatting.
             LOG_INFO(*ebf, EXM_PROJECT_NAME,
-                     "Application %s started (instance %d)",
-                     EXM_PROJECT_NAME, 1);
+                     "Application %s started (instance %d)", EXM_PROJECT_NAME,
+                     1);
 
             // Use the _NA macro for a plain message without format arguments.
-            LOG_WARNING_NA(*ebf, EXM_PROJECT_NAME,
-                           "Configuration file was not found; defaults are used");
+            LOG_WARNING_NA(
+                *ebf, EXM_PROJECT_NAME,
+                "Configuration file was not found; defaults are used");
 
             // Stream-style logging is an equivalent alternative to the
             // printf-style API. Choose the style used by your project.

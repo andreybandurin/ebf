@@ -85,16 +85,19 @@ public:
         : IEBFLogChannel(EEBFLogChannelUART)
         , mPortName(aPortName)
         , mBaudRate(aBaudRate)
-        , mHandle(INVALID_HANDLE_VALUE) {}
+        , mHandle(INVALID_HANDLE_VALUE){}
 #elif defined(__unix__) || defined(__APPLE__)
         : IEBFLogChannel(EEBFLogChannelUART)
         , mPortName(aPortName)
         , mBaudRate(aBaudRate)
-        , mFd(-1) {}
+        , mFd(-1) {
+    }
 #else
 #error "Unsupported operating system"
 #endif
-    virtual ~CEBFLogChannelUART() { close(); }
+        virtual ~CEBFLogChannelUART() {
+        close();
+    }
 
     EEBFResult Init() override;
     const std::string& PortName() const { return mPortName; }

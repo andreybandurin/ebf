@@ -14,14 +14,11 @@ using namespace chrono;
 class CTimerExpiredConsumer : public IEBFTimerExpiredEventConsumer {
 public:
     explicit CTimerExpiredConsumer(IEBFramework& aEBF)
-        : IEBFTimerExpiredEventConsumer("heartbeat")
-        , mEBF(aEBF) {
+        : IEBFTimerExpiredEventConsumer("heartbeat"), mEBF(aEBF) {
         mEBF.SubscribeConsumer(this);
     }
 
-    virtual ~CTimerExpiredConsumer() {
-        mEBF.UnsubscribeConsumer(this);
-    }
+    virtual ~CTimerExpiredConsumer() { mEBF.UnsubscribeConsumer(this); }
 
     void HandleEvent(const CEBFTimerExpiredEvent& aEvent) override {
         LOG_INFO(mEBF, EXM_PROJECT_NAME, "Timer %s expired",
@@ -51,8 +48,7 @@ int main() {
                 LOG_INFO_NA(*ebf, EXM_PROJECT_NAME,
                             "Running EBF processing...");
                 ebf->Run();
-                LOG_INFO_NA(*ebf, EXM_PROJECT_NAME,
-                            "Exit EBF processing");
+                LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Exit EBF processing");
             });
 
             // Fire the timer three times, 500 ms apart.

@@ -19,17 +19,15 @@ public:
         mEBF.SubscribeConsumer(this);
     }
 
-    ~CRunEventConsumer() override {
-        mEBF.UnsubscribeConsumer(this);
-    }
+    ~CRunEventConsumer() override { mEBF.UnsubscribeConsumer(this); }
 
     void HandleEvent(const CRunEvent&) override {
         // The counter is shared by both consumer instances, so the log shows
         // the total number of callbacks made during this example.
         ++sCallCount;
         LOG_INFO(mEBF, EXM_PROJECT_NAME,
-                 "%s received event; HandleEvent call #%u",
-                 mName.c_str(), sCallCount);
+                 "%s received event; HandleEvent call #%u", mName.c_str(),
+                 sCallCount);
     }
 
 private:

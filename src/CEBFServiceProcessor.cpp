@@ -26,14 +26,14 @@ namespace ebf {
 
 const char* CEBFServiceProcessor::strServiceEvent(EEBFServiceEvent aEvent) {
     static const char* const names[] = {
-        "EEBFServiceEventCmdNope", "EEBFServiceEventCmdPause",
+        "EEBFServiceEventCmdNope",   "EEBFServiceEventCmdPause",
         "EEBFServiceEventCmdResume", "EEBFServiceEventCmdExit",
         "EEBFServiceEventThreadRun", "EEBFServiceEventThreadFree",
         "EEBFServiceEventMax"};
     static_assert(sizeof(names) / sizeof(names[0]) == EEBFServiceEventMax + 1,
                   "EEBFServiceEvent name table size mismatch");
     const int index = static_cast<int>(aEvent);
-    return (index >= 0 && index <= EEBFServiceEventMax)
+    return (index >= 0 && index <= static_cast<int>(EEBFServiceEventMax))
                ? names[index]
                : names[EEBFServiceEventMax];
 }
