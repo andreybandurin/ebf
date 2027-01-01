@@ -189,7 +189,8 @@ TEST_F(CEBFrameworkTest, PausedRunHonorsFiniteMainloopTimeout) {
     FrameworkTestEventConsumer consumer;
     ASSERT_EQ(EEBFResOk, mFramework->SubscribeConsumer(&consumer));
 
-    mFramework->SendEvent(CFrameworkTestEvent());
+    EXPECT_EQ(EEBFResOk,
+              mFramework->SendEvent(CFrameworkTestEvent()));
     ASSERT_EQ(EEBFResOk, mFramework->Pause());
 
     EXPECT_EQ(EEBFResOk, mFramework->Run(60));
@@ -207,7 +208,8 @@ TEST_F(CEBFrameworkTest,
 
     // Queue work before Run() starts. Paused Run() must wait rather than
     // repeatedly processing the queue or spinning while work is pending.
-    mFramework->SendEvent(CFrameworkTestEvent());
+    EXPECT_EQ(EEBFResOk,
+              mFramework->SendEvent(CFrameworkTestEvent()));
     ASSERT_EQ(EEBFResOk, mFramework->Pause());
 
     EEBFResult runResult = EEBFResUnknown;
@@ -245,7 +247,8 @@ TEST_F(CEBFrameworkTest,
         runResult = mFramework->Run(EBF_MAINLOOP_TIMEOUT_INFINITE);
     });
 
-    mFramework->SendEvent(CFrameworkTestEvent());
+    EXPECT_EQ(EEBFResOk,
+              mFramework->SendEvent(CFrameworkTestEvent()));
 
     bool firstCallbackSeen = false;
     {
@@ -310,8 +313,10 @@ TEST_F(CEBFrameworkTest, RunAllProcessesEveryQueuedEvent) {
     FrameworkTestEventConsumer consumer;
     ASSERT_EQ(EEBFResOk, mFramework->SubscribeConsumer(&consumer));
 
-    mFramework->SendEvent(CFrameworkTestEvent());
-    mFramework->SendEvent(CFrameworkTestEvent());
+    EXPECT_EQ(EEBFResOk,
+              mFramework->SendEvent(CFrameworkTestEvent()));
+    EXPECT_EQ(EEBFResOk,
+              mFramework->SendEvent(CFrameworkTestEvent()));
     EXPECT_FALSE(mFramework->NothingToDo());
 
     EXPECT_EQ(EEBFResOk, mFramework->Run(EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN));
@@ -324,8 +329,10 @@ TEST_F(CEBFrameworkTest, RunOneProcessesOnlyOneQueuedEvent) {
     FrameworkTestEventConsumer consumer;
     ASSERT_EQ(EEBFResOk, mFramework->SubscribeConsumer(&consumer));
 
-    mFramework->SendEvent(CFrameworkTestEvent());
-    mFramework->SendEvent(CFrameworkTestEvent());
+    EXPECT_EQ(EEBFResOk,
+              mFramework->SendEvent(CFrameworkTestEvent()));
+    EXPECT_EQ(EEBFResOk,
+              mFramework->SendEvent(CFrameworkTestEvent()));
 
     EXPECT_EQ(EEBFResOk, mFramework->Run(EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN));
 
@@ -399,6 +406,8 @@ TEST_F(CEBFrameworkTest, ShutdownIsIdempotentAndRejectsNewWork) {
               mFramework->StartTimer("after-shutdown", 1000, 1));
     EXPECT_EQ(EEBFResInvalidState,
               mFramework->Run(EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN));
+    EXPECT_EQ(EEBFResInvalidState,
+              mFramework->SendEvent(CFrameworkTestEvent()));
 }
 
 TEST(EBFGeneralTest, EnumNameLookupFunctionsReturnStableNames) {
