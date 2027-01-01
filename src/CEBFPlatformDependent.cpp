@@ -89,6 +89,12 @@ CEBFPlatformDependent::EnableAsynchronousCancellation() {
     return previous;
 }
 
+void CEBFPlatformDependent::SetDeferredCancellation() {
+#if defined(__unix__)
+    (void)pthread_setcanceltype(PTHREAD_CANCEL_DEFERRED, nullptr);
+#endif
+}
+
 void CEBFPlatformDependent::RestoreCancellationState(
     const ThreadCancellationState& aState) {
 #if defined(__unix__)
