@@ -105,22 +105,7 @@ EEBFResult CEBFAsyncTaskThread::CancelRunning() {
     lock_guard<mutex> taskLock(mTaskMtx);
     (void)taskLock;
     if (mState == EATStateActive && mTask) {
-#if defined(__unix__)
-        ret = (pthread_cancel(mNativeThreadHandle) == 0) ? EEBFResOk
-                                                         : EEBFResIOError;
-#elif defined(_WIN32) || defined(_WIN64)
-        if (CEBFPlatformDependent::IsValidNativeThreadHandle(mNativeThreadHandle)) {
-            if (::CancelSynchronousIo(mNativeThreadHandle)) {
-                ret = EEBFResOk;
-            } else if (::GetLastError() == ERROR_NOT_FOUND) {
-                ret = EEBFResNotSupported;
-            } else {
-                ret = EEBFResIOError;
-            }
-        } else {
-            ret = EEBFResIOError;
-        }
-#endif
+        ret = CEBFPlatformDependent::CancelThread(mNativeThreadHandle);
     }
     return ret;
 }
