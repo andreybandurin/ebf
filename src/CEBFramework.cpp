@@ -247,7 +247,11 @@ EEBFResult CEBFramework::Run(uint32_t aMainloopTimeoutMs) {
                      EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN ==
                          aMainloopTimeoutMs ||
                      getRemainingTime(aMainloopTimeoutMs, startTime) > 0)) {
+#ifdef EBF_CALL_WATCHDOG_DIRECTLY
                     mEventProcessor->Tick();
+#else
+                    callWatched([this]() { mEventProcessor->Tick(); });
+#endif
                 }
 
                 /*
@@ -869,6 +873,19 @@ EEBFResult CEBFramework::CoolDownRunThread() {
 
     return ret;
 }
+void CEBFramework::callWatched(const std::function<void()>& aLambda) {
+    if (aLambda) {
+        (void)WatchRunThread();
+        try {
+            aLambda();
+        } catch (...) {
+            (void)CoolDownRunThread();
+            throw;
+        }
+        (void)CoolDownRunThread();
+    }
+}
+
 uint32_t CEBFramework::getRemainingTime(
     uint32_t aMainloopTimeoutMs,
     const steady_clock::time_point& startTime) const {
