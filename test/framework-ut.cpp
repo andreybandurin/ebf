@@ -620,7 +620,16 @@ TEST(CEBFrameworkWatchdogTest,
            chrono::steady_clock::now() < startDeadline) {
         this_thread::sleep_for(chrono::milliseconds(1));
     }
-    ASSERT_TRUE(taskState->mStarted.load());
+    if (!taskState->mStarted.load()) {
+        taskState->mRelease = true;
+        (void)framework->Exit();
+        runThread.join();
+        (void)framework->UnsubscribeConsumer(&completedConsumer);
+        (void)framework->UnsubscribeConsumer(&normalEventConsumer);
+        (void)framework->Shutdown();
+        ADD_FAILURE() << "The watchdog task did not start";
+        return;
+    }
 
     const auto completionDeadline =
         chrono::steady_clock::now() + chrono::seconds(3);
@@ -640,7 +649,7 @@ TEST(CEBFrameworkWatchdogTest,
         }
     }
 
-    ASSERT_TRUE(completedConsumer.Completed());
+    EXPECT_TRUE(completedConsumer.Completed());
     EXPECT_EQ(EEBFResInvalidState, completedConsumer.Result());
 
     EXPECT_EQ(EEBFResOk, framework->SendEvent(CFrameworkTestEvent()));
@@ -678,7 +687,14 @@ TEST(CEBFrameworkWatchdogTest,
            chrono::steady_clock::now() < callbackDeadline) {
         this_thread::sleep_for(chrono::milliseconds(1));
     }
-    ASSERT_TRUE(state->mFirstCallbackEntered.load());
+    if (!state->mFirstCallbackEntered.load()) {
+        (void)framework->Abort();
+        firstRunThread.join();
+        (void)framework->UnsubscribeConsumer(&consumer);
+        (void)framework->Shutdown();
+        ADD_FAILURE() << "The first Run() callback did not start";
+        return;
+    }
 
     // A fresh Run(0) must be admitted only after the watchdog has stopped the
     // blocked Run() thread and the framework has repaired its run registration.
@@ -701,7 +717,9 @@ TEST(CEBFrameworkWatchdogTest,
     EEBFResult secondRunResult = EEBFResUnknown;
     thread secondRunThread(
         [&]() { secondRunResult = framework->Run(); });
-    ASSERT_EQ(EEBFResOk, framework->SendEvent(CFrameworkTestEvent()));
+    const EEBFResult secondEventResult =
+        framework->SendEvent(CFrameworkTestEvent());
+    EXPECT_EQ(EEBFResOk, secondEventResult);
 
     const auto secondCallbackDeadline =
         chrono::steady_clock::now() + chrono::seconds(2);
