@@ -45,12 +45,13 @@ static string nativeThreadHandleToString(NativeThreadHandle aHandle) {
 CEBFWatcher::CEBFWatcher(IEBFrameworkInternal& aEBF, const string& aName,
                          uint32_t aTimeoutMs)
 #ifndef EBF_CALL_WATCHDOG_DIRECTLY
-    : IEBFTimerExpiredEventConsumer(aName)
+    : IEBFTimerExpiredEventConsumer(string(WATCHER_PREFIX) + aName)
     , mEBF(aEBF)
 #else
     : mEBF(aEBF)
 #endif
     , mName(aName)
+    , mTimerName(string(WATCHER_PREFIX) + aName)
     , mTimeoutMs(aTimeoutMs)
     , mIsWatched(false) {
     EBF_LOG_TRACE("New watcher %s created", mName.c_str());
@@ -80,6 +81,15 @@ EEBFResult CEBFWatcher::WatchMe() {
             ret = mEBF.SubscribeConsumer(this);
 #endif
             if (ret == EEBFResOk) {
+                /* Keep internal watchdog timers separate from application timers. */
+                ret = mEBF.StartTimer(mTimerName.c_str(), mTimeoutMs, 1);
+#ifndef EBF_CALL_WATCHDOG_DIRECTLY
+                if (ret != EEBFResOk) {
+                    mEBF.UnsubscribeConsumer(this);
+                }
+#endif
+            }
+            if (ret == EEBFResOk) {
                 mWatchedThread = threadHandle;
                 mIsWatched = true;
                 EBF_LOG_TRACE(
@@ -100,6 +110,7 @@ void CEBFWatcher::CoolDown() {
     if (mIsWatched && isCurrentNativeThread(mWatchedThread)) {
         EBF_LOG_TRACE("Watchdog %s deactivated, thread: %s", mName.c_str(),
                       nativeThreadHandleToString(mWatchedThread).c_str());
+(void)mEBF.StopTimer(mTimerName.c_str());
 #ifndef EBF_CALL_WATCHDOG_DIRECTLY
         mEBF.UnsubscribeConsumer(this);
 #endif
@@ -113,6 +124,7 @@ void CEBFWatcher::Unwatch() {
     if (mIsWatched) {
         EBF_LOG_TRACE("Watcher %s detached from thread %s", mName.c_str(),
                       nativeThreadHandleToString(mWatchedThread).c_str());
+(void)mEBF.StopTimer(mTimerName.c_str());
 #ifndef EBF_CALL_WATCHDOG_DIRECTLY
         mEBF.UnsubscribeConsumer(this);
 #endif
@@ -126,6 +138,7 @@ void CEBFWatcher::AbortWatchedThread() {
     if (mIsWatched) {
         EBF_LOG_INFO("Kill %s thread: %s", mName.c_str(),
                      nativeThreadHandleToString(mWatchedThread).c_str());
+(void)mEBF.StopTimer(mTimerName.c_str());
 #ifndef EBF_CALL_WATCHDOG_DIRECTLY
         mEBF.UnsubscribeConsumer(this);
 #endif
@@ -143,7 +156,7 @@ void CEBFWatcher::HandleEvent(const CEBFTimerExpiredEvent& aEvent) {
 #else
     if ((aEvent.Consumer() == nullptr || aEvent.Consumer() == this) &&
 #endif
-        mName == aEvent.Name() && IsWatched()) {
+        mTimerName == aEvent.Name() && IsWatched()) {
         EBF_LOG_INFO("Watchdog %s timer expired", mName.c_str());
 
         /*
@@ -151,7 +164,7 @@ void CEBFWatcher::HandleEvent(const CEBFTimerExpiredEvent& aEvent) {
          * expiration handling with StartShutdown(), so a queued timeout
          * cannot kill a user thread after shutdown has been requested.
          */
-        mEBF.NotifyWatchdogTimerExpired(mName);
+        mEBF.NotifyWatchdogTimerExpired(mTimerName);
     }
 }
 
@@ -483,7 +496,7 @@ void CEBFWatchdog::exec() {
                 for (const auto& expired : expiredTimers) {
                     auto it = find_if(mWatcherList.begin(), mWatcherList.end(),
                                       [&](CEBFWatcher& watcher) {
-                                          return watcher == expired;
+                                          return watcher.IsTimer(expired);
                                       });
 
                     if (it != mWatcherList.end()) {

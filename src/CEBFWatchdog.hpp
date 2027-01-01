@@ -55,6 +55,8 @@ public:
     CEBFWatcher& operator=(CEBFWatcher&& aInstance) = delete;
 
     bool operator==(const std::string& aName) const { return mName == aName; }
+    bool IsTimer(const std::string& aName) const { return mTimerName == aName; }
+    const std::string& TimerName() const { return mTimerName; }
     bool operator==(const NativeThreadHandle& aHandler) const {
         return sameNativeThread(mWatchedThread, aHandler);
     }
@@ -91,6 +93,7 @@ protected:
 protected:
     IEBFrameworkInternal& mEBF;
     const std::string mName;
+    const std::string mTimerName;
     uint32_t mTimeoutMs = EBF_NO_WATCHDOG;
     std::atomic_bool mIsWatched;
     NativeThreadHandle mWatchedThread = NativeThreadHandle();
