@@ -228,6 +228,85 @@ private:
     shared_ptr<atomic_bool> mExecuted;
 };
 
+struct FrameworkWatchdogTaskState {
+    atomic_bool mStarted{false};
+    atomic_bool mRelease{false};
+};
+
+class FrameworkWatchdogAsyncTask : public IEBFAsyncTask {
+public:
+    explicit FrameworkWatchdogAsyncTask(
+        const shared_ptr<FrameworkWatchdogTaskState>& aState)
+        : IEBFAsyncTask("framework-watchdog-async-task", EEBFTaskPriNormal,
+                        150)
+        , mState(aState) {}
+
+    EEBFResult Exec(IEBFramework&) override {
+        mState->mStarted = true;
+        while (!mState->mRelease.load()) {
+            this_thread::sleep_for(chrono::milliseconds(1));
+        }
+        return EEBFResOk;
+    }
+
+    shared_ptr<IEBFAsyncTask> Clone() const override {
+        return make_shared<FrameworkWatchdogAsyncTask>(*this);
+    }
+
+private:
+    shared_ptr<FrameworkWatchdogTaskState> mState;
+};
+
+class FrameworkWatchdogAsyncTaskCompletedConsumer
+    : public IEBFAsyncTaskCompletedEventConsumer {
+public:
+    FrameworkWatchdogAsyncTaskCompletedConsumer()
+        : IEBFAsyncTaskCompletedEventConsumer("framework-watchdog-async-task")
+        , mCompleted(false)
+        , mResult(EEBFResUnknown) {}
+
+    void HandleEvent(const CEBFAsyncTaskCompletedEvent& aEvent) override {
+        mResult = aEvent.Result();
+        mCompleted = true;
+    }
+
+    bool Completed() const { return mCompleted.load(); }
+    EEBFResult Result() const { return mResult.load(); }
+
+private:
+    atomic_bool mCompleted;
+    atomic<EEBFResult> mResult;
+};
+
+struct FrameworkWatchdogRunState {
+    atomic<int> mCallbackCount{0};
+    atomic_bool mFirstCallbackEntered{false};
+    atomic_bool mReleaseFirstCallback{false};
+    atomic_bool mSecondCallbackProcessed{false};
+};
+
+class FrameworkWatchdogRunConsumer : public IFrameworkTestEventConsumer {
+public:
+    explicit FrameworkWatchdogRunConsumer(
+        const shared_ptr<FrameworkWatchdogRunState>& aState)
+        : mState(aState) {}
+
+    void HandleEvent(const CFrameworkTestEvent&) override {
+        const int callback = ++mState->mCallbackCount;
+        if (callback == 1) {
+            mState->mFirstCallbackEntered = true;
+            while (!mState->mReleaseFirstCallback.load()) {
+                this_thread::sleep_for(chrono::milliseconds(1));
+            }
+        } else {
+            mState->mSecondCallbackProcessed = true;
+        }
+    }
+
+private:
+    shared_ptr<FrameworkWatchdogRunState> mState;
+};
+
 class CEBFrameworkTest : public ::testing::Test {
 protected:
     void SetUp() override {
@@ -514,6 +593,129 @@ TEST_F(CEBFrameworkTest, ShutdownIsIdempotentAndRejectsNewWork) {
               mFramework->Run(EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN));
     EXPECT_EQ(EEBFResInvalidState,
               mFramework->SendEvent(CFrameworkTestEvent()));
+}
+
+TEST(CEBFrameworkWatchdogTest,
+     AsyncTaskTimeoutStopsWorkerAndFrameworkContinues) {
+    unique_ptr<IEBFramework> framework(
+        IEBFramework::Create(EBF_MAINLOOP_TIMEOUT_INFINITE, EBF_NO_WATCHDOG,
+                             EEBFLogSeverityMax));
+    ASSERT_NE(nullptr, framework.get());
+
+    shared_ptr<FrameworkWatchdogTaskState> taskState =
+        make_shared<FrameworkWatchdogTaskState>();
+    FrameworkWatchdogAsyncTask task(taskState);
+    FrameworkWatchdogAsyncTaskCompletedConsumer completedConsumer;
+    FrameworkTestEventConsumer normalEventConsumer;
+
+    ASSERT_EQ(EEBFResOk, framework->SubscribeConsumer(&completedConsumer));
+    ASSERT_EQ(EEBFResOk, framework->SubscribeConsumer(&normalEventConsumer));
+
+    thread runThread([&framework]() { framework->Run(); });
+    const EEBFResult submitResult = framework->ExecAsyncTask(task);
+    ASSERT_TRUE(submitResult == EEBFResOk || submitResult == EEBFResPending);
+
+    const auto startDeadline = chrono::steady_clock::now() + chrono::seconds(2);
+    while (!taskState->mStarted.load() &&
+           chrono::steady_clock::now() < startDeadline) {
+        this_thread::sleep_for(chrono::milliseconds(1));
+    }
+    ASSERT_TRUE(taskState->mStarted.load());
+
+    const auto completionDeadline =
+        chrono::steady_clock::now() + chrono::seconds(3);
+    while (!completedConsumer.Completed() &&
+           chrono::steady_clock::now() < completionDeadline) {
+        this_thread::sleep_for(chrono::milliseconds(1));
+    }
+
+    if (!completedConsumer.Completed()) {
+        // Release the task on a broken watchdog path so the test cannot hang.
+        taskState->mRelease = true;
+        const auto fallbackDeadline =
+            chrono::steady_clock::now() + chrono::seconds(2);
+        while (!completedConsumer.Completed() &&
+               chrono::steady_clock::now() < fallbackDeadline) {
+            this_thread::sleep_for(chrono::milliseconds(1));
+        }
+    }
+
+    ASSERT_TRUE(completedConsumer.Completed());
+    EXPECT_EQ(EEBFResInvalidState, completedConsumer.Result());
+
+    EXPECT_EQ(EEBFResOk, framework->SendEvent(CFrameworkTestEvent()));
+    const auto eventDeadline = chrono::steady_clock::now() + chrono::seconds(2);
+    while (normalEventConsumer.EventCount() == 0 &&
+           chrono::steady_clock::now() < eventDeadline) {
+        this_thread::sleep_for(chrono::milliseconds(1));
+    }
+    EXPECT_EQ(1, normalEventConsumer.EventCount());
+
+    EXPECT_EQ(EEBFResOk, framework->Exit());
+    runThread.join();
+    EXPECT_EQ(EEBFResOk, framework->UnsubscribeConsumer(&completedConsumer));
+    EXPECT_EQ(EEBFResOk, framework->UnsubscribeConsumer(&normalEventConsumer));
+    EXPECT_EQ(EEBFResOk, framework->Shutdown());
+}
+
+TEST(CEBFrameworkWatchdogTest,
+     RunTimeoutAllowsRunToRestartOnANewUserThread) {
+    unique_ptr<IEBFramework> framework(
+        IEBFramework::Create(EBF_MAINLOOP_TIMEOUT_INFINITE, 150,
+                             EEBFLogSeverityMax));
+    ASSERT_NE(nullptr, framework.get());
+
+    shared_ptr<FrameworkWatchdogRunState> state =
+        make_shared<FrameworkWatchdogRunState>();
+    FrameworkWatchdogRunConsumer consumer(state);
+    ASSERT_EQ(EEBFResOk, framework->SubscribeConsumer(&consumer));
+    ASSERT_EQ(EEBFResOk, framework->SendEvent(CFrameworkTestEvent()));
+
+    thread firstRunThread([&framework]() { framework->Run(); });
+    const auto callbackDeadline =
+        chrono::steady_clock::now() + chrono::seconds(2);
+    while (!state->mFirstCallbackEntered.load() &&
+           chrono::steady_clock::now() < callbackDeadline) {
+        this_thread::sleep_for(chrono::milliseconds(1));
+    }
+    ASSERT_TRUE(state->mFirstCallbackEntered.load());
+
+    // A fresh Run(0) must be admitted only after the watchdog has stopped the
+    // blocked Run() thread and the framework has repaired its run registration.
+    this_thread::sleep_for(chrono::milliseconds(350));
+    EEBFResult probeResult = EEBFResUnknown;
+    thread probeThread([&]() { probeResult = framework->Run(0); });
+    probeThread.join();
+
+    if (probeResult != EEBFResOk) {
+        state->mReleaseFirstCallback = true;
+        (void)framework->Abort();
+        firstRunThread.join();
+        ADD_FAILURE() << "A new Run() thread was rejected after watchdog timeout: "
+                      << StrEEBFResult(probeResult);
+        return;
+    }
+
+    firstRunThread.join();
+
+    EEBFResult secondRunResult = EEBFResUnknown;
+    thread secondRunThread(
+        [&]() { secondRunResult = framework->Run(); });
+    ASSERT_EQ(EEBFResOk, framework->SendEvent(CFrameworkTestEvent()));
+
+    const auto secondCallbackDeadline =
+        chrono::steady_clock::now() + chrono::seconds(2);
+    while (!state->mSecondCallbackProcessed.load() &&
+           chrono::steady_clock::now() < secondCallbackDeadline) {
+        this_thread::sleep_for(chrono::milliseconds(1));
+    }
+    EXPECT_TRUE(state->mSecondCallbackProcessed.load());
+
+    EXPECT_EQ(EEBFResOk, framework->Exit());
+    secondRunThread.join();
+    EXPECT_EQ(EEBFResOk, secondRunResult);
+    EXPECT_EQ(EEBFResOk, framework->UnsubscribeConsumer(&consumer));
+    EXPECT_EQ(EEBFResOk, framework->Shutdown());
 }
 
 TEST(EBFGeneralTest, EnumNameLookupFunctionsReturnStableNames) {
