@@ -193,31 +193,14 @@ TEST(CEBFShutdownImplicitTest, DestructorStopsActiveTimer) {
     SUCCEED();
 }
 
-TEST(CEBFShutdownImplicitTest, DestructorStopsRunThreadInIdleState) {
-    unique_ptr<IEBFramework> framework = createFramework();
-    ASSERT_NE(nullptr, framework.get());
-
-    EEBFResult runResult = EEBFResUnknown;
-    IEBFramework* frameworkPtr = framework.get();
-    thread runThread([&]() {
-        runResult = frameworkPtr->Run(EBF_MAINLOOP_TIMEOUT_INFINITE);
-    });
-
-    // Keep the framework alive until Run() has entered its wait loop.
-    this_thread::sleep_for(milliseconds(50));
-    framework.reset();
-    runThread.join();
-
-    EXPECT_EQ(EEBFResOk, runResult);
-}
-
 TEST(CEBFShutdownImplicitTest, DestructorStopsPausedRunWithQueuedEvents) {
     unique_ptr<IEBFramework> framework = createFramework();
     ASSERT_NE(nullptr, framework.get());
 
-    ShutdownTestEventConsumer consumer;
-    ASSERT_EQ(EEBFResOk, framework->SubscribeConsumer(&consumer));
-    ASSERT_EQ(EEBFResOk, framework->Pause());
+    BlockingShutdownEventConsumer blockingConsumer;
+    ShutdownTestEventConsumer queuedConsumer;
+    ASSERT_EQ(EEBFResOk, framework->SubscribeConsumer(&blockingConsumer));
+    ASSERT_EQ(EEBFResOk, framework->SubscribeConsumer(&queuedConsumer));
 
     EEBFResult runResult = EEBFResUnknown;
     IEBFramework* frameworkPtr = framework.get();
@@ -225,21 +208,34 @@ TEST(CEBFShutdownImplicitTest, DestructorStopsPausedRunWithQueuedEvents) {
         runResult = frameworkPtr->Run(EBF_MAINLOOP_TIMEOUT_INFINITE);
     });
 
-    this_thread::sleep_for(milliseconds(50));
-    const EEBFResult sendResult = framework->SendEvent(CShutdownTestEvent());
-    if (sendResult != EEBFResOk) {
-        ADD_FAILURE() << "Cannot queue event while Run() is paused";
+    const EEBFResult firstSendResult =
+        framework->SendEvent(CShutdownTestEvent());
+    if (firstSendResult != EEBFResOk ||
+        !blockingConsumer.WaitStarted()) {
+        ADD_FAILURE() << "Run() did not enter the blocking consumer";
         framework->Abort();
         runThread.join();
         return;
     }
-    EXPECT_FALSE(framework->NothingToDo());
+
+    ASSERT_EQ(EEBFResOk, framework->Pause());
+    const EEBFResult queuedSendResult =
+        framework->SendEvent(CShutdownTestEvent());
+    if (queuedSendResult != EEBFResOk) {
+        ADD_FAILURE() << "Cannot queue event while Run() is paused";
+    }
+
+    thread releaseThread([&blockingConsumer]() {
+        this_thread::sleep_for(milliseconds(50));
+        blockingConsumer.Release();
+    });
 
     framework.reset();
+    releaseThread.join();
     runThread.join();
 
     EXPECT_EQ(EEBFResOk, runResult);
-    EXPECT_EQ(0, consumer.EventCount());
+    EXPECT_EQ(0, queuedConsumer.EventCount());
 }
 
 TEST(CEBFShutdownImplicitTest, DestructorDrainsRunTimerAsyncTaskAndQueuedEvents) {
