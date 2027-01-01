@@ -21,6 +21,7 @@
 #include <thread>
 
 #include "CEBFShutdown.hpp"
+#include "CEBFPlatformDependent.hpp"
 #include "IEBFrameworkInternal.hpp"
 
 namespace ebf {
@@ -111,8 +112,8 @@ EEBFResult CEBFShutdown::RegisterShutdownParticipant(
 EEBFResult CEBFShutdown::RegisterShutdownThread(NativeThreadHandle& aThread) {
     EEBFResult ret = EEBFResOk;
 
-    aThread = getCurrentNativeThreadHandle();
-    if (!isValidNativeThreadHandle(aThread)) {
+    aThread = CEBFPlatformDependent::GetCurrentNativeThreadHandle();
+    if (!CEBFPlatformDependent::IsValidNativeThreadHandle(aThread)) {
         ret = EEBFResIOError;
     } else {
         try {
@@ -121,7 +122,7 @@ EEBFResult CEBFShutdown::RegisterShutdownThread(NativeThreadHandle& aThread) {
 
             mThreadRegistry.push_back(aThread);
         } catch (...) {
-            closeNativeThreadHandle(aThread);
+            CEBFPlatformDependent::CloseNativeThreadHandle(aThread);
             ret = EEBFResNoMemory;
         }
     }
@@ -136,34 +137,34 @@ void CEBFShutdown::UnregisterShutdownThread(NativeThreadHandle aThread) {
     vector<NativeThreadHandle>::iterator it =
         find_if(mThreadRegistry.begin(), mThreadRegistry.end(),
                 [aThread](NativeThreadHandle aRegisteredThread) {
-                    return sameNativeThread(aRegisteredThread, aThread);
+                    return CEBFPlatformDependent::SameNativeThread(aRegisteredThread, aThread);
                 });
 
     if (it != mThreadRegistry.end()) {
-        closeNativeThreadHandle(*it);
+        CEBFPlatformDependent::CloseNativeThreadHandle(*it);
         mThreadRegistry.erase(it);
     } else {
         /* Also release the owned handle if registration was already removed. */
-        closeNativeThreadHandle(aThread);
+        CEBFPlatformDependent::CloseNativeThreadHandle(aThread);
     }
 }
 
 bool CEBFShutdown::IsCurrentThreadRegistered() const {
     bool ret = false;
-    NativeThreadHandle currentThread = getCurrentNativeThreadHandle();
+    NativeThreadHandle currentThread = CEBFPlatformDependent::GetCurrentNativeThreadHandle();
 
-    if (isValidNativeThreadHandle(currentThread)) {
+    if (CEBFPlatformDependent::IsValidNativeThreadHandle(currentThread)) {
         lock_guard<mutex> lock(mThreadRegistryMtx);
         (void)lock;
 
         ret = find_if(mThreadRegistry.begin(), mThreadRegistry.end(),
                       [currentThread](NativeThreadHandle aRegisteredThread) {
-                          return sameNativeThread(aRegisteredThread,
+                          return CEBFPlatformDependent::SameNativeThread(aRegisteredThread,
                                                   currentThread);
                       }) != mThreadRegistry.end();
     }
 
-    closeNativeThreadHandle(currentThread);
+    CEBFPlatformDependent::CloseNativeThreadHandle(currentThread);
     return ret;
 }
 
