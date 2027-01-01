@@ -250,6 +250,7 @@ EEBFResult CEBFramework::Run(uint32_t aMainloopTimeoutMs) {
 #ifdef EBF_CALL_WATCHDOG_DIRECTLY
                     mEventProcessor->Tick();
 #else
+                    /* Register the timer consumer before Tick() iterates consumers. */
                     callWatched([this]() { mEventProcessor->Tick(); });
 #endif
                 }
@@ -831,8 +832,9 @@ EEBFResult CEBFramework::WatchRunThread() {
     if (mDefaultMainloopWatchdogTimeoutMs != EBF_NO_WATCHDOG) {
         /*
          * Keep an owned native handle for the forced-termination callback.
-         * The watchdog is armed only while user callback code is executing,
-         * never while the event processor owns its internal locks.
+         * Direct-dispatch mode arms the watchdog around user callbacks only.
+         * Queued mode arms it around Tick(), before consumer iteration starts,
+         * because WatchMe() subscribes the timer-event consumer.
          */
         std::shared_ptr<NativeThreadHandle> runThreadHandle(
             new NativeThreadHandle(
