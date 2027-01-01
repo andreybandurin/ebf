@@ -847,7 +847,7 @@ EEBFResult CEBFramework::WatchRunThread() {
         ret = Watch(EBF_MAIN_THREAD_NAME, mDefaultMainloopWatchdogTimeoutMs,
                     [this, runThreadHandle]() {
                         EEBFResult killResult =
-                            CEBFPlatformDependent::KillThread(*runThreadHandle);
+                            CEBFPlatformDependent::TerminateThread(*runThreadHandle);
 #if defined(_WIN32) || defined(_WIN64)
                         if (killResult == EEBFResOk) {
                             std::shared_ptr<CEBFShutdownWaitContext> waitContext =
