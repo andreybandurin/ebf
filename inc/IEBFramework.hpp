@@ -87,7 +87,7 @@ public:
     /*
      * Events
      */
-    virtual void SendEvent(const IEBFEvent& aEvent) = 0;
+    virtual EEBFResult SendEvent(const IEBFEvent& aEvent) = 0;
 
     /*
      * Timers
