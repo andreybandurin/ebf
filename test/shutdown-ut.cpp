@@ -215,11 +215,19 @@ TEST(CEBFShutdownImplicitTest, DestructorCompletesShutdownStartedByConsumer) {
     ASSERT_EQ(EEBFResOk, framework->SubscribeConsumer(&consumer));
 
     EEBFResult runResult = EEBFResUnknown;
+    IEBFramework* frameworkPtr = framework.get();
     thread runThread([&]() {
-        runResult = framework->Run(EBF_MAINLOOP_TIMEOUT_INFINITE);
+        runResult = frameworkPtr->Run(EBF_MAINLOOP_TIMEOUT_INFINITE);
     });
 
-    ASSERT_EQ(EEBFResOk, framework->SendEvent(CShutdownTestEvent()));
+    const EEBFResult sendResult = framework->SendEvent(CShutdownTestEvent());
+    if (sendResult != EEBFResOk) {
+        ADD_FAILURE() << "Cannot queue shutdown-triggering event: "
+                      << sendResult;
+        framework->Abort();
+        runThread.join();
+        return;
+    }
 
     bool shutdownCalled = false;
     EEBFResult shutdownResult = EEBFResUnknown;
@@ -237,13 +245,12 @@ TEST(CEBFShutdownImplicitTest, DestructorCompletesShutdownStartedByConsumer) {
         framework->Abort();
     }
 
+    // Destroy while the consumer-started shutdown is still active. The
+    // destructor must join the existing procedure rather than start another.
+    framework.reset();
     runThread.join();
     EXPECT_EQ(EEBFResOk, runResult);
     EXPECT_EQ(EEBFResPending, shutdownResult);
-
-    // The explicit shutdown is already complete; destruction must be
-    // idempotent and must not start a second coordinator procedure.
-    framework.reset();
 }
 
 TEST(CEBFShutdownImplicitTest, DestructorAfterExplicitShutdownIsIdempotent) {
