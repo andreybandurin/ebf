@@ -218,7 +218,14 @@ TEST(CEBFShutdownImplicitTest, DestructorStopsPausedRunWithQueuedEvents) {
         return;
     }
 
-    ASSERT_EQ(EEBFResOk, framework->Pause());
+    const EEBFResult pauseResult = framework->Pause();
+    if (pauseResult != EEBFResOk) {
+        ADD_FAILURE() << "Cannot pause framework while Run callback is active";
+        blockingConsumer.Release();
+        framework->Abort();
+        runThread.join();
+        return;
+    }
     const EEBFResult queuedSendResult =
         framework->SendEvent(CShutdownTestEvent());
     if (queuedSendResult != EEBFResOk) {
