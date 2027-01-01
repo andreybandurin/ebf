@@ -29,6 +29,7 @@
 #include "IEBFAsyncTask.hpp"
 #include "IEBFramework.hpp"
 #include "TEBFEvent.hpp"
+#include "TEBFTimerEvent.hpp"
 
 namespace {
 
@@ -121,6 +122,24 @@ private:
     IEBFramework& mFramework;
     FrameworkPauseTestState& mState;
     bool mPauseOnEvent;
+};
+
+class FrameworkTestTimerExpiredConsumer
+    : public IEBFTimerExpiredEventConsumer {
+public:
+    FrameworkTestTimerExpiredConsumer()
+        : IEBFTimerExpiredEventConsumer("CEBFTimerExpiredEvent",
+                                        "framework-ut-timer")
+        , mEventCount(0) {}
+
+    void HandleEvent(const CEBFTimerExpiredEvent&) override {
+        ++mEventCount;
+    }
+
+    int EventCount() const { return mEventCount; }
+
+private:
+    int mEventCount;
 };
 
 class FrameworkTestAsyncTask : public IEBFAsyncTask {
@@ -387,6 +406,21 @@ TEST_F(CEBFrameworkTest, TimerLifecycleReportsActiveAndMissingTimers) {
     EXPECT_EQ(EEBFResOk, mFramework->StopTimer("framework-ut"));
     EXPECT_FALSE(mFramework->IsTimerActive("framework-ut"));
     EXPECT_EQ(EEBFResNoEntity, mFramework->StopTimer("framework-ut"));
+}
+
+TEST_F(CEBFrameworkTest, TimerExpirationIsDeliveredAndFiniteRepeatStops) {
+    FrameworkTestTimerExpiredConsumer consumer;
+    ASSERT_EQ(EEBFResOk, mFramework->SubscribeConsumer(&consumer));
+
+    EXPECT_EQ(EEBFResOk,
+              mFramework->StartTimer("framework-ut-timer", 10, 2));
+
+    // The finite Run() timeout leaves enough time for both expirations,
+    // while ensuring that the test does not wait indefinitely.
+    EXPECT_EQ(EEBFResOk, mFramework->Run(250));
+
+    EXPECT_EQ(2, consumer.EventCount());
+    EXPECT_FALSE(mFramework->IsTimerActive("framework-ut-timer"));
 }
 
 TEST_F(CEBFrameworkTest, AsyncTaskIsExecutedAndDrainedDuringShutdown) {
