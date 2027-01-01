@@ -21,7 +21,7 @@
 
 #include <map>
 
-#include "IEBFPlatformDependent.hpp"
+#include "CEBFPlatformDependent.hpp"
 #include "IEBFShutdownParticipant.hpp"
 
 namespace ebf {
