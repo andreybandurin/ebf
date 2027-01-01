@@ -354,11 +354,14 @@ The framework does not take ownership of consumer objects.
 ```cpp
 
 using namespace ebf;
-void SendEvent(const IEBFEvent& aEvent);
+EEBFResult SendEvent(const IEBFEvent& aEvent);
 ```
 
-Clones and queues the supplied event for processing. The event type must
-implement `Clone()`.
+Clones and queues the supplied event for asynchronous processing. The event
+type must implement `Clone()`. `EEBFResOk` means that the event was accepted
+into the queue; it does not indicate the result of consumer processing.
+`EEBFResInvalidState` is returned when the framework is not accepting new
+events, including during shutdown.
 
 #### Timers
 
