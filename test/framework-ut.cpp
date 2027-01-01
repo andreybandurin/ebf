@@ -368,7 +368,8 @@ TEST_F(CEBFrameworkTest, EventCanBeDeliveredToSpecificConsumer) {
     ASSERT_EQ(EEBFResOk, mFramework->SubscribeConsumer(&firstConsumer));
     ASSERT_EQ(EEBFResOk, mFramework->SubscribeConsumer(&secondConsumer));
 
-    mFramework->SendEvent(CFrameworkTestEvent(&secondConsumer));
+    EXPECT_EQ(EEBFResOk,
+              mFramework->SendEvent(CFrameworkTestEvent(&secondConsumer)));
     EXPECT_EQ(EEBFResOk, mFramework->Run(EBF_MAINLOOP_PROCESS_ALL_THEN_RETURN));
 
     EXPECT_EQ(0, firstConsumer.EventCount());
