@@ -23,22 +23,20 @@
 namespace ebf {
 
 #if defined(_WIN32) || defined(_WIN64)
-template <typename T>
-static typename std::enable_if<std::is_same<T, HANDLE>::value, HANDLE>::type
-toWinHandle(T value) { return value; }
-#if !defined(_MSC_VER)
-template <typename T>
-static typename std::enable_if<!std::is_same<T, HANDLE>::value, HANDLE>::type
-toWinHandle(T value) { return pthread_gethandle(value); }
-#endif
-#endif
+
 
 CEBFPlatformDependent::NativeThreadHandle
 CEBFPlatformDependent::GetNativeThreadHandle(std::thread& thread) {
 #if defined(_WIN32) || defined(_WIN64)
     HANDLE result = nullptr;
     HANDLE nativeHandle = nullptr;
-    if (thread.joinable()) nativeHandle = toWinHandle(thread.native_handle());
+    if (thread.joinable()) {
+#if defined(_MSC_VER)
+        nativeHandle = thread.native_handle();
+#else
+        nativeHandle = pthread_gethandle(thread.native_handle());
+#endif
+    }
     if (nativeHandle) {
         ::DuplicateHandle(::GetCurrentProcess(), nativeHandle,
                           ::GetCurrentProcess(), &result, 0, FALSE,
@@ -115,7 +113,7 @@ EEBFResult CEBFPlatformDependent::CancelThread(NativeThreadHandle handle) {
 }
 
 #if defined(__unix__) || defined(__APPLE__)
-static void platformThreadExitHandler(int) { pthread_exit(0); }
+void CEBFPlatformDependent::ThreadExitHandler(int) { pthread_exit(0); }
 #endif
 
 EEBFResult CEBFPlatformDependent::KillThread(NativeThreadHandle handle) {
@@ -123,7 +121,7 @@ EEBFResult CEBFPlatformDependent::KillThread(NativeThreadHandle handle) {
     struct sigaction action;
     std::memset(&action, 0, sizeof(action));
     sigemptyset(&action.sa_mask);
-    action.sa_handler = platformThreadExitHandler;
+    action.sa_handler = CEBFPlatformDependent::ThreadExitHandler;
     if (sigaction(SIGUSR1, &action, nullptr) != 0) return EEBFResIOError;
     return pthread_kill(handle, SIGUSR1) == 0 ? EEBFResOk : EEBFResIOError;
 #elif defined(_WIN32) || defined(_WIN64)
