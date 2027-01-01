@@ -62,8 +62,8 @@ public:
     /*
      * Events
      */
-    void SendEvent(const IEBFEvent& aEvent) override;
-    void SendEvent(EEBFServiceEvent aCommand) override;
+    EEBFResult SendEvent(const IEBFEvent& aEvent) override;
+    EEBFResult SendEvent(EEBFServiceEvent aCommand) override;
 
     EEBFResult StartTimer(const char* aName, uint32_t aTimeoutMs,
                           int32_t aRepeat) override;
