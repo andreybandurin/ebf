@@ -700,15 +700,16 @@ TEST(CEBFrameworkWatchdogTest,
         ADD_FAILURE() << "The first Run() callback did not start";
     } else {
         /*
-         * A fresh Run(0) is admitted only after the watchdog has stopped the
+         * A fresh Run(1) is admitted only after the watchdog has stopped the
          * blocked Run() thread and the framework has repaired its registration.
+         * Processing one queued event is enough to prove the new thread can run.
          */
         EEBFResult probeResult = EEBFResUnknown;
         const auto probeDeadline =
             chrono::steady_clock::now() + chrono::seconds(2);
         while (probeResult != EEBFResOk &&
                chrono::steady_clock::now() < probeDeadline) {
-            thread probeThread([&]() { probeResult = framework->Run(0); });
+            thread probeThread([&]() { probeResult = framework->Run(EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN); });
             probeThread.join();
             if (probeResult != EEBFResOk) {
                 this_thread::sleep_for(chrono::milliseconds(10));
