@@ -214,15 +214,23 @@ jobs:
           cat > install-smoke/CMakeLists.txt <<'EOF'
           cmake_minimum_required(VERSION 3.24)
           project(ebf_install_smoke LANGUAGES CXX)
-          find_package(ebf CONFIG REQUIRED)
+          find_package(ebf 1.0 REQUIRED CONFIG)
           add_executable(ebf_install_smoke main.cpp)
           target_link_libraries(ebf_install_smoke PRIVATE ebf::ebf)
           EOF
           cat > install-smoke/main.cpp <<'EOF'
           #include <EBFGeneral.hpp>
           #include <IEBFramework.hpp>
+          #include <string>
+
+          #if EBF_VERSION_MAJOR != 1 || EBF_VERSION_MINOR != 0 || EBF_VERSION_PATCH != 0
+          #error "Unexpected EBF version compile definitions"
+          #endif
+
           int main()
           {
+              if (std::string(EBF_VERSION_STRING) != "1.0.0") return 2;
+
               ebf::IEBFramework* framework = ebf::IEBFramework::Create();
               if (!framework) return 1;
               delete framework;
@@ -259,6 +267,17 @@ jobs:
 
       - name: Build library and examples
         run: cmake --build build-msvc --config Release --parallel
+ 
+      - name: Check DLL version resource
+        shell: pwsh
+        run: |
+          $version = (Get-Item "build-msvc/Release/ebf.dll").VersionInfo
+          if ($version.FileVersion -ne "1.0.0.0") {
+            throw "Unexpected DLL file version: $($version.FileVersion)"
+          }
+          if ($version.ProductVersion -ne "1.0.0.0") {
+            throw "Unexpected DLL product version: $($version.ProductVersion)"
+          }
 
       - name: Install EBF
         run: cmake --install build-msvc --config Release --prefix "$env:GITHUB_WORKSPACE//install"
@@ -270,15 +289,23 @@ jobs:
           @'
           cmake_minimum_required(VERSION 3.24)
           project(ebf_install_smoke LANGUAGES CXX)
-          find_package(ebf CONFIG REQUIRED)
+          find_package(ebf 1.0 REQUIRED CONFIG)
           add_executable(ebf_install_smoke main.cpp)
           target_link_libraries(ebf_install_smoke PRIVATE ebf::ebf)
           '@ | Set-Content install-smoke/CMakeLists.txt
           @'
           #include <EBFGeneral.hpp>
           #include <IEBFramework.hpp>
+          #include <string>
+
+          #if EBF_VERSION_MAJOR != 1 || EBF_VERSION_MINOR != 0 || EBF_VERSION_PATCH != 0
+          #error "Unexpected EBF version compile definitions"
+          #endif
+
           int main()
           {
+              if (std::string(EBF_VERSION_STRING) != "1.0.0") return 2;
+
               ebf::IEBFramework* framework = ebf::IEBFramework::Create();
               if (!framework) return 1;
               delete framework;
