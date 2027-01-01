@@ -54,7 +54,8 @@ CEBFWatcher::~CEBFWatcher() {
     EBF_LOG_TRACE("Watcher %s destroyed", mName.c_str());
 }
 
-EEBFResult CEBFWatcher::WatchMe() {
+EEBFResult CEBFWatcher::WatchMe(const WatchdogKillHandler& aKillHandler) {
+    mKillHandler = aKillHandler;
     EEBFResult ret = EEBFResOk;
 
     if (!mIsWatched) {
@@ -107,6 +108,7 @@ void CEBFWatcher::CoolDown() {
         mEBF.UnsubscribeConsumer(this);
 #endif
         mIsWatched = false;
+        mKillHandler = WatchdogKillHandler();
         CEBFPlatformDependent::CloseNativeThreadHandle(mWatchedThread);
         mWatchedThread = NativeThreadHandle();
     }
@@ -135,7 +137,12 @@ void CEBFWatcher::AbortWatchedThread() {
         mEBF.UnsubscribeConsumer(this);
 #endif
         mIsWatched = false;
-        (void)CEBFPlatformDependent::KillThread(mWatchedThread);
+        if (mKillHandler) {
+            (void)mKillHandler();
+        } else {
+            (void)CEBFPlatformDependent::KillThread(mWatchedThread);
+        }
+        mKillHandler = WatchdogKillHandler();
         CEBFPlatformDependent::CloseNativeThreadHandle(mWatchedThread);
         mWatchedThread = NativeThreadHandle();
         //        mEBF.NotifyWatchdogDone(mName);
@@ -277,7 +284,8 @@ void CEBFWatchdog::NotifyOnPolicyChange(uint32_t) {
     /* Watchdog shutdown never forcefully terminates watched threads. */
 }
 
-EEBFResult CEBFWatchdog::Watch(const std::string& aName, uint32_t aTimeoutMs) {
+EEBFResult CEBFWatchdog::Watch(const std::string& aName, uint32_t aTimeoutMs,
+                               const WatchdogKillHandler& aKillHandler) {
     EEBFResult ret = EEBFResOk;
 
     if (EBF_NO_WATCHDOG == aTimeoutMs) {
@@ -295,7 +303,7 @@ EEBFResult CEBFWatchdog::Watch(const std::string& aName, uint32_t aTimeoutMs) {
             if (it == mWatcherList.cend()) {
                 EBF_LOG_TRACE("No watcher %s found, create", aName.c_str());
                 mWatcherList.emplace_back(mEBF, aName, aTimeoutMs);
-                ret = mWatcherList.back().WatchMe();
+                ret = mWatcherList.back().WatchMe(aKillHandler);
             } else if (it->IsWatched()) {
                 EBF_LOG_WARNING("Watcher %s already exists & active!",
                                 aName.c_str());
@@ -303,7 +311,7 @@ EEBFResult CEBFWatchdog::Watch(const std::string& aName, uint32_t aTimeoutMs) {
             } else {
                 EBF_LOG_TRACE("Watcher %s already exists, activate",
                               aName.c_str());
-                ret = it->WatchMe();
+                ret = it->WatchMe(aKillHandler);
             }
         }
     }
