@@ -40,6 +40,7 @@ public:
     /* IEBFEventProcessor */
     EEBFResult NotifyRunThreadStarted() override;
     std::shared_ptr<CEBFShutdownWaitContext> NotifyRunThreadExited() override;
+    void ForceRunThreadExited() override;
     void Tick() override;
 
     /* IEBFShutdownParticipant */
@@ -89,6 +90,7 @@ protected:
     std::atomic_bool mShutdownPrepared{false};
     std::mutex mShutdownMtx;
     bool mRunThreadActive = false;
+    std::atomic_bool mUserCallbackActive{false};
     std::shared_ptr<CEBFShutdownWaitContext> mShutdownWaitContext;
 };
 
