@@ -22,9 +22,6 @@
 
 namespace ebf {
 
-#if defined(_WIN32) || defined(_WIN64)
-
-
 CEBFPlatformDependent::NativeThreadHandle
 CEBFPlatformDependent::GetNativeThreadHandle(std::thread& thread) {
 #if defined(_WIN32) || defined(_WIN64)
