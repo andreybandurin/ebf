@@ -60,42 +60,48 @@ private:
 };
 
 int main() {
+    int result = 0;
     unique_ptr<IEBFramework> ebf(IEBFramework::Create());
 
     if (!ebf) {
-        return 1;
+        result = 1;
+    } else {
+        ebf->Logger().AddLogChannel(EEBFLogChannelConsole);
+        LOG_INFO_NA(*ebf, EXM_PROJECT_NAME,
+                    "Start order notification example");
+
+        {
+            // The consumer must outlive the Run thread because it remains
+            // subscribed while events are being dispatched.
+            COrderUpdatedConsumer consumer(*ebf);
+
+            // Run() with default arguments is the normal application event
+            // loop. It blocks, so it runs on a dedicated thread while the
+            // main thread performs application work and eventually calls Exit().
+            thread runThread([&ebf]() {
+                LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Start event processing");
+                ebf->Run();
+                LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Event processing stopped");
+            });
+
+            // SendEvent copies the event into the framework queue. The Run
+            // thread later dispatches it and calls HandleEvent() on consumer.
+            LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Send order update");
+            ebf->SendEvent(COrderUpdatedEvent({42, "shipped"}));
+
+            // Exit queues its service event after pending work, so the order
+            // update is dispatched before Run() returns.
+            LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Request event loop exit");
+            ebf->Exit();
+            runThread.join();
+        }
+
+        // Destroy the consumer before shutting down its framework.
+        // Shutdown is the standard lifecycle step before EBF destruction.
+        ebf->Shutdown();
+        LOG_INFO_NA(*ebf, EXM_PROJECT_NAME,
+                    "Order notification example completed");
     }
 
-    ebf->Logger().AddLogChannel(EEBFLogChannelConsole);
-    LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Start order notification example");
-
-    // The consumer must outlive the Run thread because it remains subscribed
-    // while events are being dispatched.
-    COrderUpdatedConsumer consumer(*ebf);
-
-    // Run() with default arguments is the normal application event loop.
-    // It blocks, so it runs on a dedicated thread while the main thread
-    // performs application work and eventually requests Exit().
-    thread runThread([&ebf]() {
-        LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Start event processing");
-        ebf->Run();
-        LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Event processing stopped");
-    });
-
-    // SendEvent copies the event into the framework queue. The Run thread
-    // later dispatches it and calls HandleEvent() on the subscribed consumer.
-    LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Send order update");
-    ebf->SendEvent(COrderUpdatedEvent({42, "shipped"}));
-
-    // Exit queues the shutdown request after already queued events, allowing
-    // the event loop to drain the order update before Run() returns.
-    LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Request event loop exit");
-    ebf->Exit();
-    runThread.join();
-
-    // Shutdown is the standard framework lifecycle step before destruction.
-    ebf->Shutdown();
-    LOG_INFO_NA(*ebf, EXM_PROJECT_NAME, "Order notification example completed");
-
-    return 0;
+    return result;
 }
