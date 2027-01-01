@@ -20,6 +20,7 @@
 #include <cxxabi.h>
 #endif
 #include <mutex>
+#include <functional>
 
 #include "CEBFPlatformDependent.hpp"
 
@@ -307,10 +308,11 @@ void CEBFAsyncTaskThread::exec() {
     class CWatchdogCooldownGuard {
     public:
         CWatchdogCooldownGuard(IEBFrameworkInternal& aEBF,
-                               const std::string& aName, uint32_t aTimeoutMs)
+                               const std::string& aName, uint32_t aTimeoutMs,
+                               const std::function<EEBFResult()>& aKillHandler)
             : mEBF(aEBF), mName(aName), mActive(false) {
             if (aTimeoutMs != EBF_NO_WATCHDOG) {
-                mActive = (mEBF.Watch(mName, aTimeoutMs) == EEBFResOk);
+                mActive = (mEBF.Watch(mName, aTimeoutMs, aKillHandler) == EEBFResOk);
             }
         }
 
@@ -401,8 +403,9 @@ void CEBFAsyncTaskThread::exec() {
                 mEBF.NotifyAsyncTaskStarted(task->Name(), EEBFResOk);
                 mEBF.NotifyThreadRun();
 
-                CWatchdogCooldownGuard watchdogGuard(mEBF, task->Name(),
-                                                     task->Timeout());
+                CWatchdogCooldownGuard watchdogGuard(
+                    mEBF, task->Name(), task->Timeout(),
+                    [this]() { return Kill(); });
                 (void)watchdogGuard;
 
                 /*
