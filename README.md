@@ -46,7 +46,7 @@ EBF uses CMake.
 
 ### Requirements
 
-- CMake 3.10 or later.
+- CMake 3.24 or later.
 - A C++ compiler with support for the C++11 language features used by EBF.
 - On POSIX systems, a POSIX threads implementation.
 - On Windows, a supported Windows compiler toolchain and the Windows SDK.
@@ -64,6 +64,32 @@ The top-level CMake configuration builds the shared library `ebf` and adds the
 `example/` subdirectory.
 
 The project maintainer has verified the library build and examples on Ubuntu 24.04 and Windows 11.
+
+### Install and use from another CMake project
+
+Install EBF into a prefix of your choice:
+
+```bash
+cmake -S . -B build -DCMAKE_INSTALL_PREFIX=/path/to/ebf
+cmake --build build --parallel
+cmake --install build
+```
+
+A downstream CMake project can then locate the installed package and link the
+exported target:
+
+```cmake
+find_package(ebf 1.0 REQUIRED)
+
+target_link_libraries(my_application
+    PRIVATE ebf::ebf
+)
+```
+
+The package exports the version through the public compile definitions
+`EBF_VERSION_MAJOR`, `EBF_VERSION_MINOR`, `EBF_VERSION_PATCH`, and
+`EBF_VERSION_STRING`. Package compatibility is checked using
+`SameMajorVersion`.
 
 ## Quick start
 
