@@ -113,6 +113,7 @@ public:
     /* Internal watchdog facade; concrete watchdog stays private. */
     EEBFResult WatchRunThread() override;
     EEBFResult CoolDownRunThread() override;
+    void callWatched(const std::function<void()>& aLambda);
     EEBFResult Watch(const std::string& aName, uint32_t aTimeoutMs,
                      const std::function<EEBFResult()>& aKillHandler =
                          std::function<EEBFResult()>()) override;
