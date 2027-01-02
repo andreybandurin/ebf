@@ -109,10 +109,14 @@ EEBFResult CEBFShutdown::RegisterShutdownParticipant(
  * AsyncTask worker. On Windows the stored handle is an owned duplicate;
  * on POSIX pthread_t is a value and does not require closing.
  */
-EEBFResult CEBFShutdown::RegisterShutdownThread(NativeThreadHandle& aThread) {
+EEBFResult CEBFShutdown::RegisterShutdownThread(
+    const NativeThreadHandle& aThread) {
     EEBFResult ret = EEBFResOk;
 
-    aThread = CEBFPlatformDependent::GetCurrentNativeThreadHandle();
+    /*
+     * The caller initializes the native handle before registration. Keep the
+     * supplied value unchanged; the registry owns it until unregistration.
+     */
     if (!CEBFPlatformDependent::IsValidNativeThreadHandle(aThread)) {
         ret = EEBFResIOError;
     } else {
@@ -122,7 +126,6 @@ EEBFResult CEBFShutdown::RegisterShutdownThread(NativeThreadHandle& aThread) {
 
             mThreadRegistry.push_back(aThread);
         } catch (...) {
-            CEBFPlatformDependent::CloseNativeThreadHandle(aThread);
             ret = EEBFResNoMemory;
         }
     }
