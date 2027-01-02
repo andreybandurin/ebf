@@ -31,6 +31,8 @@ CEBFShutdownThreadRegistrator::CEBFShutdownThreadRegistrator(
 CEBFShutdownThreadRegistrator::~CEBFShutdownThreadRegistrator() {
     if (mResult == EEBFResOk) {
         mEBF.UnregisterShutdownThread(mThread);
+    } else {
+        CEBFPlatformDependent::CloseNativeThreadHandle(mThread);
     }
 }
 
