@@ -642,7 +642,7 @@ EEBFResult CEBFramework::RegisterShutdownParticipant(
                : EEBFResInvalidState;
 }
 
-EEBFResult CEBFramework::RegisterShutdownThread(NativeThreadHandle& aThread) {
+EEBFResult CEBFramework::RegisterShutdownThread(const NativeThreadHandle& aThread) {
     return mServiceProcessor
                ? mServiceProcessor->RegisterShutdownThread(aThread)
                : EEBFResInvalidState;
