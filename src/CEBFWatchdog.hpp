@@ -29,7 +29,6 @@
 #include "EBFGeneral.hpp"
 #include "IEBFShutdownParticipant.hpp"
 #include "IEBFWatchdog.hpp"
-#include "TEBFTimerEvent.hpp"
 
 namespace ebf {
 
