@@ -122,7 +122,6 @@ public:
     void NotifyWatchdogDone(const std::string& aName) override;
 
 protected:
-    void callWatched(const std::function<void()>& aLambda);
 
     enum EFWState {
         EFWStateNotInitialized = 0,
