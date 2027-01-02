@@ -105,9 +105,8 @@ EEBFResult CEBFShutdown::RegisterShutdownParticipant(
 }
 
 /*
- * Register the calling thread for the entire lifetime of Run() or an
- * AsyncTask worker. On Windows the stored handle is an owned duplicate;
- * on POSIX pthread_t is a value and does not require closing.
+ * Register the caller-initialized native handle for the lifetime of Run() or
+ * an AsyncTask worker. The registry closes the handle when it is unregistered.
  */
 EEBFResult CEBFShutdown::RegisterShutdownThread(
     const NativeThreadHandle& aThread) {
