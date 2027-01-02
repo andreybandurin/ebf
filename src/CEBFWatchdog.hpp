@@ -39,11 +39,7 @@ class CEBFWatchdog;
 class CEBFServiceEvent;
 class IEBFrameworkInternal;
 
-#ifndef EBF_CALL_WATCHDOG_DIRECTLY
-class CEBFWatcher : public IEBFTimerExpiredEventConsumer {
-#else
 class CEBFWatcher {
-#endif
 public:
     CEBFWatcher(IEBFrameworkInternal& aEBF, const std::string& aName,
                 uint32_t aTimeoutMs);
@@ -78,11 +74,7 @@ public:
         mKillHandler = aKillHandler;
     }
 
-#ifdef EBF_CALL_WATCHDOG_DIRECTLY
     void HandleEvent(const CEBFTimerExpiredEvent& aEvent);
-#else
-    void HandleEvent(const CEBFTimerExpiredEvent& aEvent) override;
-#endif
 
 
 protected:
