@@ -24,7 +24,6 @@ find_package(Threads REQUIRED)
 option(EBF_BUILD_TESTS "Enable test building" OFF)
 option(EBF_BUILD_EXAMPLES "Enable example building" ON)
 option(EBF_ADD_LOG_CONSOLE_CHANNEL "Enable auto adding of console log" OFF)
-option(EBF_CALL_WATCHDOG_DIRECTLY "Enable call of watchdog directly" ON)
 option(EBF_ENABLE_COVERAGE "Enable coverage reporting" OFF)
 option(EBF_COVERAGE_MIN_LINE
        "Minimum required line coverage percentage (0 to disable)" 0)
@@ -118,7 +117,6 @@ message(STATUS "EBF build tests: ${EBF_BUILD_TESTS}")
 message(STATUS "EBF build examples: ${EBF_BUILD_EXAMPLES}")
 message(STATUS "EBF logging level: ${EBF_LOG_LEVEL_ENUM}")
 message(STATUS "EBF add log console channel: ${EBF_ADD_LOG_CONSOLE_CHANNEL}")
-message(STATUS "EBF call watchdog directly: ${EBF_CALL_WATCHDOG_DIRECTLY}")
 message(STATUS "EBF enable test coverage: ${EBF_ENABLE_COVERAGE}")
 message(STATUS "EBF enable ODR check: ${EBF_ENABLE_ODR_CHECK}")
 
@@ -193,9 +191,6 @@ if(EBF_LOG_LEVEL_ENUM)
   target_compile_definitions(
     ${PROJECT_NAME}
     PRIVATE EBF_LOG_LEVEL_ENUM=${EBF_LOG_LEVEL_ENUM})
-endif()
-if(EBF_CALL_WATCHDOG_DIRECTLY)
-  target_compile_definitions(${PROJECT_NAME} PUBLIC EBF_CALL_WATCHDOG_DIRECTLY)
 endif()
 if(EBF_ADD_LOG_CONSOLE_CHANNEL)
   target_compile_definitions(
@@ -307,11 +302,6 @@ if(EBF_BUILD_TESTS)
     target_compile_definitions(
       ebf_test_support
       PRIVATE EBF_LOG_LEVEL_ENUM=${EBF_LOG_LEVEL_ENUM})
-  endif()
-  if(EBF_CALL_WATCHDOG_DIRECTLY)
-    target_compile_definitions(
-      ebf_test_support
-      PUBLIC EBF_CALL_WATCHDOG_DIRECTLY)
   endif()
   if(EBF_ADD_LOG_CONSOLE_CHANNEL)
     target_compile_definitions(
