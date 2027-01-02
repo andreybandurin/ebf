@@ -74,7 +74,6 @@ public:
         mKillHandler = aKillHandler;
     }
 
-    void HandleEvent(const CEBFTimerExpiredEvent& aEvent);
 
 
 protected:
