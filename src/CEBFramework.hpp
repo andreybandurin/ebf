@@ -78,7 +78,8 @@ public:
     /* Internal service and shutdown facade. */
     EEBFResult RegisterShutdownParticipant(
         IEBFShutdownParticipant* aParticipant) override;
-    EEBFResult RegisterShutdownThread(const NativeThreadHandle& aThread) override;
+    EEBFResult RegisterShutdownThread(
+        const NativeThreadHandle& aThread) override;
     void UnregisterShutdownThread(NativeThreadHandle aThread) override;
     bool IsCurrentThreadRegistered() const override;
     bool HasShutdownParticipants() const override;
@@ -122,7 +123,6 @@ public:
     void NotifyWatchdogDone(const std::string& aName) override;
 
 protected:
-
     enum EFWState {
         EFWStateNotInitialized = 0,
         EFWStateIniting,
