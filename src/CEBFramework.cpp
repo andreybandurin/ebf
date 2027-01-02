@@ -248,7 +248,6 @@ EEBFResult CEBFramework::Run(uint32_t aMainloopTimeoutMs) {
                          aMainloopTimeoutMs ||
                      getRemainingTime(aMainloopTimeoutMs, startTime) > 0)) {
                     mEventProcessor->Tick();
-
                 }
 
                 /*
@@ -637,7 +636,8 @@ EEBFResult CEBFramework::RegisterShutdownParticipant(
                : EEBFResInvalidState;
 }
 
-EEBFResult CEBFramework::RegisterShutdownThread(const NativeThreadHandle& aThread) {
+EEBFResult CEBFramework::RegisterShutdownThread(
+    const NativeThreadHandle& aThread) {
     return mServiceProcessor
                ? mServiceProcessor->RegisterShutdownThread(aThread)
                : EEBFResInvalidState;
@@ -868,6 +868,7 @@ EEBFResult CEBFramework::CoolDownRunThread() {
 
     return ret;
 }
+
 uint32_t CEBFramework::getRemainingTime(
     uint32_t aMainloopTimeoutMs,
     const steady_clock::time_point& startTime) const {
