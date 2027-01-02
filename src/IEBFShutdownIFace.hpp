@@ -30,7 +30,7 @@ public:
         IEBFShutdownParticipant* aParticipant) = 0;
     virtual bool HasShutdownParticipants() const = 0;
 
-    virtual EEBFResult RegisterShutdownThread(NativeThreadHandle& aThread) = 0;
+    virtual EEBFResult RegisterShutdownThread(const NativeThreadHandle& aThread) = 0;
     virtual void UnregisterShutdownThread(NativeThreadHandle aThread) = 0;
     virtual bool IsCurrentThreadRegistered() const = 0;
 
