@@ -285,12 +285,11 @@ void CEBFEventProcessor::Tick() {
                                   event->LogType().c_str(),
                                   consumer->LogType().c_str());
 
-#ifdef EBF_CALL_WATCHDOG_DIRECTLY
                     const CEBFPlatformDependent::ThreadCancellationState
                         cancellationState =
                             CEBFPlatformDependent::EnableAsynchronousCancellation();
                     (void)mEBF.WatchRunThread();
-#endif
+
                     try {
                         consumer->HandleEvent(*event);
 #if defined(__GNUC__) && defined(__unix__)
@@ -303,30 +302,26 @@ void CEBFEventProcessor::Tick() {
                         throw;
 #endif
                     } catch (...) {
-#ifdef EBF_CALL_WATCHDOG_DIRECTLY
                         CEBFPlatformDependent::SetDeferredCancellation();
                         (void)mEBF.CoolDownRunThread();
-#endif
+
                         if (mUserCallbackActive.exchange(false)) {
                             mEBF.LeaveUserCallback();
                         }
-#ifdef EBF_CALL_WATCHDOG_DIRECTLY
                         CEBFPlatformDependent::RestoreCancellationState(
                             cancellationState);
-#endif
+
                         throw;
                     }
-#ifdef EBF_CALL_WATCHDOG_DIRECTLY
                     CEBFPlatformDependent::SetDeferredCancellation();
                     (void)mEBF.CoolDownRunThread();
-#endif
+
                     if (mUserCallbackActive.exchange(false)) {
                         mEBF.LeaveUserCallback();
                     }
-#ifdef EBF_CALL_WATCHDOG_DIRECTLY
                     CEBFPlatformDependent::RestoreCancellationState(
                         cancellationState);
-#endif
+
                 }
             }
 
