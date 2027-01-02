@@ -247,12 +247,8 @@ EEBFResult CEBFramework::Run(uint32_t aMainloopTimeoutMs) {
                      EBF_MAINLOOP_PROCESS_ONE_THEN_RETURN ==
                          aMainloopTimeoutMs ||
                      getRemainingTime(aMainloopTimeoutMs, startTime) > 0)) {
-#ifdef EBF_CALL_WATCHDOG_DIRECTLY
                     mEventProcessor->Tick();
-#else
-                    /* Register the timer consumer before Tick() iterates consumers. */
-                    callWatched([this]() { mEventProcessor->Tick(); });
-#endif
+
                 }
 
                 /*
@@ -549,10 +545,9 @@ void CEBFramework::NotifyTimerExpired(
             system_clock::now() + duration_cast<system_clock::duration>(
                                       aEndTime - steady_clock::now());
 
-#ifdef EBF_CALL_WATCHDOG_DIRECTLY
         /* Notify the watchdog directly; the public event is still queued. */
         NotifyWatchdogTimerExpired(aName);
-#endif
+
         SendEvent(CEBFTimerExpiredEvent(aName, systemEnd));
     }
 }
@@ -875,19 +870,6 @@ EEBFResult CEBFramework::CoolDownRunThread() {
 
     return ret;
 }
-void CEBFramework::callWatched(const std::function<void()>& aLambda) {
-    if (aLambda) {
-        (void)WatchRunThread();
-        try {
-            aLambda();
-        } catch (...) {
-            (void)CoolDownRunThread();
-            throw;
-        }
-        (void)CoolDownRunThread();
-    }
-}
-
 uint32_t CEBFramework::getRemainingTime(
     uint32_t aMainloopTimeoutMs,
     const steady_clock::time_point& startTime) const {
