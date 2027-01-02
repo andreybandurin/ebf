@@ -78,7 +78,7 @@ public:
     /* Internal service and shutdown facade. */
     EEBFResult RegisterShutdownParticipant(
         IEBFShutdownParticipant* aParticipant) override;
-    EEBFResult RegisterShutdownThread(NativeThreadHandle& aThread) override;
+    EEBFResult RegisterShutdownThread(const NativeThreadHandle& aThread) override;
     void UnregisterShutdownThread(NativeThreadHandle aThread) override;
     bool IsCurrentThreadRegistered() const override;
     bool HasShutdownParticipants() const override;
