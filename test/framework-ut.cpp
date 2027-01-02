@@ -672,7 +672,6 @@ TEST(CEBFrameworkWatchdogTest,
     EXPECT_EQ(EEBFResOk, framework->Shutdown());
 }
 
-#ifdef EBF_CALL_WATCHDOG_DIRECTLY
 TEST(CEBFrameworkWatchdogTest,
      RunTimeoutAllowsRunToRestartOnANewUserThread) {
     unique_ptr<IEBFramework> framework(
@@ -747,7 +746,6 @@ TEST(CEBFrameworkWatchdogTest,
     EXPECT_EQ(EEBFResOk, framework->UnsubscribeConsumer(&consumer));
     EXPECT_EQ(EEBFResOk, framework->Shutdown());
 }
-#endif
 
 TEST(EBFGeneralTest, EnumNameLookupFunctionsReturnStableNames) {
     EXPECT_STREQ("EEBFResOk", StrEEBFResult(EEBFResOk));
