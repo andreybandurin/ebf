@@ -100,7 +100,7 @@ EEBFResult CEBFServiceProcessor::RegisterShutdownParticipant(
 }
 
 EEBFResult CEBFServiceProcessor::RegisterShutdownThread(
-    NativeThreadHandle& aThread) {
+    const NativeThreadHandle& aThread) {
     return mShutdown.RegisterShutdownThread(aThread);
 }
 
