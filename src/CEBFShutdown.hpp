@@ -53,7 +53,8 @@ public:
 
     EEBFResult RegisterShutdownParticipant(
         IEBFShutdownParticipant* aParticipant) override;
-    EEBFResult RegisterShutdownThread(const NativeThreadHandle& aThread) override;
+    EEBFResult RegisterShutdownThread(
+        const NativeThreadHandle& aThread) override;
     void UnregisterShutdownThread(NativeThreadHandle aThread) override;
     bool IsCurrentThreadRegistered() const override;
     EEBFResult Shutdown(uint32_t aPolicy) override;
