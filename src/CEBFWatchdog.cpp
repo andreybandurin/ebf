@@ -66,10 +66,8 @@ EEBFResult CEBFWatcher::WatchMe(const WatchdogKillHandler& aKillHandler) {
             mKillHandler = WatchdogKillHandler();
             ret = EEBFResIOError;
         } else {
-            if (ret == EEBFResOk) {
-                /* Keep internal watchdog timers separate from application timers. */
-                ret = mEBF.StartTimer(mTimerName.c_str(), mTimeoutMs, 1);
-            }
+            /* Keep internal watchdog timers separate from application timers. */
+            ret = mEBF.StartTimer(mTimerName.c_str(), mTimeoutMs, 1);
             if (ret == EEBFResOk) {
                 mWatchedThread = threadHandle;
                 mIsWatched = true;
@@ -129,21 +127,6 @@ void CEBFWatcher::AbortWatchedThread() {
         //        mEBF.NotifyWatchdogDone(mName);
     }
 }
-
-void CEBFWatcher::HandleEvent(const CEBFTimerExpiredEvent& aEvent) {
-    if (
-        mTimerName == aEvent.Name() && IsWatched()) {
-        EBF_LOG_INFO("Watchdog %s timer expired", mName.c_str());
-
-        /*
-         * Defer the timeout action to the watchdog thread. It serializes
-         * expiration handling with StartShutdown(), so a queued timeout
-         * cannot kill a user thread after shutdown has been requested.
-         */
-        mEBF.NotifyWatchdogTimerExpired(mTimerName);
-    }
-}
-
 
 IEBFWatchdog* IEBFWatchdog::Create(IEBFrameworkInternal& aEBF) {
     IEBFWatchdog* ret = nullptr;
