@@ -827,9 +827,7 @@ EEBFResult CEBFramework::WatchRunThread() {
     if (mDefaultMainloopWatchdogTimeoutMs != EBF_NO_WATCHDOG) {
         /*
          * Keep an owned native handle for the forced-termination callback.
-         * Direct-dispatch mode arms the watchdog around user callbacks only.
-         * Queued mode arms it around Tick(), before consumer iteration starts,
-         * because WatchMe() subscribes the timer-event consumer.
+         * The watchdog is armed only while a user callback is executing.
          */
         std::shared_ptr<NativeThreadHandle> runThreadHandle(
             new NativeThreadHandle(
